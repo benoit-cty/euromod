@@ -17,7 +17,12 @@ from .schema import (
     start_of_year_as_of,
 )
 
-PROMPT_VERSION = "0.16.0"
+PROMPT_VERSION = "0.17.0"
+
+#: How the pipeline's lookup report starts (`pipeline._lookup_note`), in the proposer's retry
+#: feedback and in the critic's pre-check notes. Both system prompts open their «NO
+#: CONSOLIDATED TEXT HELD» exception on a line carrying it, so the wording is shared.
+LOOKUP_PREFIX = "lookup:"
 
 PROPOSAL_SYSTEM = """\
 You are a legal analyst updating tax-benefit policy parameters for the EUROMOD microsimulation model.
@@ -83,7 +88,8 @@ Rules:
   value applies from, else the version's start.
 - CONSOLIDATED TEXT OVER AMENDING ACTS. An amending provision rewrites an article of another act
   («Pakeisti 17 straipsnio 1 dalį ir ją išdėstyti taip: …», «L'article L. 241-3 est ainsi
-  modifié», «Artikel 22a wordt als volgt gewijzigd», «Se modifica el artículo 66»). Its text
+  modifié», «Artikel 22a wordt als volgt gewijzigd», «Se modifica el artículo 66», «Regulation
+  10 … is amended by substituting the following Table»). Its text
   stays "in force" as an act forever, yet only states the amended article as of that
   amendment: a later amendment may have changed the figure since. When the consolidated
   article itself is among the extracts, quote the consolidated article. Quote an amending
@@ -92,6 +98,19 @@ Rules:
   view, return found=false and name the consolidated article in missing_sources
   («Lietuvos Respublikos piniginės socialinės paramos nepasiturintiems gyventojams įstatymo
   17 straipsnis») — it is looked up and the search retried.
+  NO CONSOLIDATED TEXT HELD — the one exception, open only AFTER that lookup. Some texts have
+  no consolidated version to find: a statutory instrument amended only by later instruments,
+  an act held only as it was enacted. The review feedback then carries a "lookup:" line
+  listing what was searched in the corpus and what was found. When that line shows the
+  consolidated article was looked up and the extracts still hold no consolidated version of
+  it, the older amending provision is the latest wording held: quote it — unless another
+  extract amends, replaces or repeals the same provision from a later date that is on or
+  before the reference date (that later text governs: quote it if it states the value, else
+  return found=false). The article as originally enacted, which the amending provision
+  rewrote, is NOT a consolidated version: the amendment prevails over it. Say in `reasoning`
+  that the value rests on an amending provision because no consolidated text is held, and
+  since when it is in force. Without a "lookup:" line the exception does not apply: return
+  found=false and name the consolidated article.
 - Return found=false ONLY when no extract states a value for the described concept in force on the
   reference date (or, as above, later in the system year). Never guess a value that is not present in the extracts.
 - DERIVATION, used sparingly: when NO extract states the value itself but the extracts state
@@ -170,6 +189,15 @@ each producing one boolean (true = the check passes):
    states a different figure, the consolidated article wins: fail the check too. This does not
    apply to the income-year finance-act articles above, nor to an amending provision entering
    into force in the year before the reference date or later.
+   NO CONSOLIDATED TEXT HELD — the one exception to SUPERSEDED AMENDMENT: when the
+   deterministic pre-checks carry a "lookup:" note showing that the consolidated article was
+   looked up in the corpus, and the extracts hold no consolidated version of it (the article
+   as originally enacted, which the amendment rewrote, is not one), the older amending
+   provision is the latest wording held. Do NOT fail the check for its age, and add the issues
+   entry "note: the value rests on an amending provision in force since <date>; no
+   consolidated text is held". Fail the check only when another extract amends, replaces or
+   repeals the same provision from a later date that is on or before the reference date, and
+   name that extract. Without a "lookup:" note the exception does not apply.
 3. values_sane — units plausible (rates in [0,1] for unit "/1", percentage points for "/100"), bracket thresholds strictly
    ascending, no absurd magnitude versus the current value.
 

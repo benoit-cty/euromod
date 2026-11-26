@@ -37,7 +37,7 @@ from .derivation import (  # noqa: F401  (re-exported for callers and tests)
     evaluate_derivation,
 )
 from .framing import _clean_query_text, frame_query  # noqa: F401
-from .prompts import PROMPT_VERSION
+from .prompts import LOOKUP_PREFIX, PROMPT_VERSION
 from .routing import (
     _confirms_held,
     _current_value,
@@ -263,13 +263,72 @@ def retrieve(ctx: StepContext, state: WorkflowState) -> dict:
     return {"hits": hits, "jurisdictions": scope}
 
 
+#: How much of a lookup the retry and the critic are shown: enough to recognise what was
+#: searched, short enough not to bury the review feedback (a need can be a whole paragraph
+#: of the model's reasoning, see `_scout_needs`).
+LOOKUP_NEEDS_SHOWN = 6
+LOOKUP_NEED_CHARS = 240
+LOOKUP_FOUND_SHOWN = 12
+
+
+def _lookup_note(state: WorkflowState) -> str | None:
+    """What the last gap-fill round searched the corpus for and what it brought back.
+
+    The proposer may quote an old amending provision only once the consolidated
+    article it named has been looked up and is still not in view, and the critic
+    lets such a quote pass on the same condition (prompt 0.17.0, «NO CONSOLIDATED
+    TEXT HELD»). Whether a lookup happened is a fact of the run, not something a
+    model may assume, so it is stated here. On the 25 Nov 2026 panel gpt-6.1-sol
+    refused 15 Irish values it had in view (the HAP rent limits of S.I. No. 56 of
+    2017, the 2021 local property tax bands), each time asking for a consolidated
+    text the corpus cannot hold: statutory instruments have none.
+
+    Only the last round is reported: its located chunks are in front of the hits
+    (`locate_step`), whereas an earlier round's may have been replaced by the
+    re-retrieval that follows an ingest.
+    """
+    rounds = state.get("scout_rounds") or []
+    if not rounds:
+        return None
+    last = rounds[-1]
+    needs = [" ".join(need.split()) for need in last.needs if need.strip()]
+    if not needs:
+        return None
+    shown = [
+        f"«{need if len(need) <= LOOKUP_NEED_CHARS else need[: LOOKUP_NEED_CHARS - 1].rstrip() + '…'}»"
+        for need in needs[:LOOKUP_NEEDS_SHOWN]
+    ]
+    if len(needs) > len(shown):
+        shown.append(f"and {len(needs) - len(shown)} more")
+    parts = [
+        f"{LOOKUP_PREFIX} the corpus was searched for what the previous attempt named as missing — {'; '.join(shown)}."
+    ]
+    if last.ingested:
+        parts.append(f"Fetched from the official source and ingested: {', '.join(last.ingested)}.")
+    if last.located:
+        found = list(last.located[:LOOKUP_FOUND_SHOWN])
+        if len(last.located) > len(found):
+            found.append(f"and {len(last.located) - len(found)} more")
+        parts.append(f"Found and placed first among the extracts: {'; '.join(found)}.")
+    else:
+        parts.append("The search found no text that was not already among the extracts.")
+    parts.append("A text named above that is not among the extracts now is not held in the corpus under that name.")
+    return " ".join(parts)
+
+
 def propose(ctx: StepContext, state: WorkflowState) -> dict:
     record, as_of, hits = state["record"], state["as_of"], state["hits"]
     # A retry that repeats the same inputs re-rolls the same draft — feed
     # the failed critique back so the second attempt can actually differ.
     feedback = None
     if state.get("attempts", 0) and state.get("critique") and state["critique"].issues:
-        feedback = "\n".join(f"- {issue}" for issue in state["critique"].issues)
+        lines = list(state["critique"].issues)
+        # After a gap-fill round, also what it looked up: the retry may fall back on
+        # an old amending provision only once the consolidated article was searched for.
+        lookup = _lookup_note(state)
+        if lookup:
+            lines.append(lookup)
+        feedback = "\n".join(f"- {line}" for line in lines)
     with step_span(
         ctx.tracer,
         "propose",
@@ -554,6 +613,12 @@ def _critique(ctx: StepContext, state: WorkflowState, db) -> dict:
             # judge dates_consistent.
             if extra_hits:
                 hits = [*hits, *extra_hits]
+
+            # The critic passes an old amending provision only when the consolidated
+            # article was looked up and is not held: tell it what was looked up.
+            lookup = _lookup_note(state)
+            if lookup:
+                mech_notes.append(lookup)
 
             findings = ctx.critic(record, as_of, draft, hits, mech_notes or None)
             report.issues.extend(findings.issues)
