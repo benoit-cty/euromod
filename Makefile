@@ -31,7 +31,7 @@ BIN = /app/.venv/bin
 TAURI_ENV = $(if $(shell grep -qi microsoft /proc/version 2>/dev/null && echo wsl),LIBGL_ALWAYS_SOFTWARE=1)
 
 .DEFAULT_GOAL := help
-.PHONY: help up-gpu up-cpu up-gpu-direct up down logs status jobs init-db \
+.PHONY: help up-gpu up-cpu up-gpu-direct up down logs status jobs init-db worker-restart worker-update \
         update ui rag-ui embed translate batch stop-batch _worker \
         sync test test-python test-apps db-init migrate lint fmt rust-fmt rust-clippy
 
@@ -44,19 +44,38 @@ help: ## List the targets
 
 # --------------------------------------------------------------------- stack --
 
-up-gpu: ## Start Postgres, pgAdmin, Phoenix and the worker on the NVIDIA GPU
+# The worker mounts .env read-only (it re-reads it for every job): the file must exist.
+.env:
+	cp .env.example .env && chmod 600 .env
+	@echo "created .env from .env.example: fill it in"
+
+up-gpu: .env ## Start Postgres, pgAdmin, Phoenix and the worker on the NVIDIA GPU
 	$(COMPOSE) --profile $(GPU_PROFILE) up -d --build
 
-up-cpu: ## Same, with the worker on the CPU (no NVIDIA runtime needed)
+up-cpu: .env ## Same, with the worker on the CPU (no NVIDIA runtime needed)
 	$(COMPOSE) --profile cpu up -d --build
 
 # No NVIDIA Container Toolkit and no admin to install it: the worker-direct service gets
 # the GPU devices and the host's driver libraries by hand (docker-compose.yml).
-up-gpu-direct: ## The GPU worker without the NVIDIA Container Toolkit (run `make down` first)
+up-gpu-direct: .env ## The GPU worker without the NVIDIA Container Toolkit (run `make down` first)
 	$(COMPOSE) --profile gpu-direct up -d --build
 
 up: ## Start only Postgres, pgAdmin and Phoenix (no worker)
 	$(COMPOSE) up -d
+
+# The compose service and profile of the running worker container
+# (nomergon-worker-direct -> worker-direct, profile gpu-direct).
+WORKER_SERVICE = $(patsubst nomergon-%,%,$(WORKER))
+WORKER_PROFILE = $(if $(filter worker,$(WORKER_SERVICE)),gpu,$(if $(filter worker-cpu,$(WORKER_SERVICE)),cpu,gpu-$(patsubst worker-%,%,$(WORKER_SERVICE))))
+
+# A new key or model in .env needs neither of these: the worker follows the file. They are
+# for a setting of the worker process itself (WORKER_CONCURRENCY, a database URL) and code.
+worker-restart: _worker ## Recreate the worker alone (the stack keeps running; jobs in flight stop)
+	$(COMPOSE) --profile $(WORKER_PROFILE) up -d --no-deps --force-recreate $(WORKER_SERVICE)
+
+worker-update: _worker ## Rebuild the worker image after a code change (about a minute) and recreate it
+	$(COMPOSE) --profile $(WORKER_PROFILE) build $(WORKER_SERVICE)
+	$(COMPOSE) --profile $(WORKER_PROFILE) up -d --no-deps --force-recreate $(WORKER_SERVICE)
 
 down: ## Stop the stack (keeps the data; never use `down -v` without a backup)
 	$(COMPOSE) --profile gpu --profile gpu-cdi --profile gpu-direct --profile cpu down
@@ -66,6 +85,12 @@ logs: _worker ## Follow the worker's log
 
 status: _worker ## Workers and the models they publish
 	$(ENGINE) exec $(WORKER) $(BIN)/nomergon status
+	@# The worker re-reads its mounted .env; a tool that replaced the file left it on the old copy.
+	@if [ "$$(sha256sum < .env)" = "$$($(ENGINE) exec $(WORKER) sh -c 'sha256sum < /app/.env')" ]; then \
+	  echo ".env: the worker sees the current file"; \
+	else \
+	  echo ".env: the worker sees an older copy (the file was replaced, not edited in place): make worker-restart"; \
+	fi
 
 jobs: _worker ## The latest jobs
 	$(ENGINE) exec $(WORKER) $(BIN)/nomergon jobs

@@ -15,6 +15,8 @@ from __future__ import annotations
 import logging
 import os
 import re
+from collections.abc import Mapping
+from dataclasses import dataclass
 
 from pydantic_ai import Agent
 from pydantic_ai.settings import ModelSettings
@@ -70,11 +72,126 @@ _JRC_RESPONSES_MODEL = re.compile(r"^(gpt-(?!oss)|o\d)", re.IGNORECASE)
 JRC_MAX_RETRIES = 10
 
 
+#: The providers this module knows by name. Any other prefix is an endpoint declared in
+#: the environment (`declared_endpoint`) — GPT@JRC's `jrc/` is one.
+BUILTIN_PROVIDERS = frozenset({"anthropic", "openai", "azure_openai", "openrouter", "together", "mock"})
+
+#: What a declared endpoint's name may look like: it becomes part of variable names.
+_ENDPOINT_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
+
+#: Before an endpoint's own setting: GPT@JRC's routing, verified on 25 Nov 2026.
+_ENDPOINT_DEFAULTS = {"jrc": {"RESPONSES_MODELS": _JRC_RESPONSES_MODEL.pattern, "MAX_RETRIES": str(JRC_MAX_RETRIES)}}
+
+
+@dataclass(frozen=True, slots=True)
+class Endpoint:
+    """An OpenAI-compatible endpoint declared in the environment, not in code.
+
+    `<NAME>_LLM_BASE_URL` declares the endpoint `<name>/`; the other variables are optional:
+    `<NAME>_LLM_API_KEY`, `<NAME>_LLM_RESPONSES_MODELS` (a regular expression: the served
+    model names that go through the Responses API, the rest through chat completions) and
+    `<NAME>_LLM_MAX_RETRIES` (10 by default: a gateway's per-minute rate limit outlasts the
+    SDK's two). So a gateway or a local model server is added by settings, never by a
+    rebuild, and its own prefix still says where each call goes.
+    """
+
+    name: str
+    base_url: str
+    api_key: str | None
+    responses_models: re.Pattern[str] | None
+    max_retries: int
+
+    @property
+    def variable_prefix(self) -> str:
+        return endpoint_variable_prefix(self.name)
+
+
+def endpoint_variable_prefix(name: str) -> str:
+    """`jrc` -> `JRC_LLM`: where an endpoint's settings live."""
+    return f"{name.upper()}_LLM"
+
+
+def declared_endpoint(provider: str, env: Mapping[str, str] | None = None) -> Endpoint | None:
+    """The endpoint `provider/` declared in `env` (default: the process environment), if any."""
+    if provider in BUILTIN_PROVIDERS or not _ENDPOINT_NAME.match(provider):
+        return None
+    env = os.environ if env is None else env
+    prefix = endpoint_variable_prefix(provider)
+    defaults = _ENDPOINT_DEFAULTS.get(provider, {})
+
+    def setting(key: str) -> str:
+        value = env.get(f"{prefix}_{key}")
+        return (value if value is not None else defaults.get(key, "")).strip()
+
+    base_url = setting("BASE_URL")
+    if not base_url:
+        return None
+    pattern = setting("RESPONSES_MODELS")
+    try:
+        responses = re.compile(pattern, re.IGNORECASE) if pattern else None
+    except re.error as exc:
+        raise ValueError(f"{prefix}_RESPONSES_MODELS is not a valid regular expression: {exc}") from exc
+    retries = setting("MAX_RETRIES") or str(JRC_MAX_RETRIES)
+    if not retries.isdigit():
+        raise ValueError(f"{prefix}_MAX_RETRIES must be a whole number, not {retries!r}")
+    return Endpoint(
+        name=provider,
+        base_url=base_url,
+        api_key=setting("API_KEY") or None,
+        responses_models=responses,
+        max_retries=int(retries),
+    )
+
+
+#: The variables each built-in provider cannot run without (`model_problem`).
+_BUILTIN_REQUIRED = {
+    "anthropic": ("ANTHROPIC_API_KEY",),
+    "openai": ("OPENAI_API_KEY",),
+    "azure_openai": ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "OPENAI_API_VERSION"),
+    "openrouter": ("OPENROUTER_API_KEY",),
+    "together": ("TOGETHER_API_KEY",),
+}
+
+
+def model_problem(model: str, env: Mapping[str, str] | None = None) -> str | None:
+    """Why `model` cannot be called with `env` (default: the process environment), or None.
+
+    What the worker checks before offering a model, so an analyst never picks one that
+    fails on its first call. It reads settings only: it never calls the provider.
+    """
+    env = os.environ if env is None else env
+    provider, slash, name = model.partition("/")
+    if not slash or not name:
+        return f"{model!r} is not '<provider>/<model>'"
+    if provider == "mock":
+        return None
+    if provider in _BUILTIN_REQUIRED:
+        missing = [key for key in _BUILTIN_REQUIRED[provider] if not env.get(key)]
+        return f"{provider}/ needs {', '.join(missing)}" if missing else None
+    try:
+        endpoint = declared_endpoint(provider, env)
+    except ValueError as exc:
+        return str(exc)
+    if endpoint is None:
+        if not _ENDPOINT_NAME.match(provider):
+            return f"{provider!r} is not a valid endpoint name (lower-case letters, digits and _)"
+        return f"unknown provider {provider}/: declare it with {endpoint_variable_prefix(provider)}_BASE_URL"
+    return None
+
+
 def uses_responses_api(model: str) -> bool:
     """Whether a provider-prefixed model is called through the Responses API."""
     provider, _, name = model.partition("/")
-    if provider == "jrc":
-        return bool(_JRC_RESPONSES_MODEL.match(name))
+    if provider not in BUILTIN_PROVIDERS and _ENDPOINT_NAME.match(provider):
+        # The endpoint's routing rule whether or not its address is set here: what a
+        # request to `jrc/gpt-6.1-sol` would look like does not depend on this process.
+        pattern = os.environ.get(f"{endpoint_variable_prefix(provider)}_RESPONSES_MODELS")
+        if pattern is None:
+            pattern = _ENDPOINT_DEFAULTS.get(provider, {}).get("RESPONSES_MODELS", "")
+        try:
+            return bool(pattern.strip()) and bool(re.match(pattern.strip(), name, re.IGNORECASE))
+        except re.error:
+            return False  # model_problem reports it; get_model refuses the endpoint
     if provider != "azure_openai":
         return False
     deployment = name or os.environ.get("AZURE_OPENAI_DEPLOYMENT", "")
@@ -216,25 +333,22 @@ def get_model(model: str):
         from pydantic_ai.providers.together import TogetherProvider
 
         return OpenAIChatModel(name, provider=TogetherProvider())
-    if provider == "jrc":
+    endpoint = declared_endpoint(provider)
+    if endpoint is not None:
+        # An OpenAI-compatible endpoint declared in .env (GPT@JRC is `jrc/`, ADR 0004). Its
+        # own prefix rather than "openai/" + env overrides for the same reason azure_openai/
+        # is: the string must say where the call goes. The base URL and key are only ever
+        # set on the worker.
+        if not name:
+            raise ValueError(f"{provider}/ needs the served model name after the slash")
+        from openai import AsyncOpenAI
         from pydantic_ai.models.openai import OpenAIChatModel
         from pydantic_ai.providers.openai import OpenAIProvider
 
-        # JRC's own OpenAI-compatible gateway (ADR 0004). Its own prefix rather
-        # than "openai/" + env overrides for the same reason azure_openai/ is:
-        # the string must say where the call goes. The base URL and key are
-        # only ever set on the worker.
-        base_url = os.environ.get("JRC_LLM_BASE_URL", "")
-        if not base_url:
-            raise ValueError("jrc/ needs JRC_LLM_BASE_URL (and JRC_LLM_API_KEY) in the environment")
-        if not name:
-            raise ValueError("jrc/ needs the served model name after the slash")
-        from openai import AsyncOpenAI
-
         client = AsyncOpenAI(
-            base_url=base_url,
-            api_key=os.environ.get("JRC_LLM_API_KEY") or "unset",
-            max_retries=JRC_MAX_RETRIES,
+            base_url=endpoint.base_url,
+            api_key=endpoint.api_key or "unset",
+            max_retries=endpoint.max_retries,
         )
         gateway = OpenAIProvider(openai_client=client)
         if uses_responses_api(model):
@@ -242,9 +356,15 @@ def get_model(model: str):
 
             return OpenAIResponsesModel(name, provider=gateway)
         return OpenAIChatModel(name, provider=gateway)
+    declared = sorted(
+        key[: -len("_LLM_BASE_URL")].lower() + "/"
+        for key, value in os.environ.items()
+        if key.endswith("_LLM_BASE_URL") and value.strip()
+    )
     raise ValueError(
-        f"Unknown provider prefix in {model!r}; expected one of "
-        "anthropic/, openai/, azure_openai/, openrouter/, together/, jrc/, mock/"
+        f"Unknown provider prefix in {model!r}: {model_problem(model) or 'not callable'}"
+        "; built in: anthropic/, openai/, azure_openai/, openrouter/, together/, mock/"
+        + (f"; declared in .env: {', '.join(declared)}" if declared else "")
     )
 
 

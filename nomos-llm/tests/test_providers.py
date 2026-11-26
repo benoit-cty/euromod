@@ -62,5 +62,47 @@ def test_the_output_tool_is_not_forced_where_claude_refuses_a_forced_tool_call(m
         assert providers.get_model(f"anthropic/{name}").profile.get(flag, True) is True
 
 
+def test_an_endpoint_declared_in_the_environment_needs_no_code(monkeypatch):
+    from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
+
+    monkeypatch.setenv("LOCAL_LLM_BASE_URL", "http://vllm.invalid:8000/v1")
+    model = providers.get_model("local/llama-4-scout")
+    assert isinstance(model, OpenAIChatModel)
+    assert str(model.client.base_url).startswith("http://vllm.invalid:8000/v1")
+    assert model.client.max_retries == providers.JRC_MAX_RETRIES
+    assert providers.model_problem("local/llama-4-scout") is None
+    # Chat completions unless the endpoint names its Responses models; temperature follows.
+    assert providers.model_settings("local/llama-4-scout", 0.2)["temperature"] == 0.2
+    monkeypatch.setenv("LOCAL_LLM_RESPONSES_MODELS", "^gpt-")
+    monkeypatch.setenv("LOCAL_LLM_MAX_RETRIES", "3")
+    responses = providers.get_model("local/gpt-6-mini")
+    assert isinstance(responses, OpenAIResponsesModel) and responses.client.max_retries == 3
+    assert "temperature" not in providers.model_settings("local/gpt-6-mini", 0.2)
+
+
+def test_gpt_at_jrc_keeps_its_routing_without_any_new_setting(monkeypatch):
+    for key in ("JRC_LLM_RESPONSES_MODELS", "JRC_LLM_MAX_RETRIES"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("JRC_LLM_BASE_URL", "https://gateway.invalid/v1")
+    endpoint = providers.declared_endpoint("jrc")
+    assert endpoint.max_retries == providers.JRC_MAX_RETRIES
+    assert endpoint.responses_models.match("gpt-6.1-sol") and not endpoint.responses_models.match("gpt-oss-120b")
+
+
+def test_the_worker_can_tell_which_models_cannot_be_called():
+    env = {"ANTHROPIC_API_KEY": "k", "JRC_LLM_BASE_URL": "https://gateway.invalid/v1"}
+    assert providers.model_problem("anthropic/claude-haiku-5-5", env) is None
+    assert providers.model_problem("jrc/qwen3.8-27b-fp8", env) is None
+    assert providers.model_problem("mock/extractor", env) is None
+    assert "OPENROUTER_API_KEY" in providers.model_problem("openrouter/deepseek/deepseek-v4-flash", env)
+    assert "LOCAL_LLM_BASE_URL" in providers.model_problem("local/llama-4-scout", env)
+    assert "not a valid endpoint name" in providers.model_problem("My-Gateway/x", env)
+    assert "<provider>/<model>" in providers.model_problem("claude-haiku-5-5", env)
+    bad = {**env, "JRC_LLM_RESPONSES_MODELS": "gpt-("}
+    assert "regular expression" in providers.model_problem("jrc/gpt-6.1-sol", bad)
+    # A built-in name is never read as an endpoint, whatever the environment says.
+    assert providers.declared_endpoint("openai", {"OPENAI_LLM_BASE_URL": "http://x.invalid"}) is None
+
+
 def test_repo_root_holds_the_workspace():
     assert (env.repo_root() / "pyproject.toml").is_file()

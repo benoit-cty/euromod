@@ -49,9 +49,11 @@ def test_jrc_without_a_gateway_is_an_error(monkeypatch):
         get_model("jrc/x")
 
 
-def test_unknown_prefix_lists_jrc():
-    with pytest.raises(ValueError, match="jrc/"):
+def test_unknown_prefix_says_how_to_declare_it_and_lists_the_declared_ones(monkeypatch):
+    monkeypatch.setenv("JRC_LLM_BASE_URL", "https://gateway.invalid/v1")
+    with pytest.raises(ValueError, match="NOPE_LLM_BASE_URL") as err:
         get_model("nope/x")
+    assert "declared in .env: jrc/" in str(err.value)
 
 
 def test_azure_gpt_deployments_use_the_responses_api_without_temperature(azure_env):

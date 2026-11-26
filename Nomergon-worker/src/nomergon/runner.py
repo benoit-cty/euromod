@@ -97,8 +97,10 @@ def _note(conn: psycopg.Connection[Any], job_id: int, line: str) -> None:
 
 
 def job_environment(cfg: WorkerConfig, job_id: int) -> dict[str, str]:
-    """The child's environment: the worker's, plus the switches the packages honour."""
-    env = dict(os.environ)
+    """The child's environment: the worker's with the .env as it is now (a key or a model
+    added since the worker started reaches the next job), plus the switches the packages
+    honour."""
+    env = cfg.settings.apply(os.environ) if cfg.settings is not None else dict(os.environ)
     env.update(
         {
             "PYTHONUNBUFFERED": "1",

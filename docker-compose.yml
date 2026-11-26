@@ -38,7 +38,7 @@ x-worker: &worker
       condition: service_healthy
   env_file:
     - path: .env
-      required: false
+      required: false   # but the mount below needs the file: `make up-*` creates it
   environment:
     # The local `db` service, unless .env names another server (JRC PostgreSQL DEV):
     # WORKER_DATABASE_URL / PHOENIX_DATABASE_URL must then be reachable from inside
@@ -57,6 +57,12 @@ x-worker: &worker
   volumes:
     - hf-cache:/models
     - kali-cache:/kali
+    # The same .env, read-only, at the repo root the worker knows (NOMOS_REPO_ROOT=/app): it
+    # re-reads it for every job and republishes its models when they change, so a new key
+    # or model needs no restart (Nomergon-worker/src/nomergon/settings.py). env_file above
+    # is still what the container starts with. An edit in place is seen; a tool that
+    # replaces the file (sed -i) leaves the mount on the old copy: `make worker-restart`.
+    - ./.env:/app/.env:ro,z
   restart: unless-stopped
 
 services:
@@ -193,6 +199,7 @@ services:
     volumes:
       - hf-cache:/models
       - kali-cache:/kali
+      - ./.env:/app/.env:ro,z
       # Host system files: read-only and never `z` (that would relabel the host's copy).
       - /usr/lib/x86_64-linux-gnu/libcuda.so.1:/usr/lib/x86_64-linux-gnu/libcuda.so.1:ro
       - /usr/lib/x86_64-linux-gnu/libcuda.so:/usr/lib/x86_64-linux-gnu/libcuda.so:ro

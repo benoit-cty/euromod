@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import signal
 import socket
 import sys
@@ -13,7 +14,7 @@ from typing import Any
 import psycopg
 
 from . import __version__, db, jobs, runner
-from .config import EMBEDDING_MODEL_NAME, WorkerConfig
+from .config import EMBEDDING_MODEL_NAME, WorkerConfig, models_from
 from .encoder import EncodeLane, describe_device
 
 log = logging.getLogger("nomergon.worker")
@@ -211,6 +212,39 @@ class JobSlot(threading.Thread):
                 conn.close()
 
 
+def _warn_unusable(models: list[str], env: Any) -> None:
+    """Name the published models that cannot be called with these settings (a missing key,
+    an endpoint without its address): they stay in the list, where the analyst sees them,
+    but the operator learns why their jobs will fail."""
+    from nomos_llm.providers import model_problem
+
+    for model in models:
+        problem = model_problem(model, env)
+        if problem:
+            log.warning("model %s cannot be called: %s", model, problem)
+
+
+def _follow_settings(cfg: WorkerConfig, conn: psycopg.Connection[Any]) -> psycopg.Connection[Any]:
+    """Republish the models when the .env names others; the connection, reopened if needed.
+
+    The pickers read ops.worker_models, so a model added to WORKER_MODELS (or a new
+    WORKFLOW_MODEL, the default) is offered within a poll interval, with no restart.
+    """
+    if cfg.settings is None or not cfg.settings.refresh():
+        return conn
+    env = cfg.settings.apply(os.environ)
+    models = models_from(env)
+    _warn_unusable(models, env)
+    if models == cfg.models:
+        return conn
+    if conn.closed:
+        conn = db.connect(cfg.database_url)
+    db.publish_models(conn, cfg.worker_id, models, [EMBEDDING_MODEL_NAME])
+    cfg.models = models
+    log.info("models republished: %s", models or "none")
+    return conn
+
+
 def serve(cfg: WorkerConfig) -> None:
     """Register, publish, then claim and run jobs until SIGTERM/SIGINT."""
     stop = threading.Event()
@@ -235,6 +269,7 @@ def serve(cfg: WorkerConfig) -> None:
     if failed:
         log.warning("marked %d orphaned running job(s) failed: %s", len(failed), failed)
     db.publish_models(conn, cfg.worker_id, cfg.models, [EMBEDDING_MODEL_NAME])
+    _warn_unusable(cfg.models, os.environ)
 
     heartbeat = Heartbeat(cfg, stop)
     heartbeat.start()
@@ -258,6 +293,10 @@ def serve(cfg: WorkerConfig) -> None:
                         log.info("pruned %d job event(s) older than %d days", pruned, cfg.event_retention_days)
                 except Exception:
                     log.exception("event pruning failed")
+            try:
+                conn = _follow_settings(cfg, conn)
+            except Exception as exc:
+                log.warning("settings not followed: %s", str(exc).splitlines()[0] if str(exc) else type(exc).__name__)
             stop.wait(cfg.poll_seconds)
     finally:
         stop.set()
