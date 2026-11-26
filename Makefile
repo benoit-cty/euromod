@@ -24,21 +24,22 @@ GPU_PROFILE ?= gpu
 endif
 
 # The running worker container: the GPU one, else the CPU one.
-WORKER = $(shell $(ENGINE) ps --format '{{.Names}}' | grep -xE 'nomergon-worker(-cpu|-cdi)?' | head -n1)
+WORKER = $(shell $(ENGINE) ps --format '{{.Names}}' | grep -xE 'nomergon-worker(-cpu|-cdi|-direct)?' | head -n1)
 # The worker's CLIs (nomergon, nomoscope-workflow, nomokrisis-eval) live in its venv.
 BIN = /app/.venv/bin
 # Software OpenGL for the Tauri apps under WSL.
 TAURI_ENV = $(if $(shell grep -qi microsoft /proc/version 2>/dev/null && echo wsl),LIBGL_ALWAYS_SOFTWARE=1)
 
 .DEFAULT_GOAL := help
-.PHONY: help up-gpu up-cpu up down logs status jobs init-db \
+.PHONY: help up-gpu up-cpu up-gpu-direct up down logs status jobs init-db \
         update ui rag-ui embed translate batch stop-batch _worker \
-        sync test test-python test-apps migrate lint fmt rust-fmt rust-clippy
+        sync test test-python test-apps db-init migrate lint fmt rust-fmt rust-clippy
 
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 	@echo ""
 	@echo "  Engine: $(ENGINE) ($(COMPOSE))"
+	@echo "  Database for db-init/migrate: $(DB) (from .env; DB=local or DB=remote to force)"
 	@echo "  Variables: COUNTRY=$(COUNTRY) YEAR=$(YEAR) MODEL=<from the worker's list> LIMIT=<n> FORCE=1"
 
 # --------------------------------------------------------------------- stack --
@@ -49,11 +50,16 @@ up-gpu: ## Start Postgres, pgAdmin, Phoenix and the worker on the NVIDIA GPU
 up-cpu: ## Same, with the worker on the CPU (no NVIDIA runtime needed)
 	$(COMPOSE) --profile cpu up -d --build
 
+# No NVIDIA Container Toolkit and no admin to install it: the worker-direct service gets
+# the GPU devices and the host's driver libraries by hand (docker-compose.yml).
+up-gpu-direct: ## The GPU worker without the NVIDIA Container Toolkit (run `make down` first)
+	$(COMPOSE) --profile gpu-direct up -d --build
+
 up: ## Start only Postgres, pgAdmin and Phoenix (no worker)
 	$(COMPOSE) up -d
 
 down: ## Stop the stack (keeps the data; never use `down -v` without a backup)
-	$(COMPOSE) --profile gpu --profile gpu-cdi --profile cpu down
+	$(COMPOSE) --profile gpu --profile gpu-cdi --profile gpu-direct --profile cpu down
 
 logs: _worker ## Follow the worker's log
 	$(ENGINE) logs -f $(WORKER)
@@ -77,11 +83,24 @@ update: _worker ## Agentic update of every parameter of COUNTRY for system year 
 
 # ----------------------------------------------------------------------- UIs --
 
+# The apps build against WebKitGTK's development libraries. A host without them (and no
+# admin to install them) builds and runs the app in a container that has them instead:
+# Nomoscope-agentic-workflow/tauri-box.sh. TAURI_BOX=box / TAURI_BOX= forces either way.
+TAURI_BOX ?= $(if $(shell pkg-config --exists webkit2gtk-4.1 2>/dev/null && echo host),,box)
+
 ui: ## Run the validation UI (desktop app)
+ifeq ($(TAURI_BOX),box)
+	ENGINE=$(ENGINE) Nomoscope-agentic-workflow/tauri-box.sh ui
+else
 	cd Nomoscope-agentic-workflow/ui && { [ -d node_modules ] || npm install; } && $(TAURI_ENV) npm run tauri dev
+endif
 
 rag-ui: ## Run the RAG chat (desktop app)
+ifeq ($(TAURI_BOX),box)
+	ENGINE=$(ENGINE) Nomoscope-agentic-workflow/tauri-box.sh rag-ui
+else
 	cd Nomoscope-agentic-workflow/rag-ui && { [ -d node_modules ] || npm install; } && $(TAURI_ENV) npm run tauri dev
+endif
 
 # ------------------------------------------------------------------- batches --
 
@@ -105,16 +124,43 @@ stop-batch: _worker ## Stop the nightly batch: cancel queued/running translate a
 # recorded in schema_migrations, and record it. Fresh databases (schema.sql)
 # start with every migration recorded.
 
+#
+# Which database `migrate` and `db-init` act on. local: the db container. remote: the
+# server in .env's WORKFLOW_DATABASE_URL (JRC PostgreSQL DEV), reached with psql from a
+# throwaway container, so the host needs no psql; the URL travels in the environment,
+# never on a command line. The default follows .env: remote unless the URL is localhost.
+DB ?= $(shell grep -sE '^WORKFLOW_DATABASE_URL=' .env | grep -qvE '@(localhost|127\.0\.0\.1)[:/]' && echo remote || echo local)
 DB_CONTAINER ?= nomotheca-legislation-db
+PG_IMAGE     ?= docker.io/pgvector/pgvector:pg17
+ifeq ($(DB),remote)
+PSQL = WORKFLOW_DATABASE_URL="$$(sed -n 's/^WORKFLOW_DATABASE_URL=//p' .env | tail -n1)" \
+       $(ENGINE) run --rm -i -e WORKFLOW_DATABASE_URL $(PG_IMAGE) \
+       sh -c 'exec psql "$$WORKFLOW_DATABASE_URL" -v ON_ERROR_STOP=1 -q "$$@"' psql
+else
 PSQL = $(ENGINE) exec -i $(DB_CONTAINER) psql -U jrc -d legislation -v ON_ERROR_STOP=1 -q
+endif
+
+# The local container applies schema.sql, seed.sql and ops_schema.sql on its first start;
+# a remote database gets them here, once, in one transaction (schema.sql is not re-runnable).
+# The DEV logins own their database but are not superusers: the four trusted extensions
+# they create themselves, `vector` a DBA must create first.
+db-init: ## Create the schema in an empty remote database (then `make init-db`)
+	@if [ -n "$$($(PSQL) -Atc "SELECT to_regclass('public.schema_migrations')")" ]; then \
+	  echo "This database already has the schema: use 'make migrate'." >&2; exit 1; fi
+	@if [ -z "$$($(PSQL) -Atc "SELECT 1 FROM pg_extension WHERE extname = 'vector'")" ]; then \
+	  echo "The vector extension is missing and only a superuser can create it. Ask the DBA to run," >&2; \
+	  echo "in this database:   CREATE EXTENSION vector;" >&2; exit 1; fi
+	cat Nomotheca-RAG/db/schema.sql Nomotheca-RAG/db/seed.sql Nomergon-worker/db/ops_schema.sql \
+	  | $(PSQL) --single-transaction
+	@echo "Schema created. Next: start the worker (make up-cpu), then make init-db."
 
 migrate: ## Apply the legislation-DB migrations this database has not recorded
 	@$(PSQL) -c "CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
-	@for f in Nomotheca-RAG/db/migrations/*.sql; do \
+	@applied=$$($(PSQL) -Atc "SELECT name FROM schema_migrations") || exit 1; \
+	for f in Nomotheca-RAG/db/migrations/*.sql; do \
 	  name=$$(basename $$f .sql); \
-	  applied=$$($(PSQL) -Atc "SELECT 1 FROM schema_migrations WHERE name = '$$name'"); \
-	  if [ -z "$$applied" ]; then echo "applying $$name"; \
-	    $(PSQL) < $$f && $(PSQL) -c "INSERT INTO schema_migrations (name) VALUES ('$$name') ON CONFLICT DO NOTHING"; \
+	  if ! printf '%s\n' "$$applied" | grep -qxF "$$name"; then echo "applying $$name"; \
+	    { $(PSQL) < $$f && $(PSQL) -c "INSERT INTO schema_migrations (name) VALUES ('$$name') ON CONFLICT DO NOTHING"; } || exit 1; \
 	  fi; \
 	done; echo "migrations up to date"
 
