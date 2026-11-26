@@ -23,6 +23,31 @@ log = logging.getLogger(__name__)
 
 ANTHROPIC_MAX_TOKENS = 8000
 
+#: Claude models that think by default (adaptive thinking; on Sonnet 5.5 it cannot be
+#: switched off). The thinking counts against `max_tokens`, so the 8 000 of the older
+#: models would cut a long reasoning off before any answer — what the routed reasoning
+#: models did at 16 384 (ROUTED_MAX_OUTPUT). Thinking is wanted here, so the cap is raised
+#: instead: 20 000 is about the most a non-streaming request may ask for (beyond 21 333
+#: the Anthropic SDK refuses it, «Streaming is required for operations that may take
+#: longer than 10 minutes»).
+ANTHROPIC_THINKING_MAX_TOKENS = 20_000
+_ANTHROPIC_THINKS_BY_DEFAULT = re.compile(r"^claude-(fable|mythos|opus-5|sonnet-5|haiku-5)")
+
+#: Claude models that answer 400 to `temperature` («`temperature` is deprecated for this
+#: model», claude-haiku-5-5, 26 Nov 2026). pydantic-ai 2.47 drops it by itself for the
+#: families it knows, which do not include Haiku 5.5.
+_ANTHROPIC_NO_SAMPLING = re.compile(r"^claude-(fable|mythos|opus-4-[78]|opus-5|sonnet-5|haiku-5)")
+
+#: Claude models that answer 400 to a forced tool call («tool_choice: type "tool" and
+#: "any" are not supported for this model», claude-sonnet-5-5, 26 Nov 2026) — and
+#: PydanticAI's structured output IS a forced tool call. pydantic-ai 2.47 knows this of
+#: the 5.1 generation only, so `get_model` says it in the model's profile: the output
+#: tool is then asked with `tool_choice: auto`, and an answer in plain text is sent back
+#: once for the tool call. Native structured output is not the way out: the API answers
+#: «Schema is too complex» to ProposalDraft. Haiku 5.5, Sonnet 5 and Opus 5 still accept
+#: the forced call.
+_ANTHROPIC_NO_FORCED_TOOL = re.compile(r"^claude-(fable-5-[12]|mythos-5-[12]|opus-5-5|sonnet-5-5)")
+
 #: Azure deployments of OpenAI's own GPT / o-series models. They go through the
 #: Responses API: on /chat/completions gpt-6-luna refuses function tools while
 #: reasoning is on — and PydanticAI's structured output IS a function tool, so
@@ -31,10 +56,25 @@ ANTHROPIC_MAX_TOKENS = 8000
 #: chat completions.
 _AZURE_RESPONSES_DEPLOYMENT = re.compile(r"^(gpt-|o\d)", re.IGNORECASE)
 
+#: GPT@JRC serves OpenAI's own GPT models (Azure deployments behind the gateway: it
+#: answers as «gpt-6.1-sol-PTU») on /responses only — /chat/completions says 404
+#: «Resource not found» (25 Nov 2026). The open-weight models it hosts are on chat
+#: completions only, gpt-oss-120b included despite its name.
+_JRC_RESPONSES_MODEL = re.compile(r"^(gpt-(?!oss)|o\d)", re.IGNORECASE)
+
+#: GPT@JRC rate-limits each key (headers on 25 Nov 2026: 60 requests/min, 3 at once,
+#: 200 000 input and 40 000 output tokens/min) and answers 429 beyond. The OpenAI
+#: SDK's default two retries back off ~1.5 s, which cannot outwait a per-minute
+#: window: the first panel run recorded 9 of its first 12 cases as 429 errors. Ten
+#: retries back off 0.5, 1, 2, 4, then 8 s each — about a minute in all.
+JRC_MAX_RETRIES = 10
+
 
 def uses_responses_api(model: str) -> bool:
     """Whether a provider-prefixed model is called through the Responses API."""
     provider, _, name = model.partition("/")
+    if provider == "jrc":
+        return bool(_JRC_RESPONSES_MODEL.match(name))
     if provider != "azure_openai":
         return False
     deployment = name or os.environ.get("AZURE_OPENAI_DEPLOYMENT", "")
@@ -59,6 +99,11 @@ CONTEXT_WINDOWS: dict[str, int] = {
     "mistralai/mistral-small-3.2-24b-instruct": 128_000,
     "google/gemma-4-31b-it": 262_144,
     "qwen/qwen3.8-27b": 262_144,  # native; OpenRouter's 1M is YaRN-extended
+    # GPT@JRC (jrc/…), as its /models listing states them (25 Nov 2026)
+    "gpt-oss-120b": 131_072,
+    "qwen3.8-27b-fp8": 262_144,
+    "glm-5.3-flash": 262_144,
+    "glm-5.3-flash-coding": 262_144,
 }
 
 #: Reasoning models whose thinking counts against the output cap: on the
@@ -80,12 +125,20 @@ PROMPT_MARGIN_TOKENS = 4_096
 
 def max_output_tokens(model: str) -> int | None:
     """The output cap sent with every request to `model`, if any."""
-    provider = model.partition("/")[0]
+    provider, _, name = model.partition("/")
     if provider == "anthropic":
-        return ANTHROPIC_MAX_TOKENS
+        return ANTHROPIC_THINKING_MAX_TOKENS if _ANTHROPIC_THINKS_BY_DEFAULT.match(name) else ANTHROPIC_MAX_TOKENS
     if provider == "openrouter":
         return ROUTED_MAX_OUTPUT.get(model.partition("/")[2], ROUTED_MAX_TOKENS)
     return None
+
+
+def accepts_temperature(model: str) -> bool:
+    """Whether `temperature` may be sent to a provider-prefixed model."""
+    provider, _, name = model.partition("/")
+    if provider == "anthropic":
+        return not _ANTHROPIC_NO_SAMPLING.match(name)
+    return not uses_responses_api(model)
 
 
 def prompt_budget_chars(model: str) -> int | None:
@@ -103,12 +156,13 @@ def model_settings(model: str, temperature: float | None = None, timeout: float 
     included — `run_agent` used to add it afterwards).
 
     Reasoning models behind the Responses API reject `temperature` outright
-    ("Unsupported parameter"), so it is only sent where it is accepted.
+    ("Unsupported parameter"), and so do the current Claude models, so it is
+    only sent where it is accepted.
     """
     settings: ModelSettings = {}
     if timeout is not None:
         settings["timeout"] = timeout
-    if temperature is not None and not uses_responses_api(model):
+    if temperature is not None and accepts_temperature(model):
         settings["temperature"] = temperature
     if (cap := max_output_tokens(model)) is not None:
         settings["max_tokens"] = cap
@@ -121,7 +175,11 @@ def get_model(model: str):
     if provider == "anthropic":
         from pydantic_ai.models.anthropic import AnthropicModel
 
-        return AnthropicModel(name)
+        claude = AnthropicModel(name)
+        if _ANTHROPIC_NO_FORCED_TOOL.match(name):
+            # The library's own profile for the model, with the one fact it lacks.
+            return AnthropicModel(name, profile={**claude.profile, "anthropic_supports_forced_tool_choice": False})
+        return claude
     if provider == "openai":
         from pydantic_ai.models.openai import OpenAIChatModel
 
@@ -171,10 +229,19 @@ def get_model(model: str):
             raise ValueError("jrc/ needs JRC_LLM_BASE_URL (and JRC_LLM_API_KEY) in the environment")
         if not name:
             raise ValueError("jrc/ needs the served model name after the slash")
-        return OpenAIChatModel(
-            name,
-            provider=OpenAIProvider(base_url=base_url, api_key=os.environ.get("JRC_LLM_API_KEY") or "unset"),
+        from openai import AsyncOpenAI
+
+        client = AsyncOpenAI(
+            base_url=base_url,
+            api_key=os.environ.get("JRC_LLM_API_KEY") or "unset",
+            max_retries=JRC_MAX_RETRIES,
         )
+        gateway = OpenAIProvider(openai_client=client)
+        if uses_responses_api(model):
+            from pydantic_ai.models.openai import OpenAIResponsesModel
+
+            return OpenAIResponsesModel(name, provider=gateway)
+        return OpenAIChatModel(name, provider=gateway)
     raise ValueError(
         f"Unknown provider prefix in {model!r}; expected one of "
         "anthropic/, openai/, azure_openai/, openrouter/, together/, jrc/, mock/"
