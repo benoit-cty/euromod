@@ -10,7 +10,7 @@ from contextlib import nullcontext
 from datetime import date
 
 import pytest
-from nomoscope_workflow import pipeline, quotes, retrieval
+from nomoscope_workflow import pipeline, prompts, quotes, retrieval
 from nomoscope_workflow.config import load_config
 from nomoscope_workflow.schema import (
     CritiqueFindings,
@@ -177,3 +177,92 @@ def test_critique_runs_the_income_year_vintage_check(ctx, monkeypatch):
     out = pipeline.critique(ctx, state)
     assert out["critique"].schema_valid
     assert not any("predates the budget-act window" in i for i in out["critique"].issues)
+
+
+# --- the lookup report: an old amending provision when no consolidated text is held ----------
+
+
+def _lookup_round(**kw):
+    from nomoscope_workflow.scout import ScoutResult
+
+    base = dict(
+        mode="llm",
+        round=1,
+        needs=[
+            "Housing Assistance Payment Regulations 2014, Regulation 10, consolidated version in force on 1 July 2025"
+        ],
+        located=["Housing Assistance Payment Regulations 2014. (S.I. No. 407 of 2014), reg. 10"],
+    )
+    return ScoutResult(**{**base, **kw})
+
+
+def test_no_lookup_is_reported_before_a_gap_fill_round():
+    """The exception of prompt 0.17.0 opens only after a lookup: none, no line."""
+    assert pipeline._lookup_note({}) is None
+    assert pipeline._lookup_note({"scout_rounds": []}) is None
+    assert pipeline._lookup_note({"scout_rounds": [_lookup_round(needs=["  "])]}) is None
+
+
+def test_the_lookup_report_names_what_was_searched_and_what_was_found():
+    note = pipeline._lookup_note({"scout_rounds": [_lookup_round()]})
+    assert note.startswith(prompts.LOOKUP_PREFIX)
+    assert "«Housing Assistance Payment Regulations 2014, Regulation 10, consolidated version" in note
+    assert "Found and placed first among the extracts: Housing Assistance Payment Regulations 2014." in note
+    assert note.endswith("is not held in the corpus under that name.")
+
+    nothing = pipeline._lookup_note({"scout_rounds": [_lookup_round(located=[], ingested=["2024/act/37"])]})
+    assert "Fetched from the official source and ingested: 2024/act/37." in nothing
+    assert "The search found no text that was not already among the extracts." in nothing
+
+
+def test_the_lookup_report_is_the_last_round_only_and_stays_short():
+    """An earlier round's located chunks may be gone after a re-retrieval; a need can be
+    a whole paragraph of reasoning (`_scout_needs`)."""
+    first = _lookup_round(needs=["Taxes Consolidation Act 1997, section 15"], located=["TCA 1997, s. 15"])
+    last = _lookup_round(
+        round=2,
+        needs=["x" * 1000, *[f"need {i}" for i in range(9)]],
+        located=[f"Act, s. {i}" for i in range(20)],
+    )
+    note = pipeline._lookup_note({"scout_rounds": [first, last]})
+    assert "TCA 1997" not in note and "Taxes Consolidation Act" not in note
+    assert "x" * pipeline.LOOKUP_NEED_CHARS not in note and "…»" in note
+    assert f"and {10 - pipeline.LOOKUP_NEEDS_SHOWN} more" in note
+    assert f"and {20 - pipeline.LOOKUP_FOUND_SHOWN} more" in note
+
+
+def test_a_retry_after_a_gap_fill_round_is_told_what_was_looked_up(ctx):
+    ctx, _ = ctx
+    seen = []
+    ctx.proposer = lambda record, as_of, hits, feedback: seen.append(feedback) or ProposalDraft(found=False)
+    state = _state(ProposalDraft(found=False, reasoning="only an old amending provision states it"))
+    state.update(pipeline.critique(ctx, state))
+
+    pipeline.propose(ctx, state)
+    assert seen[-1].splitlines()[0] == "- no value proposed"
+    assert prompts.LOOKUP_PREFIX not in seen[-1]
+
+    pipeline.propose(ctx, {**state, "scout_rounds": [_lookup_round()]})
+    assert seen[-1].splitlines()[-1].startswith(f"- {prompts.LOOKUP_PREFIX} the corpus was searched")
+    assert seen[-1].splitlines()[0] == "- no value proposed"
+
+
+def test_the_critic_is_told_what_was_looked_up(ctx):
+    ctx, calls = ctx
+    pipeline.critique(ctx, _state(_draft()))
+    assert not any(n.startswith(prompts.LOOKUP_PREFIX) for n in calls[-1] or [])
+    pipeline.critique(ctx, {**_state(_draft()), "scout_rounds": [_lookup_round()]})
+    assert sum(n.startswith(prompts.LOOKUP_PREFIX) for n in calls[-1]) == 1
+
+
+def test_both_prompts_open_the_exception_on_the_lookup_line_the_pipeline_writes():
+    """The wording is shared: reword the prefix and both prompts must follow."""
+    line = f'"{prompts.LOOKUP_PREFIX}"'
+    for system in (prompts.PROPOSAL_SYSTEM, prompts.CRITIQUE_SYSTEM):
+        rule = system[system.index("NO CONSOLIDATED TEXT HELD") :]
+        assert line in rule
+        # Without a lookup the old rule stands: the Lithuanian protection (prompt 0.14.0).
+        assert f"Without a {line}" in rule and "the exception does not apply" in " ".join(rule.split())
+    assert "found=false and name the consolidated article in missing_sources" in " ".join(
+        prompts.PROPOSAL_SYSTEM.split()
+    )
