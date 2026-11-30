@@ -374,6 +374,40 @@ def _execute_and_report(
     emit_result({"run_id": manifest.run_id})
 
 
+@app.command("law-finding")
+def law_finding(
+    model_target: str = typer.Argument(None, help="euromod://… or group:<id>; omit to list what is recorded"),
+    year: int = typer.Option(None, "--year", help="System year the law value is for"),
+    value: str = typer.Option(None, "--value", help="The law's value: a number, or a JSON bracket list"),
+    basis: str = typer.Option(None, "--basis", help="The act and provision the value comes from"),
+    note: str = typer.Option(None, "--note"),
+) -> None:
+    """Record the law's value where EUROMOD departs from it (eval.law_findings), or list them.
+
+    A proposal equal to it then scores as a finding ('confirmed') instead of a
+    wrong value, in new runs and on `rescore`. For values a reviewer has checked
+    against the act: the scorer cannot tell a right-in-law figure from a wrong
+    one when both are quoted verbatim.
+    """
+    import json
+
+    cfg = load_eval_config()
+    with evaldb.connect(cfg.database_url) as conn:
+        if model_target is None:
+            for row in conn.execute(
+                "SELECT model_target, system_year, law_value, basis, recorded_by FROM eval.law_findings "
+                "ORDER BY model_target, system_year"
+            ).fetchall():
+                typer.echo(f"{row[0]}  {row[1]}  {json.dumps(row[2])}  [{row[3]}]  by {row[4]}")
+            return
+        if year is None or value is None or not basis:
+            raise typer.BadParameter("--year, --value and --basis are required to record a finding")
+        law_value = json.loads(value)
+        evaldb.record_law_finding(conn, model_target, year, law_value, basis, note)
+        conn.commit()
+    typer.echo(f"recorded: {model_target} {year} = {value}")
+
+
 @app.command()
 def rescore(
     run_id: str = typer.Argument(..., help="Run id to re-score under the current scoring rules"),

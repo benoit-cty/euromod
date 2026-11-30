@@ -161,6 +161,74 @@ COUNTRY_SOURCES: dict[str, CountrySource] = {
         # scout harvests is kept in instruments.metadata.
         known_key="dokumento_id",
     ),
+    "EE": CountrySource(
+        # Riigi Teataja is the official gazette and the consolidated-text
+        # service in one. The number of a /akt/<id> URL is the globaalID of one
+        # published text, and any text of an act will do: the EE adapter reads
+        # which act it belongs to and loads that act's dated versions.
+        domains=("riigiteataja.ee",),
+        # 12 digits since November 2010 (gazette part 1-4, day, month, year,
+        # item), 5 to 8 digits for texts migrated from before. A bare 12-digit
+        # number is taken too, since the model answers with ids, not URLs.
+        id_pattern=re.compile(r"(?<=/akt/)\d{5,12}\b|\b[1-4]\d{11}\b"),
+        # Web search often returns the amending act («… muutmise seadus»); it
+        # ingests as published, under its own number.
+        act_kinds="seadus, Vabariigi Valitsuse määrus or ministri määrus",
+        # No ingest_suffix: a bare globaalID is what `cli instrument ee` takes.
+        # EE instruments are keyed by their group of consolidated texts
+        # (tt-161969); the globaalID of the newest text held is kept in
+        # instruments.metadata. The URL of an older version is therefore not
+        # recognised and re-ingests the act, which is idempotent.
+        known_key="globaal_id",
+    ),
+    "FI": CountrySource(
+        # Finlex is the Statute Book and the consolidated-text service; the
+        # FI adapter reads its open-data API, which uses the same ids.
+        domains=("finlex.fi",),
+        # The statute's <year>/<number> after a path segment that names a
+        # statute (consolidated text, statute book, ELI, open data), in Finnish,
+        # Swedish or English. Case law and government proposals are numbered
+        # the same way on the same portal and are deliberately not matched.
+        id_pattern=re.compile(
+            r"(?:(?<=/lainsaadanto/)|(?<=/lagstiftning/)|(?<=/legislation/)|(?<=/saadoskokoelma/)"
+            r"|(?<=/forfattningssamling/)|(?<=/collection/)|(?<=/eli/sd/)|(?<=/statute/)"
+            r"|(?<=/statute-consolidated/))(?:19|20)\d{2}/\d{1,4}(?![\d-])"
+        ),
+        # The yearly income tax scale is its own act («Laki vuoden 2025
+        # tuloveroasteikosta»), and contribution rates are set by yearly acts
+        # and decrees; indexed benefit amounts are published by Kela, in no act.
+        act_kinds=(
+            "laki (including the yearly «laki vuoden … tuloveroasteikosta»), valtioneuvoston asetus "
+            "or ministeriön asetus"
+        ),
+        # No ingest_suffix and no known_key: instruments.national_id *is* the
+        # <year>/<number> the URL carries.
+    ),
+    "IT": CountrySource(
+        # normattiva.it only. gazzettaufficiale.it prints the same acts but also
+        # what Normattiva does not hold (unnumbered ministerial decrees,
+        # circulars), which only a reviewer can bring in as a document.
+        domains=("normattiva.it",),
+        # The act's URN as the portal's permalinks carry it
+        # (/uri-res/N2Ls?urn:nir:stato:legge:2024-12-30;207), with the article
+        # when the link names one (~art11, :1~art1 for annex 1), or the ELI id
+        # of an /eli/id/2024/12/31/24G00229/… URL: Gazzetta date + codice
+        # redazionale. An article URN is the cheap path: a whole code is
+        # several hundred API calls and takes minutes.
+        id_pattern=re.compile(
+            r"urn:nir:[a-z.]+:[a-z.]+:\d{4}-\d{2}-\d{2};\d+(?:(?::\d+)?~art\d+[a-z]*)?"
+            r"|(?<!\d)\d{4}/\d{2}/\d{2}/\d{2,3}[A-Z]\d{4,5}\b"
+        ),
+        # Most yearly values arrive through the legge di bilancio, which amends
+        # the TUIR or states the value in one of its own commi.
+        act_kinds=(
+            "legge (above all the yearly legge di bilancio), decreto-legge, decreto legislativo, D.P.R. or D.P.C.M."
+        ),
+        # No ingest_suffix. A URN in the API's spelling is the stored
+        # national_id (act or article); an act reached through its ELI id keeps
+        # that id in instruments.metadata.
+        known_key="eli_id",
+    ),
 }
 
 ID_HINTS = {
@@ -193,6 +261,26 @@ ID_HINTS = {
     "LT": (
         "for Lithuania the TAR document id shown in e-seimas /portal/legalAct/lt/TAD/<id> "
         "URLs — either TAR.############ or a 32-character hexadecimal id"
+    ),
+    "EE": (
+        "for Estonia the number at the end of a riigiteataja.ee/akt/<number> URL — the 12-digit id of "
+        "one published text (109072026066 is a consolidated text of the Tulumaksuseadus); any version "
+        "of the act will do, the ingester finds the others; never the id of an /en/eli/ English "
+        "translation (those start with 5)"
+    ),
+    "FI": (
+        "for Finland the statute's <year>/<number> as it appears in finlex.fi URLs — "
+        "finlex.fi/fi/lainsaadanto/1992/1535 (consolidated Tuloverolaki) or "
+        "finlex.fi/fi/lainsaadanto/saadoskokoelma/2024/701 (the 2025 tax scale act as enacted); "
+        "never a case-law or government-proposal number"
+    ),
+    "IT": (
+        "for Italy the Normattiva URN shown in normattiva.it /uri-res/N2Ls?urn:nir:… permalinks — "
+        "urn:nir:stato:legge:2024-12-30;207, built from the act's type, date and number (legge, "
+        "decreto.legge, decreto.legislativo, decreto.del.presidente.della.repubblica, "
+        "decreto.del.presidente.del.consiglio.dei.ministri), with ~art<number> for one article of a "
+        "long act (…;917~art13) — or the ELI id YYYY/MM/DD/<codice redazionale> of a normattiva.it "
+        "/eli/id/… URL (2024/12/31/24G00229)"
     ),
 }
 

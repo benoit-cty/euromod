@@ -190,6 +190,12 @@ class RetrievalHit(BaseModel):
     # named when it reported a missing source (retrieval.locate_named_units).
     # "later_in_year": ranked like hybrid, but a version that enters into force
     # after the reference date and within the system year (retrieval.later_in_year).
+    # "later_amendment": a later text amending the section a quoted amending
+    # provision states, put in view by the critique (amendments.later_amendments).
+    # "delegated": a chunk of an instrument made under a retrieved provision, its
+    # `implements` link followed down (delegated.delegated_instruments, ADR 0007).
+    # "amending": a text that amended a retrieved section of a principal act held
+    # as enacted (amendments.amendments_of_retrieved_sections).
     method: Literal[
         "citation",
         "fts",
@@ -199,6 +205,9 @@ class RetrievalHit(BaseModel):
         "sibling",
         "located",
         "later_in_year",
+        "later_amendment",
+        "delegated",
+        "amending",
     ] = "hybrid"
     #: Read from the instrument the chunk belongs to. Defaults to evidence so
     #: hand-built and mock hits behave exactly as before this column existed.

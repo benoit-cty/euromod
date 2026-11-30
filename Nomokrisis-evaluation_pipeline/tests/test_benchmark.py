@@ -190,7 +190,9 @@ def test_euromod_off_the_law_is_its_own_column_and_success():
     }
     headline = summary["headline"]
     assert headline["correct (same value, or routed around as expected)"] == "33.3% (1/3)"
-    assert headline["EUROMOD off the law (findings)"] == "1 (1 stated, 0 derived)"
+    assert headline["EUROMOD off the law (findings)"] == (
+        "1 (1 stated, 0 derived, 0 confirmed by a reviewer, 0 mid-year changes)"
+    )
     assert headline["success (correct + findings)"] == "66.7% (2/3)"
 
 

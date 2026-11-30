@@ -1,7 +1,7 @@
 // Pure helpers for the chat: what a turn sends, how a tool step reads, where
 // an extract sits in its chunk. No Tauri imports, so `npm test` runs them.
 
-export const COUNTRIES = ['FR', 'BE', 'NL', 'ES', 'IE', 'LT'];
+export const COUNTRIES = ['FR', 'BE', 'NL', 'ES', 'IE', 'LT', 'EE', 'FI', 'IT'];
 export const CHAT_PRIORITY = 50; // ahead of batches, behind the encode lane
 
 export function newConversationId() {

@@ -14,7 +14,17 @@ from psycopg.rows import dict_row
 from .config import WorkflowConfig
 from .schema import RetrievalHit
 
-LANG_BY_COUNTRY = {"FR": "fr", "BE": "fr", "NL": "nl", "ES": "es", "IE": "en", "LT": "lt"}
+LANG_BY_COUNTRY = {
+    "FR": "fr",
+    "BE": "fr",
+    "NL": "nl",
+    "ES": "es",
+    "IE": "en",
+    "LT": "lt",
+    "EE": "et",
+    "FI": "fi",
+    "IT": "it",
+}
 
 _VALIDITY_START = re.compile(r"[\[\(](\d{4}-\d{2}-\d{2})")
 

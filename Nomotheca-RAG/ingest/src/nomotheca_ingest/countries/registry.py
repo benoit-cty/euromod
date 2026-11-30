@@ -4,16 +4,22 @@ from __future__ import annotations
 
 from nomotheca_ingest.core.ir import ContributedKinds
 from nomotheca_ingest.countries.base import CountryAdapter, UrlSource
+from nomotheca_ingest.countries.ee.adapter import EeAdapter
 from nomotheca_ingest.countries.es.adapter import EsAdapter
+from nomotheca_ingest.countries.fi.adapter import FiAdapter
 from nomotheca_ingest.countries.fr.adapter import FrAdapter
 from nomotheca_ingest.countries.ie.adapter import IeAdapter
+from nomotheca_ingest.countries.it.adapter import ItAdapter
 from nomotheca_ingest.countries.lt.adapter import LtAdapter
 from nomotheca_ingest.countries.nl.adapter import NlAdapter
 
 _ADAPTERS: dict[str, type[CountryAdapter]] = {
+    "EE": EeAdapter,
     "ES": EsAdapter,
+    "FI": FiAdapter,
     "FR": FrAdapter,
     "IE": IeAdapter,
+    "IT": ItAdapter,
     "LT": LtAdapter,
     "NL": NlAdapter,
 }

@@ -316,3 +316,27 @@ def fetch_summary(conn: psycopg.Connection, run_id: str | None = None, limit: in
     query += " ORDER BY created_at DESC, language LIMIT %s"
     with conn.cursor(row_factory=dict_row) as cur:
         return cur.execute(query, (*params, limit)).fetchall()
+
+
+def load_law_findings(conn: psycopg.Connection) -> dict[tuple[str, int], object]:
+    """Reviewer-recorded law values, keyed (model_target, system_year) (eval.law_findings)."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("SELECT model_target, system_year, law_value FROM eval.law_findings")
+        return {(row["model_target"], row["system_year"]): row["law_value"] for row in cur.fetchall()}
+
+
+def record_law_finding(
+    conn: psycopg.Connection, model_target: str, system_year: int, law_value: object, basis: str, note: str | None
+) -> None:
+    """Insert or replace one law value (recorded_by = the session's login)."""
+    conn.execute(
+        """
+        INSERT INTO eval.law_findings (model_target, system_year, law_value, basis, note)
+        VALUES (%s, %s, %s, %s, %s)
+        ON CONFLICT (model_target, system_year) DO UPDATE
+        SET law_value = EXCLUDED.law_value, basis = EXCLUDED.basis, note = EXCLUDED.note,
+            recorded_by = session_user, recorded_at = now()
+        """,
+        (model_target, system_year, Jsonb(law_value), basis, note),
+    )
+

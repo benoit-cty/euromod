@@ -153,6 +153,34 @@ def test_a_missing_start_date_blocks_a_change_but_not_a_confirmation(ctx):
     assert "valid_from missing or inconsistent with legal_status/as_of" in changed.issues
 
 
+@pytest.mark.parametrize("replaces", [True, False])
+def test_a_confirmation_stands_unless_a_later_amendment_in_view_replaces_the_held_figure(ctx, monkeypatch, replaces):
+    """The rent credit's €750 cap confirmed with «“€1,000” for “€750”» in view: the critic's date
+    objection stands. A later amendment that leaves the figure alone (the USC age of 70) does not."""
+    ctx, _ = ctx
+
+    def later(db, state, draft, hits, report, mech_notes):
+        report.issues.append(f"{pipeline.LATER_AMENDMENT_NOTE} of section 473B: Finance Act 2024, s. 5.")
+        if replaces:
+            report.issues.append(f"{pipeline.LATER_REPLACES_HELD_NOTE}: Finance Act 2024, s. 5")
+        return []
+
+    monkeypatch.setattr(pipeline, "_check_later_amendments", later)
+    ctx.critic = lambda *a: CritiqueFindings(citation_supports_value=True, dates_consistent=False)
+    report = pipeline.critique(ctx, _state(_draft(valid_from=None), held=646.52))["critique"]
+    assert (report.verdict == "fail") is replaces, report.issues
+
+
+def test_a_substitution_of_the_held_figure_is_recognised():
+    from nomoscope_workflow.heldvalue import _figure_pattern
+
+    held = [_figure_pattern(750.0)]
+    assert pipeline._replaces_held("(b) in subsection (13)— (i) by the substitution of “€1,000” for “€750”, and", held)
+    assert not pipeline._replaces_held("by the substitution of “€750” for “€500”", held)  # the held figure is the new one
+    assert not pipeline._replaces_held("the credit shall not exceed €750", held)
+    assert not pipeline._replaces_held("by the substitution of “€1,000” for “€1,750”", held)
+
+
 def test_critique_runs_the_income_year_vintage_check(ctx, monkeypatch):
     """The income-year branch (_check_dates) with the corpus faked: a cited
     article naming the income year proves the vintage."""

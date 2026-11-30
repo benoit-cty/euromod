@@ -21,11 +21,13 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 from collections.abc import Mapping
 from pathlib import Path
 
 from dotenv import dotenv_values
+from nomos_llm.providers import BUILTIN_PROVIDERS
 
 log = logging.getLogger("nomergon.settings")
 
@@ -110,3 +112,109 @@ class SettingsFile:
             if key not in self._pinned and not restart_only(key):
                 out[key] = value
         return out
+
+
+# ------------------------------------------------------- app overrides ----
+#
+# The LLM settings an analyst changes from the apps' settings dialog, stored in
+# ops.llm_settings (db/ops_schema.sql) and laid over the .env for every new job.
+# Only models and the address/routing of an OpenAI-compatible endpoint: never a
+# key, never a built-in provider's address, never the worker's own settings.
+
+#: The model roles (.env.example "models" section); WORKER_MODELS is the pickers' list.
+MODEL_ROLES = (
+    "WORKFLOW_MODEL",
+    "WORKFLOW_CRITIQUE_MODEL",
+    "EVAL_CRITIQUE_MODEL",
+    "EVAL_BUILDER_MODEL",
+    "EUROMOD_TRANSLATE_MODEL",
+)
+_MODEL = re.compile(r"^[a-z][a-z0-9_]*/[^\s,]+$")
+_ENDPOINT_SETTING = re.compile(r"^([A-Z][A-Z0-9_]*)_LLM_(BASE_URL|RESPONSES_MODELS|MAX_RETRIES)$")
+_BASE_URL = re.compile(r"^https?://[^\s@/]+(/[^\s@]*)?$")
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def override_problem(key: str, value: str | None) -> str | None:
+    """None when `value` may override `key` (None = remove), else why not.
+
+    The same rule as ops.llm_setting_problem, which refuses the write; the worker checks
+    again because the table is writable by whoever owns it.
+    """
+    if value is not None and _CONTROL.search(value):
+        return f"{key}: no line breaks or control characters"
+    if value is not None and len(value) > 2000:
+        return f"{key}: at most 2000 characters"
+    if key in MODEL_ROLES:
+        if value is None or _MODEL.match(value):
+            return None
+        return f'{key} is one model, "<provider>/<model>", not {value}'
+    if key == "WORKER_MODELS":
+        for item in (value or "").split(","):
+            if item.strip() and not _MODEL.match(item.strip()):
+                return f'WORKER_MODELS: {item.strip()} is not "<provider>/<model>"'
+        return None
+    match = _ENDPOINT_SETTING.match(key)
+    if match is None:
+        return f"{key} cannot be set from the app: API keys and the worker's own settings stay in its .env"
+    if match.group(1).lower() in BUILTIN_PROVIDERS:
+        return f"{match.group(1).lower()}/ is a built-in provider, not an endpoint"
+    if value is None:
+        return None
+    if match.group(2) == "BASE_URL" and not _BASE_URL.match(value):
+        return f"{key} is an http(s) address with no user or password in it"
+    if match.group(2) == "MAX_RETRIES" and not re.fullmatch(r"[0-9]{1,3}", value):
+        return f"{key} is a whole number (0-999)"
+    return None
+
+
+def apply_overrides(env: Mapping[str, str], overrides: Mapping[str, str]) -> tuple[dict[str, str], dict[str, str]]:
+    """`env` with the app's LLM settings laid over it; and the ones ignored, with why.
+
+    An app setting wins over the .env and the process environment. One exception keeps
+    a key where its owner put it: the address of an endpoint whose key the .env holds
+    (`<NAME>_LLM_API_KEY`) is the .env's — an address set from the app would send that
+    key to whoever answers there.
+    """
+    out = dict(env)
+    ignored: dict[str, str] = {}
+    for key, value in overrides.items():
+        problem = override_problem(key, value)
+        if problem is None and key.endswith("_LLM_BASE_URL") and env.get(key.removesuffix("BASE_URL") + "API_KEY"):
+            problem = "this endpoint's key is in the worker's .env, so its address is too"
+        if problem:
+            ignored[key] = problem
+            continue
+        out[key] = value
+    return out, ignored
+
+
+def overridable_from(env: Mapping[str, str]) -> dict[str, str]:
+    """The settings of `env` the app may override, as the dialog shows them (an address
+    with its password hidden): what the worker's .env says, before the app's settings."""
+    out: dict[str, str] = {}
+    for key in sorted(env):
+        if override_problem(key, None) is None and env[key].strip():
+            value = env[key]
+            if key.endswith("_LLM_BASE_URL"):
+                value = _redact_address(value)
+            out[key] = value
+    return out
+
+
+def keyed_endpoints(env: Mapping[str, str]) -> list[str]:
+    """The endpoints (`jrc`, …) whose key the environment holds: names only."""
+    return sorted(
+        key.removesuffix("_LLM_API_KEY").lower()
+        for key, value in env.items()
+        if key.endswith("_LLM_API_KEY") and value.strip()
+    )
+
+
+def _redact_address(url: str) -> str:
+    scheme, sep, rest = url.partition("://")
+    authority, slash, path = rest.partition("/")
+    if not sep or "@" not in authority:
+        return url
+    credentials, host = authority.rsplit("@", 1)
+    return f"{scheme}://{credentials.split(':', 1)[0]}:***@{host}{slash}{path}"

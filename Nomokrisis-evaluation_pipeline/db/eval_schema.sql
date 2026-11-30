@@ -316,3 +316,20 @@ CREATE TABLE IF NOT EXISTS eval.embedding_runs (
     manifest   jsonb NOT NULL,
     results    jsonb NOT NULL
 );
+
+-- The law's value for a parameter and system year, recorded by a reviewer when
+-- EUROMOD departs from it by more than the one held unit `scoring.law_vs_euromod`
+-- can prove on its own (Irish LPT charges for bands 12-19: EUROMOD keeps the 2013
+-- schedule, the Finance (Local Property Tax) (Amendment) Act 2021 s. 24 charges
+-- more). A proposal equal to it scores as a finding ('confirmed'), never as a
+-- correct value; read at scoring time, so `rescore` applies a new row to past runs.
+CREATE TABLE IF NOT EXISTS eval.law_findings (
+    model_target text   NOT NULL,
+    system_year  int    NOT NULL,
+    law_value    jsonb  NOT NULL,          -- a scalar or a bracket list, as a proposal states it
+    basis        text   NOT NULL,          -- the act and provision the value comes from
+    note         text,
+    recorded_by  text   NOT NULL DEFAULT session_user,
+    recorded_at  timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (model_target, system_year)
+);

@@ -269,6 +269,7 @@ def _score_pending(
     wf_cfg = _workflow_config(cfg, manifest)
     tracer = setup_tracing(wf_cfg)
     constants_of = _constants_for(conn, cases)
+    law_findings = evaldb.load_law_findings(conn)
     total = len(cases)
     started_count = len(results)
 
@@ -299,7 +300,7 @@ def _score_pending(
     def finish(case: GoldenCase, item: ReviewItem | None, exc: BaseException | None, started: float) -> None:
         if exc is None and item is not None:
             try:
-                result = score_item(case, item, constants_of(case))
+                result = score_item(case, item, constants_of(case), law_findings)
             except Exception as score_exc:
                 result = _error_result(case, score_exc)
         else:
@@ -379,6 +380,7 @@ def rescore_run(conn: psycopg.Connection, run_id: str) -> tuple[RunManifest, lis
     previous = {r.case_id: r for r in previous_list}
     items = evaldb.load_review_items(conn, run_pk)
     constants_of = _constants_for(conn, list(cases.values()))
+    law_findings = evaldb.load_law_findings(conn)
 
     rescored: list[CaseResult] = []
     for case_id, case in cases.items():
@@ -392,7 +394,7 @@ def rescore_run(conn: psycopg.Connection, run_id: str) -> tuple[RunManifest, lis
             rescored.append(before)
             continue
         item = ReviewItem.model_validate(item_dump)
-        result = score_item(case, item, constants_of(case))
+        result = score_item(case, item, constants_of(case), law_findings)
         for measured in (
             "latency_ms",
             "phoenix_trace_id",

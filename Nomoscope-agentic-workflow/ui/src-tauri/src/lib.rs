@@ -13,11 +13,13 @@
 //! internet is a row in `ops.jobs` (jobs.rs) that the worker picks up. The
 //! only file it ever writes is the EUROMOD export. Besides decisions and jobs,
 //! the one thing it changes in the database is a parameter's metadata,
-//! through `params.edit_parameter` (ADR 0005).
+//! through `params.edit_parameter` (ADR 0005), and the LLM settings (models
+//! and endpoint addresses, never a key) through `ops.set_llm_settings`.
 
 mod db;
 mod golden;
 mod jobs;
+mod llm_settings;
 mod pg;
 mod pool;
 mod store;
@@ -430,6 +432,22 @@ async fn worker_status(db: State<'_, Db>) -> Result<Value, String> {
     with_client(db, jobs::worker_status).await
 }
 
+/// The LLM settings dialog: the app's settings, the worker's view of them, the
+/// models with why one cannot be called, the latest changes (llm_settings.rs).
+#[tauri::command]
+async fn llm_settings(db: State<'_, Db>) -> Result<Value, String> {
+    with_client(db, llm_settings::load).await
+}
+
+/// Save the dialog's changes through `ops.set_llm_settings`: all or none.
+#[tauri::command]
+async fn set_llm_settings(
+    db: State<'_, Db>,
+    payload: llm_settings::SavePayload,
+) -> Result<Value, String> {
+    with_client(db, move |client| llm_settings::save(client, &payload)).await
+}
+
 pub fn run() {
     tauri::Builder::default()
         .manage(Db::from_env())
@@ -462,6 +480,8 @@ pub fn run() {
             cancel_job,
             list_jobs,
             worker_status,
+            llm_settings,
+            set_llm_settings,
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

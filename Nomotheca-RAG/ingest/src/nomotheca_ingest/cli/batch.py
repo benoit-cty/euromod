@@ -247,6 +247,18 @@ def run_translations(
         str, typer.Option("--target-lang", help="Target language (must exist in lang_fts_config).")
     ] = DEFAULT_TARGET_LANG,
     limit: Annotated[int | None, typer.Option("--limit", min=1)] = None,
+    jurisdiction: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--jurisdiction",
+            "-j",
+            help="Only this country's texts (repeatable; a country includes its regions). Default: every country.",
+        ),
+    ] = None,
+    concurrency: Annotated[
+        int,
+        typer.Option("--concurrency", "-c", min=1, max=32, help="Texts sent to the model at once."),
+    ] = 1,
     request_timeout: Annotated[
         float | None,
         typer.Option(
@@ -273,7 +285,11 @@ def run_translations(
         with batch_progress(
             TRANSLATIONS,
             json_total=(
-                (lambda: count_texts_needing_translation(conn, target_lang=target_lang, limit=limit))
+                (
+                    lambda: count_texts_needing_translation(
+                        conn, target_lang=target_lang, limit=limit, jurisdictions=jurisdiction
+                    )
+                )
                 if progress_json
                 else None
             ),
@@ -288,6 +304,8 @@ def run_translations(
                 limit=limit,
                 dry_run=dry_run,
                 progress=progress,
+                jurisdictions=jurisdiction,
+                concurrency=concurrency,
             )
     action = "would_translate" if dry_run else "translated"
     typer.echo(

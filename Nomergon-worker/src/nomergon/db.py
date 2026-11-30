@@ -7,7 +7,7 @@ one statement, so a crash between two never leaves a half-written job.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -286,20 +286,24 @@ def publish_models(
     worker_id: str,
     llm_models: Sequence[str],
     embedding_models: Sequence[str],
+    problems: Mapping[str, str | None] | None = None,
 ) -> None:
-    """Replace what this worker published: LLMs (first is default) plus embedding models."""
+    """Replace what this worker published: LLMs (first is default) plus embedding models;
+    `problems` says why an LLM cannot be called (a missing key), shown in the settings dialog."""
+    problems = problems or {}
     with conn.transaction():
         conn.execute("DELETE FROM ops.worker_models WHERE published_by = %s", (worker_id,))
-        rows = [(name, "llm", index == 0, worker_id) for index, name in enumerate(llm_models)]
-        rows += [(name, "embedding", index == 0, worker_id) for index, name in enumerate(embedding_models)]
+        rows = [(name, "llm", index == 0, worker_id, problems.get(name)) for index, name in enumerate(llm_models)]
+        rows += [(name, "embedding", index == 0, worker_id, None) for index, name in enumerate(embedding_models)]
         with conn.cursor() as cur:
             cur.executemany(
                 """
-                INSERT INTO ops.worker_models (model, kind, is_default, published_by)
-                VALUES (%s, %s, %s, %s)
+                INSERT INTO ops.worker_models (model, kind, is_default, published_by, problem)
+                VALUES (%s, %s, %s, %s, %s)
                 ON CONFLICT (model) DO UPDATE
                 SET kind = EXCLUDED.kind, is_default = EXCLUDED.is_default,
-                    published_by = EXCLUDED.published_by, published_at = now()
+                    published_by = EXCLUDED.published_by, published_at = now(),
+                    problem = EXCLUDED.problem
                 """,
                 rows,
             )
@@ -307,8 +311,23 @@ def publish_models(
 
 def list_models(conn: psycopg.Connection[Any]) -> list[dict[str, Any]]:
     return conn.execute(
-        "SELECT model, kind, is_default, published_by, published_at FROM ops.worker_models ORDER BY kind, is_default DESC, model"
+        "SELECT model, kind, is_default, published_by, published_at, problem FROM ops.worker_models"
+        " ORDER BY kind, is_default DESC, model"
     ).fetchall()
+
+
+# ---------------------------------------------------------- LLM settings ----
+
+
+def llm_overrides(conn: psycopg.Connection[Any]) -> dict[str, str]:
+    """The LLM settings changed from the apps (ops.llm_settings), {key: value}."""
+    return {row["key"]: row["value"] for row in conn.execute("SELECT key, value FROM ops.llm_settings ORDER BY key")}
+
+
+def publish_llm_settings(conn: psycopg.Connection[Any], worker_id: str, document: dict[str, Any]) -> None:
+    """What the settings dialog shows of this worker: its .env's LLM settings (no key),
+    the endpoints whose key it holds, and the app settings it ignores."""
+    conn.execute("UPDATE ops.workers SET llm_settings = %s WHERE worker_id = %s", (Jsonb(document), worker_id))
 
 
 # ---------------------------------------------------------------- events ----

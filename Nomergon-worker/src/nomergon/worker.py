@@ -16,6 +16,7 @@ import psycopg
 from . import __version__, db, jobs, runner
 from .config import EMBEDDING_MODEL_NAME, WorkerConfig, models_from
 from .encoder import EncodeLane, describe_device
+from .settings import apply_overrides, keyed_endpoints, overridable_from
 
 log = logging.getLogger("nomergon.worker")
 
@@ -212,36 +213,58 @@ class JobSlot(threading.Thread):
                 conn.close()
 
 
-def _warn_unusable(models: list[str], env: Any) -> None:
-    """Name the published models that cannot be called with these settings (a missing key,
-    an endpoint without its address): they stay in the list, where the analyst sees them,
-    but the operator learns why their jobs will fail."""
+def _model_problems(models: list[str], env: Any) -> dict[str, str | None]:
+    """Why each published model cannot be called with these settings (a missing key, an
+    endpoint without its address), None when it can. They stay in the list, where the
+    analyst sees them, and the settings dialog says why their jobs would fail."""
     from nomos_llm.providers import model_problem
 
-    for model in models:
-        problem = model_problem(model, env)
-        if problem:
-            log.warning("model %s cannot be called: %s", model, problem)
+    return {model: model_problem(model, env) for model in models}
 
 
 def _follow_settings(cfg: WorkerConfig, conn: psycopg.Connection[Any]) -> psycopg.Connection[Any]:
-    """Republish the models when the .env names others; the connection, reopened if needed.
+    """Republish when the .env or the apps' LLM settings change; the connection, reopened
+    if needed.
 
     The pickers read ops.worker_models, so a model added to WORKER_MODELS (or a new
-    WORKFLOW_MODEL, the default) is offered within a poll interval, with no restart.
+    WORKFLOW_MODEL, the default), in the .env or from an app's settings dialog, is offered
+    within a poll interval, with no restart. The dialog reads ops.workers.llm_settings.
     """
-    if cfg.settings is None or not cfg.settings.refresh():
-        return conn
-    env = cfg.settings.apply(os.environ)
-    models = models_from(env)
-    _warn_unusable(models, env)
-    if models == cfg.models:
-        return conn
+    file_changed = cfg.settings is not None and cfg.settings.refresh()
     if conn.closed:
         conn = db.connect(cfg.database_url)
-    db.publish_models(conn, cfg.worker_id, models, [EMBEDDING_MODEL_NAME])
+    overrides = db.llm_overrides(conn)
+    if not file_changed and overrides == cfg.overrides and cfg.published is not None:
+        return conn
+    base = cfg.settings.apply(os.environ) if cfg.settings is not None else dict(os.environ)
+    env, ignored = apply_overrides(base, overrides)
+    models = models_from(env)
+    problems = _model_problems(models, env)
+    document = {
+        "file": overridable_from(base),
+        "keyed_endpoints": keyed_endpoints(base),
+        "ignored": ignored,
+    }
+    if overrides != cfg.overrides:
+        # Names and values: none of them is a key (settings.override_problem).
+        log.info(
+            "LLM settings from the apps: %s", ", ".join(f"{k}={v}" for k, v in sorted(overrides.items())) or "none"
+        )
+    published = (models, problems, document)
+    if published != cfg.published:
+        for model, problem in problems.items():
+            if problem:
+                log.warning("model %s cannot be called: %s", model, problem)
+        for key, why in ignored.items():
+            log.warning("app setting %s ignored: %s", key, why)
+        db.publish_models(conn, cfg.worker_id, models, [EMBEDDING_MODEL_NAME], problems)
+        db.publish_llm_settings(conn, cfg.worker_id, document)
+        if models != cfg.models or cfg.published is None:
+            log.info("models published: %s", models or "none")
+        cfg.published = published
+    # Together, once published: a job slot reads both (runner.job_environment).
     cfg.models = models
-    log.info("models republished: %s", models or "none")
+    cfg.overrides = overrides
     return conn
 
 
@@ -268,8 +291,9 @@ def serve(cfg: WorkerConfig) -> None:
     failed = db.fail_stale_running_jobs(conn, cfg.stale_seconds)
     if failed:
         log.warning("marked %d orphaned running job(s) failed: %s", len(failed), failed)
-    db.publish_models(conn, cfg.worker_id, cfg.models, [EMBEDDING_MODEL_NAME])
-    _warn_unusable(cfg.models, os.environ)
+    # The models, their problems and the settings the dialog shows, with the apps'
+    # LLM settings laid over the .env: the first publish of `_follow_settings`.
+    conn = _follow_settings(cfg, conn)
 
     heartbeat = Heartbeat(cfg, stop)
     heartbeat.start()

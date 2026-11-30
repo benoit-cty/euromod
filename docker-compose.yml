@@ -49,11 +49,16 @@ x-worker: &worker
     # Podman hands every container the host's proxy variables (JRC: the corporate proxy),
     # so http://phoenix:6006 went to the proxy and every trace export failed with 404.
     # The stack's own services bypass it; the host's own exceptions are kept.
-    NO_PROXY: phoenix,db,${NO_PROXY:-localhost,127.0.0.1}
-    no_proxy: phoenix,db,${no_proxy:-localhost,127.0.0.1}
+    NO_PROXY: phoenix,db,searxng,${NO_PROXY:-localhost,127.0.0.1}
+    no_proxy: phoenix,db,searxng,${no_proxy:-localhost,127.0.0.1}
     # Local copy of the DILA KALI dumps (collective agreements, ADR 0006): ~1.8 GB,
     # kept current from the daily increments by `nomotheca_ingest.cli kali-sync`.
     NOMOTHECA_KALI_DIR: /kali
+    # PyTorch routes some operations (the outer product in Qwen3's rotary embedding) to
+    # Triton kernels it compiles on first use, which needs a C compiler the image does not
+    # have (and, on worker-direct, a libcuda.so in the ldconfig cache): Qwen3-Embedding
+    # failed with «Failed to find C compiler». Off, they run on PyTorch's own CUDA kernels.
+    TORCH_DISABLE_NATIVE_JIT: "1"
   volumes:
     - hf-cache:/models
     - kali-cache:/kali
@@ -138,6 +143,26 @@ services:
       - "4317:4317"   # OTLP gRPC collector
     volumes:
       - phoenix-data:/mnt/data
+    restart: unless-stopped
+
+  # SearXNG — self-hosted metasearch for the worker's web search: the scout's
+  # `searxng` mode and the RAG chat's web_search (no key, no per-query cost). It
+  # forwards each query to public engines (Google, Bing, DuckDuckGo, …) and merges
+  # what they return; web text is never evidence, the scout only reads ids off the
+  # result URLs. The worker reaches it at http://searxng:8080 (SEARXNG_URL), the
+  # host at http://127.0.0.1:8888 for a test. Settings (JSON output on, limiter
+  # off): Nomergon-worker/searxng/settings.yml.
+  searxng:
+    image: docker.io/searxng/searxng:latest
+    container_name: nomos-searxng
+    environment:
+      SEARXNG_BASE_URL: http://searxng:8080/
+      # An internal instance: the secret signs its own cookies only. Set your own in .env.
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-nomos-internal-searxng}
+    ports:
+      - "127.0.0.1:8888:8080"
+    volumes:
+      - ./Nomergon-worker/searxng/settings.yml:/etc/searxng/settings.yml:ro,z
     restart: unless-stopped
 
   # Nomergon — the worker (ADR 0004): claims ops.jobs rows and runs every

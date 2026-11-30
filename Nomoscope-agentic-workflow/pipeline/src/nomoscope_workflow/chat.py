@@ -8,8 +8,9 @@ free-roaming PydanticAI agent, but it keeps the pipeline's two guarantees:
   the chunk they name. A mistyped chunk id is resolved by its extract among the
   chunks this turn retrieved (one candidate only), as the critique does; a quote
   still unverified after one model retry is returned flagged, never silently.
-* **Web text is never evidence.** `web_search` (Tavily, restricted to the
-  country's official portals by default) only DISCOVERS acts. An act the corpus
+* **Web text is never evidence.** `web_search` (the self-hosted SearXNG or
+  Tavily, restricted to the country's official portals by default) only
+  DISCOVERS acts. An act the corpus
   lacks comes back as a *discovery* the analyst may ingest — through the normal
   archive-first `ingest` job, from the UI, never from here.
 
@@ -47,7 +48,7 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.usage import UsageLimits
 
-from . import llm, query_encoder, quotes, retrieval, scout
+from . import llm, query_encoder, quotes, retrieval, scout, web
 from .config import PLACEHOLDER_MODEL_ID, WorkflowConfig
 
 #: Characters of a chunk handed to the model per search hit. Chunks average
@@ -363,8 +364,8 @@ def web_search(
     deps = ctx.deps
     if not deps.web:
         return {"error": "web search is switched off for this chat"}
-    if not deps.cfg.tavily_api_key:
-        return {"error": "web search is not configured on the worker (no TAVILY_API_KEY)"}
+    if not web.backend(deps.cfg):
+        return {"error": "web search is not configured on the worker (no SEARXNG_URL or TAVILY_API_KEY)"}
     code = _countries(deps, country)[0] if (country or deps.country) else None
     rules = scout.COUNTRY_SOURCES.get(code or "")
     domains = list(rules.domains) if rules and official_only else []
@@ -377,7 +378,7 @@ def web_search(
         }
     )
     try:
-        results = scout.web_search(deps.cfg.tavily_api_key, query, domains)
+        results = scout.web_search(deps.cfg, query, domains)
     except scout.WebSearchUnavailable as exc:
         return {"error": str(exc)}
     except Exception as exc:

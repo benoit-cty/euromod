@@ -98,3 +98,25 @@ def test_guidance_line_does_not_cost_the_extra_attempt():
     assert misquoted_only([issues.NOT_VERBATIM, issues.misquote_hint("≤ 85 111"), issues.GUIDANCE_ONLY])
     assert not misquoted_only([issues.GUIDANCE_ONLY])
     assert not misquoted_only([issues.NOT_VERBATIM, issues.GUIDANCE_ONLY, "values fail sanity checks"])
+
+
+def test_a_failure_with_a_later_amendment_in_view_earns_one_attempt_more():
+    from types import SimpleNamespace
+
+    from nomoscope_workflow.pipeline import LATER_AMENDMENT_NOTE, MAX_PROPOSAL_ATTEMPTS, _retry_proposal
+
+    ctx = SimpleNamespace(deterministic=False)
+    draft = ProposalDraft(found=True, value_scalar=4004.0)
+    superseded = _report(
+        verdict="fail",
+        issues=[
+            "dates_consistent: Finance Act 2015, s. 2 replaces the threshold with €13,000 from 2016-01-01",
+            f"{LATER_AMENDMENT_NOTE} of section 531AM: Finance Act 2015, s. 2 (in force since 2016-01-01).",
+        ],
+    )
+    plain = _report(verdict="fail", issues=["dates_consistent: the cited version is not in force"])
+    last = {"draft": draft, "attempts": MAX_PROPOSAL_ATTEMPTS}
+    assert _retry_proposal(ctx, {**last, "critique": superseded}) is True
+    assert _retry_proposal(ctx, {**last, "critique": plain}) is False
+    # Only one more: the attempt after it is final.
+    assert _retry_proposal(ctx, {**last, "attempts": MAX_PROPOSAL_ATTEMPTS + 1, "critique": superseded}) is False

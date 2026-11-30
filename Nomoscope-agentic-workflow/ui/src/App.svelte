@@ -324,6 +324,7 @@
   userHint="Your database login: every decision and job is recorded under it."
   bind:error
   status={pendingCount ? `${pendingCount} proposal(s) waiting for review` : 'Ready'}
+  llmSettings={{ load: api.llmSettings, save: api.setLlmSettings }}
 >
   {#snippet tabs()}
     {#each PAGES.filter((p) => !p.expert) as p (p.id)}{@render navItem(p)}{/each}

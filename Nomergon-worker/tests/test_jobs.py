@@ -308,6 +308,23 @@ def test_translate_optional_flags(cfg: WorkerConfig) -> None:
     assert "--dry-run" in argv
 
 
+def test_translate_can_be_limited_to_countries(cfg: WorkerConfig) -> None:
+    argv = build("translate", {"model": "m", "jurisdictions": ["ee", "FI", "IT"]}, cfg)
+    flags = [argv[i + 1] for i, arg in enumerate(argv) if arg == "--jurisdiction"]
+    assert flags == ["EE", "FI", "IT"]
+    assert "--jurisdiction" not in build("translate", {"model": "m"}, cfg)
+    with pytest.raises(ValueError):
+        jobs.parse_payload("translate", {"model": "m", "jurisdictions": ["EE; DROP"]})
+
+
+def test_translate_concurrency_is_passed_on_and_bounded(cfg: WorkerConfig) -> None:
+    argv = build("translate", {"model": "m", "concurrency": 6}, cfg)
+    assert argv[argv.index("--concurrency") + 1] == "6"
+    assert "--concurrency" not in build("translate", {"model": "m"}, cfg)
+    with pytest.raises(ValueError):
+        jobs.parse_payload("translate", {"model": "m", "concurrency": 100})
+
+
 def test_translate_needs_a_model() -> None:
     with pytest.raises(ValueError):
         jobs.parse_payload("translate", {"target_lang": "en"})

@@ -67,3 +67,10 @@ def test_a_section_starts_at_its_latest_commenced_amendment():
     assert units["s. 143"].valid_from == date(2005, 12, 31)  # never amended: the act's year
     # A staggered commencement ends on its last date: the 2026 rates are not the 2025 ones.
     assert units["Part 1"].valid_from == date(2026, 1, 7)
+
+
+def test_the_revision_restates_the_act_it_revises():
+    ref = IeAdapter().resolve(CitationRef(jurisdiction="IE", citation="2005/act/26/revised"), date(2025, 7, 1))[0]
+    snapshot = Snapshot(id=uuid4(), source_code=ref.source_code, url=url_for_ref(ref), content_hash="x", raw_content=PAGE)
+    (codifies,) = parse_ie(PAGE, ref, snapshot).relations
+    assert (codifies.relation_type, codifies.from_ref, codifies.to_ref) == ("codifies", "2005/act/26/revised", "2005/act/26")

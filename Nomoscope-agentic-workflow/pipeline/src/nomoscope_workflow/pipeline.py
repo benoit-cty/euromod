@@ -23,7 +23,7 @@ from typing import TypedDict
 
 from opentelemetry.trace import Tracer
 
-from . import AGENT_VERSION, issues, llm, mock, paramdb, queue_store, quotes, retrieval, scout
+from . import AGENT_VERSION, amendments, issues, llm, mock, paramdb, queue_store, quotes, retrieval, scout
 from .config import WorkflowConfig
 from .derivation import (  # noqa: F401  (re-exported for callers and tests)
     DERIVATION_CONSTANTS,
@@ -73,6 +73,23 @@ from .temporal import (
 from .tracing import progress, set_output, step_span
 
 MAX_PROPOSAL_ATTEMPTS = 2
+#: How the critique notes the later amendments it put in view (`_check_later_amendments`).
+#: A failure with that note earns one attempt past MAX_PROPOSAL_ATTEMPTS: the
+#: check runs on whatever attempt quotes the old amendment, usually the last one
+#: after a gap-fill round, so the proposer never saw the later text — on the 30 Nov
+#: Irish re-run the critic named Finance Act 2015 s. 2 («€13,000») for the USC
+#: exemption threshold and the run ended there, refused.
+LATER_AMENDMENT_NOTE = "note: later amendment in view"
+#: How it notes that one of them substitutes another figure for the held one.
+LATER_REPLACES_HELD_NOTE = "note: a later amendment in view replaces the held figure"
+
+
+def _replaces_held(content: str, held_patterns: list[str]) -> bool:
+    """Whether a text substitutes another figure for a held one: «“€1,000” for “€750”» with €750 held."""
+    return any(
+        re.search(r"[“\"][^”\"]{1,40}[”\"]\s+for\s+[“\"][^”\"\d]{0,6}" + pattern + r"[^”\"]{0,8}[”\"]", content or "")
+        for pattern in held_patterns
+    )
 
 #: Informational critique finding (ADR 0001). "Legislation is King" stays
 #: visible in every decision record without blocking circular-governed schemes:
@@ -576,6 +593,49 @@ def _check_dates(
     return extra_hits, income_year_dates_proven
 
 
+def _check_later_amendments(
+    db, state: WorkflowState, draft, hits, report: CritiqueReport, mech_notes: list[str]
+) -> list[RetrievalHit]:
+    """Later texts amending the section a quoted amending provision states.
+
+    The critic fails an old amending provision when another extract amends the
+    same provision later (prompt 0.17.0, «SUPERSEDED AMENDMENT»); this puts the
+    later amendments the corpus holds among the extracts, for the critic and for
+    the retry, and names them in a pre-check note (`amendments.later_amendments`).
+    Returns the ones not already among the hits.
+    """
+    cited = quotes.hit_by_id(hits, draft.citation_chunk_id)
+    if cited is None or not report.extract_offsets or not state.get("jurisdictions"):
+        return []
+    held = retrieval.held_figures(_current_value(state["record"], state["as_of"]), state["record"].information.unit)
+    with db() as conn:
+        section, later = amendments.later_amendments(
+            conn, cited.chunk_id, report.extract_offsets[0], state["jurisdictions"], state["as_of"], held
+        )
+    if not later:
+        return []
+    named = "; ".join(f"{hit.citation} (in force since {retrieval.validity_start(hit.validity)})" for hit in later)
+    mech_notes.append(
+        f"later amendment: the quote is from {cited.citation} (in force since "
+        f"{retrieval.validity_start(cited.validity)}), which states {section} as it read then. The corpus holds "
+        f"later texts amending {section}, in force on or before {state['as_of'].isoformat()}: {named}. "
+        "They are among the extracts: when one replaces the quoted figure, the latest wording governs "
+        "(SUPERSEDED AMENDMENT)."
+    )
+    # In the issues too: the retry's feedback names them, and a failure they
+    # cause earns one attempt more (`_retry_proposal`).
+    report.issues.append(
+        f"{LATER_AMENDMENT_NOTE} of {section}: {named}. When one substitutes the quoted figure "
+        "(«by substituting “€13,000” for “€12,012”»), the first figure is the provision's new wording: quote that "
+        "amendment."
+    )
+    replacing = [hit.citation for hit in later if _replaces_held(hit.content, held)]
+    if replacing:
+        report.issues.append(f"{LATER_REPLACES_HELD_NOTE}: {'; '.join(replacing)}")
+    known = {hit.chunk_id for hit in hits}
+    return [hit for hit in later if hit.chunk_id not in known]
+
+
 def _critique(ctx: StepContext, state: WorkflowState, db) -> dict:
     record, as_of, hits = state["record"], state["as_of"], state["hits"]
     # The critique corrects the draft (a resolved chunk id, a rounding): it
@@ -598,6 +658,7 @@ def _critique(ctx: StepContext, state: WorkflowState, db) -> dict:
             if draft.derivation:
                 _check_derived(db, state, draft, hits, report, mech_notes)
             extra_hits, income_year_dates_proven = _check_dates(db, state, draft, hits, report, mech_notes)
+            extra_hits += _check_later_amendments(db, state, draft, [*hits, *extra_hits], report, mech_notes)
 
             report.values_sane = _values_sane(info.unit, draft)
             if not report.values_sane:
@@ -627,7 +688,19 @@ def _critique(ctx: StepContext, state: WorkflowState, db) -> dict:
             # whatever date the proposal gives it: tscersi_rate2 (0.07) and
             # tscer_red_coef2 (0.3233) were right and refused on the 5 Nov
             # run for a valid_from the critique would have dated otherwise.
-            confirms_held = findings.citation_supports_value and _confirms_held(draft, _current_value(record, as_of))
+            # Not when a later amendment in view substitutes another figure for the
+            # held one: then the date objection says the held value itself was
+            # replaced (the rent credit's €750 cap, «“€1,000” for “€750”» in
+            # Finance Act 2024 s. 5 from 1 January 2024, was confirmed on the
+            # 30 Nov 2026 run because €750 was the value held), and the failure
+            # earns one attempt more. A later amendment that leaves the figure
+            # alone (section 531AN's tables, the USC age of 70) does not count.
+            replaced = any(issue.startswith(LATER_REPLACES_HELD_NOTE) for issue in report.issues)
+            confirms_held = (
+                findings.citation_supports_value
+                and not replaced
+                and _confirms_held(draft, _current_value(record, as_of))
+            )
             if confirms_held and not findings.dates_consistent:
                 report.issues.append(
                     "note: the value is the one already held; the start-date objection does not block a confirmation"
@@ -743,7 +816,13 @@ def _retry_proposal(ctx: StepContext, state: WorkflowState) -> bool:
         and draft.found
         and (
             state.get("attempts", 0) < MAX_PROPOSAL_ATTEMPTS
-            or (state.get("attempts", 0) < MAX_PROPOSAL_ATTEMPTS + 1 and quotes.misquoted_only(report.issues))
+            or (
+                state.get("attempts", 0) < MAX_PROPOSAL_ATTEMPTS + 1
+                and (
+                    quotes.misquoted_only(report.issues)
+                    or any(issue.startswith(LATER_AMENDMENT_NOTE) for issue in report.issues)
+                )
+            )
         )
         and not ctx.deterministic  # the mock extractor is deterministic; retrying can't help
     )

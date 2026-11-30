@@ -58,6 +58,8 @@ from .crossrefs import (  # noqa: F401
     implementing_acts,
     same_act_articles,
 )
+from .amendments import amendments_of_retrieved_sections
+from .delegated import DELEGATED_MAX, delegated_instruments  # noqa: F401
 from .heldvalue import held_figures, held_value_passages  # noqa: F401
 from .locate import (  # noqa: F401
     _article_tokens,
@@ -94,7 +96,8 @@ _HYBRID_SQL = f"""
 SELECT {HIT_COLUMNS},
        s.score
 FROM search_chunks(%(q)s, {{qvec}}, %(model_id)s, %(jurisdictions)s::text[],
-                   ARRAY[%(lang)s]::text[], %(as_of)s::date, %(k)s, %(use_fts)s) s
+                   ARRAY[%(lang)s]::text[], %(as_of)s::date, %(k)s, %(use_fts)s,
+                   p_fts_weight => %(fts_weight)s::float8) s
 JOIN chunks ch             ON ch.id = s.chunk_id
 {CHUNK_JOINS}
 ORDER BY s.score DESC, s.chunk_id
@@ -118,6 +121,15 @@ def citation_fast_path(
     return list(hits.values())
 
 
+#: Weight of the keyword leg in the fusion (search_chunks' `p_fts_weight`, migration
+#: 0012). ts_rank_cd has no IDF, so long texts repeating common fiscal words crowd
+#: the keyword leg: on 92 retrieval cases the right article is in the top 15 for
+#: 59% of cases at full weight and 70% at half (Qwen3: 63% → 72%), as good as
+#: running keyword search only when the vector leg fails. The review UI and the
+#: MCP server, where a person types exact words, keep the function's default 1.0.
+FTS_WEIGHT = 0.5
+
+
 def hybrid_search(
     conn: psycopg.Connection,
     country: Scope,
@@ -129,11 +141,13 @@ def hybrid_search(
     query_vector: str | None = None,
     *,
     use_fts: bool = True,
+    fts_weight: float = FTS_WEIGHT,
 ) -> list[RetrievalHit]:
     """RRF-merged FTS + vector search over as-of/jurisdiction/lang candidates.
 
     ``use_fts=False`` is the vector leg alone (the embedding comparison's
-    "vector" method), ranked by the same function.
+    "vector" method), ranked by the same function. ``fts_weight`` scales the
+    keyword leg's term of the fusion (FTS_WEIGHT; 1.0 is the UI's search).
     """
     # The demo placeholder embedder (99) lives in SQL; see the module docstring.
     if model_id == PLACEHOLDER_MODEL_ID:
@@ -152,6 +166,7 @@ def hybrid_search(
         "k": k,
         "model_id": model_id,
         "use_fts": use_fts,
+        "fts_weight": fts_weight,
     }
     # Rows are unpacked by name: bind the row factory here rather than relying on
     # the caller's connection (a plain `psycopg.connect` yields tuples).
@@ -181,7 +196,10 @@ def retrieve(
 
     The articles the k hits send the reader to follow them (up to
     CROSS_REF_MAX, see ``cross_referenced_articles``), and so do the articles
-    of the same act they name (``same_act_articles``). With ``later_until``,
+    of the same act they name (``same_act_articles``); the instruments made
+    under a retrieved provision follow it down (``delegated_instruments``,
+    ADR 0007), and the texts that amended a retrieved section of a principal
+    act held as enacted join them (``amendments_of_retrieved_sections``). With ``later_until``,
     up to LATER_MAX_HITS versions that enter into force
     after ``as_of`` and by that date follow the k hits (see ``later_in_year``).
     With ``held_patterns`` (``held_figures``), the recent texts stating the
@@ -205,6 +223,12 @@ def retrieve(
     hits += cross_referenced_articles(conn, country, lang, as_of, [h.chunk_id for h in hits])
     hits += implementing_acts(
         conn, country, lang, as_of, [h.chunk_id for h in hits], query_vector, cfg.embedding_model_id
+    )
+    hits += delegated_instruments(
+        conn, country, lang, as_of, [h.chunk_id for h in hits], query_vector, cfg.embedding_model_id
+    )
+    hits += amendments_of_retrieved_sections(
+        conn, country, as_of, [h.chunk_id for h in hits[: cfg.retrieval_k]], held_patterns
     )
     if later_until is not None and later_until > as_of:
         hits += later_in_year(

@@ -1,0 +1,167 @@
+country,region,act,in_corpus,parameters,parameter_list
+ES,País Vasco,Norma Foral 33/2013,no,18,$tin_rg21_rate1; $tin_rg21_rate10; $tin_rg21_rate2; $tin_rg21_rate3; $tin_rg21_rate4; $tin_rg21_rate5; $tin_rg21_rate6; $tin_rg21_rate7; $tin_rg21_rate8; $tin_rg21_rate9; $tin_rg21_upthres1; $tin_rg21_upthres2; $tin_rg21_upthres3; $tin_rg21_upthres5; $tin_rg21_upthres6; $tin_rg21_upthres7; $tin_rg21_upthres8; $tin_rg21_upthres9
+ES,País Vasco,Norma Foral 13/2013,no,17,$tin_rg21_rate1; $tin_rg21_rate10; $tin_rg21_rate2; $tin_rg21_rate3; $tin_rg21_rate4; $tin_rg21_rate5; $tin_rg21_rate6; $tin_rg21_rate8; $tin_rg21_rate9; $tin_rg21_upthres1; $tin_rg21_upthres2; $tin_rg21_upthres3; $tin_rg21_upthres5; $tin_rg21_upthres6; $tin_rg21_upthres7; $tin_rg21_upthres8; $tin_rg21_upthres9
+ES,País Vasco,Norma Foral 3/2014,no,17,$tin_rg21_rate1; $tin_rg21_rate10; $tin_rg21_rate2; $tin_rg21_rate3; $tin_rg21_rate4; $tin_rg21_rate5; $tin_rg21_rate6; $tin_rg21_rate8; $tin_rg21_rate9; $tin_rg21_upthres1; $tin_rg21_upthres2; $tin_rg21_upthres3; $tin_rg21_upthres5; $tin_rg21_upthres6; $tin_rg21_upthres7; $tin_rg21_upthres8; $tin_rg21_upthres9
+ES,Cantabria,Decreto 23/2007,no,9,$bchrg_reg13_amt1; $bchrg_reg13_amt2; $bchrg_reg13_amt3; $bchrg_reg13_amt4; $bchrg_reg13_amt5; $bchrg_reg13_amt6; $bchrg_reg13_lim1; $bchrg_reg13_lim2; $bchrg_reg13_lim3
+ES,País Vasco,Decreto 30/2015,no,4,$bchrg_reg21_amt2; $bchrg_reg21_amt4; $bchrg_reg21_lim1; $bchrg_reg21_lim2
+ES,Castilla-La Mancha,Decreto 80/2012,no,4,$bchrg_reg42_amt1; $bchrg_reg42_amt2; $bchrg_reg42_amt4; $bchrg_reg42_amt6
+ES,Cataluña,Decreto 151/2009,no,4,$bchrg_reg51_amt2; $bchrg_reg51_lim1; $bchrg_reg51_lim2; $bchrg_reg51_lim3
+ES,País Vasco,Decreto 27/2023,no,3,$bchrg_reg21_amt1; $bchrg_reg21_amt2; $bchrg_reg21_lim2
+ES,Andalucía,Decreto 137/2002,no,2,$bchrg_reg61_amt1; $bchrg_reg61_amt2
+ES,Comunitat Valenciana,Decreto 60/2018,no,1,$poanc_rg52_amt1
+ES,Navarra,Decreto Foral 26/2018,no,1,$poanc_rg22_amt1
+ES,La Rioja,Ley 1/2000,no,1,$poanc_rg23_amt1
+ES,Castilla y León,Ley 7/2010,no,1,$poanc_rg41_amt1
+ES,Navarra,Ley Foral 16/2024,no,1,$tin_rg22_upthres7
+ES,Cantabria,Decreto 1335/2005,no,1,$bchrg_reg13_amt7
+ES,Aragón,Decreto 48/1993,no,1,$bchrg_reg24_lim3
+ES,Comunidad de Madrid,Decreto 19/2022,no,1,$bchrg_reg30_amt1
+ES,Comunidad de Madrid,Ley 5/2021,no,1,$bchrg_reg30_amt1
+ES,Comunidad de Madrid,Decreto 1/2022,no,1,$bchrg_reg30_lim1
+ES,Comunidad de Madrid,Ley 5/2022,no,1,$bchrg_reg30_lim2
+ES,Cantabria,Decreto Legislativo 62/2008,yes,21,$tin_depallrg13_amt2; $tin_rg13_rate1; $tin_rg13_rate10; $tin_rg13_rate3; $tin_rg13_rate4; $tin_rg13_rate5; $tin_rg13_rate6; $tin_rg13_rate7; $tin_rg13_rate8; $tin_rg13_rate9; $tin_rg13_upthres1; $tin_rg13_upthres3; $tin_rg13_upthres4; $tin_rg13_upthres5; $tin_rg13_upthres6; $tin_rg13_upthres7; $tin_rg13_upthres8; $tin_rg13_upthres9; $tintc_rg13_rent_amt_it; $tintc_rg13_rent_amt_jt; $tintc_rg13_rent_lim_it
+ES,Navarra,Decreto Foral Legislativo 4/2008,yes,17,$tin_rg22_rate1; $tin_rg22_rate10; $tin_rg22_rate2; $tin_rg22_rate3; $tin_rg22_rate4; $tin_rg22_rate5; $tin_rg22_rate6; $tin_rg22_rate7; $tin_rg22_rate9; $tin_rg22_upthres1; $tin_rg22_upthres2; $tin_rg22_upthres4; $tin_rg22_upthres5; $tin_rg22_upthres6; $tin_rg22_upthres7; $tin_rg22_upthres8; $tin_rg22_upthres9
+ES,Comunitat Valenciana,Ley 13/1997,yes,16,$tin_rg52_lim11; $tin_rg52_rate10; $tin_rg52_rate11; $tin_rg52_rate12; $tin_rg52_rate2; $tin_rg52_upthres2; $tintc_rg52_birth_lim2_it; $tintc_rg52_birth_lim2_jt; $tintc_rg52_largefam_lim1_it; $tintc_rg52_largefam_lim2_it; $tintc_rg52_rent_lim1_jt; $tintc_rg52_rent_lim2_it; $tintc_rg52_wlbalance_lim1_it; $tintc_rg52_wlbalance_lim1_jt; $tintc_rg52_wlbalance_lim2_it; $tintc_rg52_wlbalance_lim2_jt
+ES,Canarias,Ley 5/2024,yes,15,$bsarg_rg70_amt4; $poanc_rg70_amt2; $tin_rg70_rate1; $tin_rg70_rate10; $tin_rg70_rate2; $tin_rg70_rate5; $tin_rg70_rate8; $tin_rg70_rate9; $tin_rg70_upthres1; $tin_rg70_upthres7; $tin_rg70_upthres8; $tintc_rg70_disab_ret_amt2; $tintc_rg70_disab_ret_upperlim_jt; $tintc_rg70_rent_amt; $tintc_rg70_rent_lim_it
+ES,Canarias,Decreto Legislativo 1/2009,yes,13,$tin_rg70_rate1; $tin_rg70_rate10; $tin_rg70_rate2; $tin_rg70_rate5; $tin_rg70_rate8; $tin_rg70_rate9; $tin_rg70_upthres1; $tin_rg70_upthres8; $tin_rg70_upthres9; $tintc_rg70_disab_ret_amt2; $tintc_rg70_disab_ret_upperlim_jt; $tintc_rg70_rent_amt; $tintc_rg70_rent_lim_it
+ES,Castilla y León,Decreto Legislativo 1/2013,yes,11,$tin_rg41_rate10; $tin_rg41_rate2; $tin_rg41_rate3; $tin_rg41_rate6; $tin_rg41_rate7; $tin_rg41_rate8; $tin_rg41_rate9; $tin_rg41_upthres6; $tin_rg41_upthres7; $tin_rg41_upthres8; $tin_rg41_upthres9
+ES,Ceuta,Ley 35/2006,yes,10,$tin_rg63_rate10; $tin_rg63_rate6; $tin_rg63_rate7; $tin_rg63_rate8; $tin_rg63_rate9; $tin_rg63_upthres5; $tin_rg63_upthres6; $tin_rg63_upthres7; $tin_rg63_upthres8; $tin_rg63_upthres9
+ES,National,Ley 35/2006,yes,9,$tin_mortgtc_rate2; $tin_mortgtc_regrate1; $tin_renttc_lim1; $tin_renttc_lim2; $tin_renttc_maxamt; $tin_renttc_rate2; $tin_untc_amt; $tin_untc_lim1; $tin_untc_rate
+ES,Comunidad de Madrid,Decreto Legislativo 1/2010,yes,8,$poanc_rg30_amt2; $tin_rg30_rate10; $tin_rg30_rate7; $tin_rg30_rate9; $tin_rg30_upthres9; $tintc_rg30_birth_lim_it; $tintc_rg30_rent_lim_it; $tintc_rg30_rent_lim_jt
+ES,Castilla-La Mancha,Ley 8/2013,yes,8,$tin_rg42_rate10; $tin_rg42_rate6; $tin_rg42_rate7; $tin_rg42_rate8; $tin_rg42_rate9; $tin_rg42_upthres6; $tin_rg42_upthres8; $tin_rg42_upthres9
+ES,Región de Murcia,Decreto Legislativo 1/2010,yes,7,$tin_rg62_rate7; $tin_rg62_rate8; $tin_rg62_upthres4; $tin_rg62_upthres6; $tin_rg62_upthres7; $tin_rg62_upthres8; $tin_rg62_upthres9
+ES,Melilla,Ley 35/2006,yes,7,$tin_rg64_rate6; $tin_rg64_rate7; $tin_rg64_rate9; $tin_rg64_upthres5; $tin_rg64_upthres6; $tin_rg64_upthres7; $tin_rg64_upthres9
+ES,Castilla-La Mancha,Ley 17/2010,yes,7,$bchrg_reg42_amt2; $bchrg_reg42_amt3; $bchrg_reg42_amt4; $bchrg_reg42_amt5; $bchrg_reg42_amt6; $bchrg_reg42_amt7; $bchrg_reg42_amt8
+ES,National,Orden 178/2025,yes,7,$tscag_er_rate2; $tscft_ee_lim1; $tscft_er_lim3; $tscft_ftbs_minamt5; $tscpt_ptbs_minamt1; $tscpt_ptbs_minamt2; $tscpt_ptbs_minamt3
+ES,Illes Balears,Ley 4/2023,yes,5,$bsarg_rg53_amt3; $bsarg_rg53_amt4; $bsarg_rg53_uplim; $poanc_rg53_amt1; $poanc_rg53_amt2
+ES,Galicia,Decreto Legislativo 1/2011,yes,5,$tin_rg11_rate10; $tin_rg11_rate6; $tin_rg11_rate7; $tin_rg11_rate8; $tin_rg11_rate9
+ES,Cantabria,Ley 2/2024,yes,5,$poanc_rg13_amt1; $tin_rg13_rate1; $tin_rg13_rate5; $tin_rg13_upthres1; $tin_rg13_upthres8
+ES,National,Real Decreto Legislativo 8/2015,yes,5,$UB_QperMin; $bch00_amt1; $bunct_my1; $bunct_my5; $bunmt_amt
+ES,National,Real Decreto 316/2025,yes,5,$poacm_minamt2; $poacm_minamt3; $poacm_minamt6; $psuwdcm_minamt4; $psuwdcm_minamt5
+ES,Cataluña,Ley 18/2003,yes,5,$bchrg_reg51_amt2; $bchrg_reg51_amt3; $bchrg_reg51_lim1; $bchrg_reg51_lim2; $bchrg_reg51_lim3
+ES,National,Real Decreto-ley 1/2025,yes,4,$poacm_minamt3; $poanc_rent_amt; $psuwdcm_minamt5; $tscft_ee_lim1
+ES,Cantabria,Ley 10/2013,yes,4,$tin_rg13_rate4; $tin_rg13_rate6; $tin_rg13_upthres5; $tin_rg13_upthres9
+ES,Aragón,Decreto Legislativo 1/2005,yes,4,$tin_rg24_rate6; $tin_rg24_upthres1; $tin_rg24_upthres3; $tin_rg24_upthres6
+ES,Comunidad de Madrid,Ley 13/2023,yes,4,$tin_rg30_rate8; $tintc_rg30_birth_lim_it; $tintc_rg30_rent_lim_it; $tintc_rg30_rent_lim_jt
+ES,Comunitat Valenciana,Ley 5/2025,yes,4,$tin_rg52_lim11; $tin_rg52_rate11; $tintc_rg52_birth_lim2_it; $tintc_rg52_birth_lim2_jt
+ES,Canarias,Ley 19/2021,yes,4,$bsarg_rg70_amt1; $bsarg_rg70_amt2; $bsarg_rg70_amt4; $bsarg_rg70_amt6
+ES,Canarias,Ley 5/2022,yes,3,$bsarg_rg70_amt4; $poanc_rg70_amt1; $poanc_rg70_amt2
+ES,Cataluña,Decreto-ley 5/2025,yes,3,$tin_perallrg51_amt; $tin_rg51_rate10; $tin_rg51_rate9
+ES,Illes Balears,Decreto Legislativo 1/2014,yes,3,$tin_perallrg53_amt1; $tin_perallrg53_amt3; $tin_rg53_rate10
+ES,National,Ley 26/2014,yes,3,$tin_renttc_lim2; $tin_untc_lim1; $tin_untc_rate
+ES,Cantabria,Ley 3/2024,yes,3,$tin_rg13_rate7; $tin_rg13_upthres4; $tintc_rg13_rent_lim_it
+ES,Navarra,Ley Foral 22/1998,yes,3,$tin_rg22_rate10; $tin_rg22_rate5; $tin_rg22_rate9
+ES,Navarra,Ley Foral 23/2015,yes,3,$tin_rg22_rate2; $tin_rg22_rate3; $tin_rg22_rate4
+ES,La Rioja,Ley 10/2017,yes,3,$tin_rg23_rate10; $tin_rg23_upthres8; $tin_rg23_upthres9
+ES,Cataluña,Ley 35/2006,yes,3,$tintc_rg51_mortg_lim_it; $tintc_rg51_mortg_rate1; $tintc_rg51_mortg_rate2
+ES,Illes Balears,Real Decreto 316/2025,yes,2,$bsarg_rg53_amt3; $bsarg_rg53_amt4
+ES,Navarra,Ley Foral 15/2016,yes,2,$bsarg_rg22_basic_amt; $poanc_rg22_amt1
+ES,Cataluña,Ley 14/2017,yes,2,$poanc_rg51_amt1; $poanc_rg51_amt2
+ES,Cataluña,Ley 13/2006,yes,2,$bchrg_reg51_amt4; $poanc_rg51_amt2
+ES,Región de Murcia,Ley 3/2025,yes,2,$poanc_rg62_amt2; $tin_rg62_upthres4
+ES,Galicia,Ley 4/2024,yes,2,$poanc_rg11_amt1; $poanc_rg11_amt2
+ES,Illes Balears,Ley 35/2006,yes,2,$tin_perallrg53_amt1; $tin_perallrg53_amt3
+ES,National,Ley 39/2010,yes,2,$tin_renttc_lim2; $tin_untc_amt
+ES,Cantabria,Ley 3/2023,yes,2,$tin_rg13_rate3; $tin_rg13_upthres4
+ES,Cantabria,Ley 6/2015,yes,2,$tin_rg13_rate4; $tin_rg13_rate6
+ES,Navarra,Ley Foral 26/2016,yes,2,$tin_rg22_rate7; $tin_rg22_upthres4
+ES,Andalucía,Ley 5/2021,yes,2,$tin_rg61_rate7; $tin_rg61_rate8
+ES,Extremadura,Decreto Legislativo 1/2018,yes,2,$tintc_rg43_wid_lim_it; $tintc_rg43_wid_lim_jt
+ES,Illes Balears,Ley 19/2021,yes,2,$bsarg_rg53_amt1; $bsarg_rg53_uplim
+ES,Canarias,Real Decreto-ley 1/2025,yes,2,$bsarg_rg70_amt1; $bsarg_rg70_amt2
+ES,National,Ley 31/2022,yes,2,$IPREM; $tscag_er_rate2
+ES,Illes Balears,Real Decreto-ley 1/2025,yes,1,$bsarg_rg53_amt3
+ES,Comunitat Valenciana,Ley 6/2025,yes,1,$poanc_rg52_amt1
+ES,Comunitat Valenciana,Ley 19/2017,yes,1,$poanc_rg52_amt1
+ES,National,Ley 35/2007,yes,1,$bch00_amt1
+ES,National,Ley 19/2021,yes,1,$bch00_amt1
+ES,País Vasco,Ley 14/2022,yes,1,$poanc_rg21_amt1
+ES,Navarra,Ley Foral 19/2024,yes,1,$poanc_rg22_amt2
+ES,La Rioja,Ley 4/2017,yes,1,$poanc_rg23_amt1
+ES,La Rioja,Ley 7/2009,yes,1,$poanc_rg23_amt1
+ES,La Rioja,Real Decreto Legislativo 8/2015,yes,1,$poanc_rg23_amt1
+ES,Aragón,Ley 3/2021,yes,1,$poanc_rg24_amt2
+ES,Castilla y León,Ley 16/2010,yes,1,$poanc_rg41_amt1
+ES,Extremadura,Ley 1/2024,yes,1,$poanc_rg43_amt1
+ES,National,Real Decreto 625/1985,yes,1,$bunct_my1
+ES,National,Real Decreto-ley 16/2014,yes,1,$bunmt_amt
+ES,National,Real Decreto-ley 1/2011,yes,1,$bunmt_amt
+ES,National,Real Decreto-ley 2/2024,yes,1,$bunmt_amt
+ES,Galicia,Ley 5/2024,yes,1,$poanc_rg11_amt2
+ES,Asturias,Ley 3/2021,yes,1,$poanc_rg12_amt2
+ES,National,Ley 22/2009,yes,1,$tin_mortgtc_regrate1
+ES,Cataluña,Decreto-ley 36/2020,yes,1,$tin_perallrg51_amt
+ES,Galicia,Ley 7/2022,yes,1,$tin_rg11_rate6
+ES,Cantabria,Ley 35/2006,yes,1,$tin_rg13_rate10
+ES,Cantabria,Ley 5/2011,yes,1,$tin_rg13_upthres4
+ES,Navarra,Ley Foral 2/2024,yes,1,$tin_rg22_rate4
+ES,Aragón,Ley 17/2023,yes,1,$tin_rg24_upthres1
+ES,Comunidad de Madrid,Ley 8/2022,yes,1,$tin_rg30_rate8
+ES,Castilla y León,Ley 35/2006,yes,1,$tin_rg41_upthres6
+ES,Comunitat Valenciana,Ley 13/2016,yes,1,$tin_rg52_rate11
+ES,Illes Balears,Ley 1/2014,yes,1,$tin_rg53_rate10
+ES,Región de Murcia,Ley 8/2004,yes,1,$tin_rg62_upthres6
+ES,Ceuta,Ley 26/2014,yes,1,$tin_rg63_rate6
+ES,Canarias,Ley 7/2022,yes,1,$tin_rg70_upthres1
+ES,Canarias,Ley 9/2006,yes,1,$tin_rg70_upthres7
+ES,Extremadura,Ley 1/2025,yes,1,$tintc_rg43_wid_lim_jt
+ES,Cataluña,Decreto Legislativo 1/2024,yes,1,$tintc_rg51_mortg_lim_it
+ES,Cataluña,Real Decreto Legislativo 3/2004,yes,1,$tintc_rg51_mortg_rate2
+ES,Cataluña,Ley 17/2017,yes,1,$tintc_rg51_mortg_rate2
+ES,Canarias,Decreto-ley 1/2025,yes,1,$tintc_rg70_rent_lim_it
+ES,Canarias,Ley 31/2022,yes,1,$bsarg_rg70_amt1
+ES,National,Real Decreto 87/2025,yes,1,$tscpt_ptbs_minamt3
+FR,,"Code de la sécurité sociale, art. R821-2",no,1,$bdi_lim1
+FR,,"Code de la sécurité sociale, art. D834-1",no,1,$tscerho_rate2
+FR,,"Code de la sécurité sociale, art. L842-3",yes,4,$bsawk_hp_amt3; $bsawk_hp_amt4; $bsawk_minamt3; $bsawk_minamt5
+FR,,"Code général des impôts, art. 1417",yes,3,$tpr_threshold1; $tpr_threshold3; $tpr_threshold5
+FR,,"Code rural, art. D731-91",yes,2,$tscsesi_rate1; $tscsesi_rate5
+FR,,"Code de la sécurité sociale, art. D621-3",yes,2,$tscsesi_rate1; $tscsesi_rate10
+FR,,"Code de la sécurité sociale, art. D621-2",yes,2,$tscsesi_rate13; $tscsesi_rate9
+FR,,"Code de la sécurité sociale, art. L821-3",yes,1,$bdi_lim1
+FR,,"Code de la sécurité sociale, art. R821-4",yes,1,$bdi_lim1
+FR,,"Code de la sécurité sociale, art. R844-3",yes,1,$bsawk_hp_amt3
+FR,,"Code de la sécurité sociale, art. D843-1",yes,1,$bsawk_hp_amt4
+FR,,"Code de la sécurité sociale, art. R842-2",yes,1,$bsawk_minamt4
+FR,,"Code de la sécurité sociale, art. R323-4",yes,1,$bhl_max_amt1
+FR,,"Code rural, art. L752-5",yes,1,$bhl_std_rate3
+FR,,"Code rural, art. L732-4-1",yes,1,$bhl_std_rate3
+FR,,"Code général des impôts, art. 224",yes,1,CDHR rate
+FR,,Loi n° 2025-127,yes,1,CDHR rate
+FR,,"Code de la sécurité sociale, art. L834-1",yes,1,$tscerho_rate2
+FR,,"Code du travail, art. L6331-1",yes,1,$tscerir_rate3
+FR,,"Code du travail, art. L6331-3",yes,1,$tscerir_rate3
+FR,,Décret n° 2024-688,yes,1,$tscsepi_farmers_rate3
+FR,,"Code rural, art. D732-165",yes,1,$tscsepi_farmers_rate3
+FR,,"Code rural, art. D731-92",yes,1,$tscsesi_rate1
+FR,,"Code rural, art. L731-42",yes,1,FR:tscse_fr:sched_schedule
+IE,,Social Welfare Consolidation Act 2005,yes,6,$bdict_Qinc; $bma_amt1; $bunct_wrkhrs_thres; $tscee_Thres; $tscee_prsiA_thres2; IE:tscer_ie:tscer_schedule
+IE,,Taxes Consolidation Act 1997,yes,5,$tin_RentTC_amt; $tin_StdSingleband_lim; $tin_age1; $txcin_age; $txcin_exempt_thres
+IE,,S.I. No. 142 of 2007,yes,3,$bhap_thresh_1; $bma_amt1; $bunct_wrkhrs_thres
+IE,,S.I. No. 312 of 1996,yes,3,$tscee_Thres; $tscee_prsiA_thres2; IE:tscer_ie:tscer_schedule
+IE,,Finance (Local Property Tax) Act 2012,yes,3,$tpr_LPT_charge_13; $tpr_LPT_charge_16; $tpr_valuation_band_6
+IE,,S.I. No. 407 of 2014,yes,2,$bhap_thresh_1; $bhap_thresh_3
+IE,,Finance Act 2024,yes,2,$tin_RentTC_amt; $tin_StdSingleband_lim
+IE,,Housing (Miscellaneous Provisions) Act 2014,yes,1,$bhap_thresh_3
+IE,,Finance (Local Property Tax) (Amendment) Act 2021,yes,1,$tpr_LPT_charge_16
+IE,,National Training Fund Act 2000,yes,1,IE:tscer_ie:tscer_schedule
+IE,,S.I. No. 378 of 2019,yes,1,$bccfc_maxamt2
+IE,,Childcare Support Act 2018,yes,1,$bccfc_maxamt2
+NL,,Wet inkomstenbelasting 2001,yes,15,$bhlmt_asslim_m; $chall_asslim; $tin_gtc_pred_spa; $tin_gtc_spa; $tin_irc_perc_spa; $tin_wtc_p1_spa; $tin_wtc_p2_spa; $tin_wtc_p3_spa; $tin_wtc_pred_spa; $tin_wtc_spa; $tinkt_assetlim; $tinkt_inclim_l; $tinkt_inclim_u; NL:tintc_nl:tin_wtc_schedule_2; NL:tpcpe_nl:tpcpe_schedule
+NL,,Wet op de loonbelasting 1964,yes,4,$tin_wtc_p1_spa; $tin_wtc_p2_spa; $tin_wtc_p3_spa; NL:tintc_nl:tin_wtc_schedule_2
+NL,,Wet financiering sociale verzekeringen,yes,4,$peoplesic_anw_rate; $peoplesic_awbz_rate; $tin_gtc_spa; NL:peoplesic_nl:peoplesic_anw_rate_schedule
+NL,,Wet op de zorgtoeslag,yes,3,$bhlmt_B_amt; $bhlmt_D_amt; $bhlmt_asslim_m
+NL,,Burgerlijk Wetboek Boek 7,yes,2,$bhl_max_amt; $mc_my
+NL,,Algemene Ouderdomswet,yes,2,$poa_couple; $poa_single
+NL,,"Regeling tot vaststelling premiepercentages werknemers- en volksverzekeringen, maximumpremieloon werknemersverzekeringen en opslag kinderopvangtoeslag 2025",yes,2,$peoplesic_awbz_rate; NL:ersic_NL:ersic_schedule
+NL,,Werkloosheidswet,yes,1,$eUB_QperMinDd
+NL,,Ziektewet,yes,1,$mc_my
+NL,,"Stcrt. 2024, 39288",yes,1,$poa_single
+NL,,Algemene nabestaandenwet,yes,1,$psu_base
+NL,,Regeling Wfsv,yes,1,$tin_wtc_pred_spa
+NL,,Regeling minimumloon en minimumvakantiebijslag,yes,1,$MinWage_m
+NL,,Wet op het kindgebonden budget,yes,1,$chall_asslim
+NL,,Algemene wet inkomensafhankelijke regelingen,yes,1,$bhlmt_asslim_m
+NL,,Wet minimumloon en minimumvakantiebijslag,yes,1,$bhlmt_B_amt
+NL,,Wet op de huurtoeslag,yes,1,$hbo_minbasC
+NL,,Besluit kinderopvangtoeslag,yes,1,$bccfc_child2_thres1

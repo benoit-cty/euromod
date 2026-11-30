@@ -371,8 +371,10 @@ EUROMOD_CHANGED, EUROMOD_KEPT, NOT_LEGISLATIVE = "changed", "kept", "not_legisla
 
 #: What the workflow answered (the columns).
 #: "EUROMOD off the law": EUROMOD is one cent or one euro off the figure the
-#: law states and the workflow proposed the law's (scoring.law_vs_euromod) —
-#: a finding, counted as a success beside "same value", never merged into it.
+#: law states and the workflow proposed the law's (scoring.law_vs_euromod), the
+#: proposal is the law's value a reviewer recorded (eval.law_findings), or EUROMOD
+#: kept its value while the law changed it during the system year (decision
+#: D-019) — a finding, counted as a success beside "same value", never merged into it.
 OUTCOMES = (
     "same value",
     "EUROMOD off the law",
@@ -480,7 +482,9 @@ def summarize_benchmark(results: list[CaseResult]) -> dict:
         "EUROMOD off the law (findings)": (
             f"{len(findings)} ("
             f"{sum(1 for r in findings if r.euromod_discrepancy == 'stated')} stated, "
-            f"{sum(1 for r in findings if r.euromod_discrepancy == 'derived')} derived)"
+            f"{sum(1 for r in findings if r.euromod_discrepancy == 'derived')} derived, "
+            f"{sum(1 for r in findings if r.euromod_discrepancy == 'confirmed')} confirmed by a reviewer, "
+            f"{sum(1 for r in findings if r.euromod_discrepancy == 'mid_year')} mid-year changes)"
         ),
         "success (correct + findings)": _pct(correct + len(findings), len(results)),
         "coverage": _pct(len(answered), len(scored)),

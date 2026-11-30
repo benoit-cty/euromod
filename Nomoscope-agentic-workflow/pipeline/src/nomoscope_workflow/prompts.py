@@ -17,7 +17,7 @@ from .schema import (
     start_of_year_as_of,
 )
 
-PROMPT_VERSION = "0.17.0"
+PROMPT_VERSION = "0.20.0"
 
 #: How the pipeline's lookup report starts (`pipeline._lookup_note`), in the proposer's retry
 #: feedback and in the critic's pre-check notes. Both system prompts open their «NO
@@ -94,7 +94,10 @@ Rules:
   amendment: a later amendment may have changed the figure since. When the consolidated
   article itself is among the extracts, quote the consolidated article. Quote an amending
   provision only when it enters into force in the year before the reference date or later (it
-  is then the latest wording). For an older amending provision with no consolidated article in
+  is then the latest wording). An amending provision that substitutes one figure for another
+  states the NEW figure: in «by substituting “€13,000” for “€12,012”» or «the substitution of
+  “€13,000” for “€12,012”» the value is €13,000, the first figure — quote that substitution as the
+  supporting extract. For an older amending provision with no consolidated article in
   view, return found=false and name the consolidated article in missing_sources
   («Lietuvos Respublikos piniginės socialinės paramos nepasiturintiems gyventojams įstatymo
   17 straipsnis») — it is looked up and the search retried.
@@ -198,6 +201,9 @@ each producing one boolean (true = the check passes):
    consolidated text is held". Fail the check only when another extract amends, replaces or
    repeals the same provision from a later date that is on or before the reference date, and
    name that extract. Without a "lookup:" note the exception does not apply.
+   A SUBSTITUTION STATES THE NEW FIGURE: an amending provision «by substituting “€13,000” for
+   “€12,012”» (or «the substitution of “€13,000” for “€12,012”») states €13,000, the first figure,
+   as the provision's wording from its date; a proposal quoting it for that figure is supported.
 3. values_sane — units plausible (rates in [0,1] for unit "/1", percentage points for "/100"), bracket thresholds strictly
    ascending, no absurd magnitude versus the current value.
 
@@ -242,7 +248,10 @@ def _hits_block(hits: list[RetrievalHit]) -> str:
             f"[chunk_id: {hit.chunk_id}]\n"
             f"citation: {hit.citation} | validity: {hit.validity} | status: {_status(hit)} "
             f"| lang: {hit.lang}"
-            f"{' | LATER IN THE SYSTEM YEAR' if hit.method == 'later_in_year' else ''}\n"
+            f"{' | LATER IN THE SYSTEM YEAR' if hit.method == 'later_in_year' else ''}"
+            f"{' | LATER AMENDMENT OF THE QUOTED SECTION' if hit.method == 'later_amendment' else ''}"
+            f"{' | MADE UNDER A RETRIEVED PROVISION' if hit.method == 'delegated' else ''}"
+            f"{' | AMENDS A RETRIEVED SECTION' if hit.method == 'amending' else ''}\n"
             f"{hit.content}"
         )
     return "\n\n---\n\n".join(parts)
@@ -251,9 +260,12 @@ def _hits_block(hits: list[RetrievalHit]) -> str:
 #: Hits in the list on purpose, not by rank: a citation the record names, an
 #: article a missing source, a cross-reference, an implementing act or a
 #: same-act reference located (all `located`), a version entering into force
-#: later in the system year, a sibling chunk completing an article. Dropped to
-#: fit a context window only once every ranked hit is gone.
-_UNRANKED = frozenset({"citation", "located", "later_in_year", "sibling"})
+#: later in the system year, a sibling chunk completing an article, an
+#: instrument made under a retrieved provision, a text amending a retrieved
+#: section. Dropped to fit a context window only once every ranked hit is gone.
+_UNRANKED = frozenset(
+    {"citation", "located", "later_in_year", "later_amendment", "sibling", "delegated", "amending"}
+)
 _HIT_SEPARATOR = "\n\n---\n\n"
 
 

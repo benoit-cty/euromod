@@ -42,8 +42,11 @@ class WorkflowConfig:
     phoenix_database_url: str = ""  # phoenix DB in the same Postgres (impact reports)
     electricity_mix_zone: str = "EEE"  # EcoLogits zone; EEE = Europe, WOR = world
     tracing_enabled: bool = True
-    scout: str = "off"  # off | llm | tavily — gap-fill source discovery on not_found
+    scout: str = "off"  # off | llm | tavily | searxng — gap-fill source discovery on not_found
     tavily_api_key: str = ""
+    #: A self-hosted SearXNG (the compose service `searxng`): web search with no
+    #: key and no per-query cost, for the scout (`searxng` mode) and the RAG chat.
+    searxng_url: str = ""
     scout_max_ingest: int = 2
     #: How many gap-fill rounds one parameter may run. Each round is
     #: scout -> ingest -> re-retrieve -> re-propose, and each is driven by what
@@ -76,6 +79,7 @@ def load_config() -> WorkflowConfig:
         tracing_enabled=_env("WORKFLOW_TRACING", "true").lower() != "false",
         scout=_env("WORKFLOW_SCOUT", "off").lower(),
         tavily_api_key=_env("TAVILY_API_KEY", ""),
+        searxng_url=_env("SEARXNG_URL", ""),
         scout_max_ingest=int(_env("WORKFLOW_SCOUT_MAX_INGEST", "2")),
         scout_max_rounds=max(1, int(_env("WORKFLOW_SCOUT_MAX_ROUNDS", "2"))),
     )

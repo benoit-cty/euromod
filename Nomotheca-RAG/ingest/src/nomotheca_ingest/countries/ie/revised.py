@@ -30,6 +30,7 @@ from html.parser import HTMLParser
 
 from nomotheca_ingest.core.ir import (
     InstrumentIR,
+    InstrumentRelationIR,
     ParsedDoc,
     Snapshot,
     SourceRef,
@@ -217,9 +218,18 @@ def parse_revised(payload: bytes, ref: SourceRef, snapshot: Snapshot) -> ParsedD
             "revised_to": revised_on.isoformat(),
         },
     )
+    # The revision restates the Act section for section (``<act>/revised/section/290``
+    # is s. 290 of ``<act>``): what is made under the Act's s. 290 is made under it.
+    codifies = InstrumentRelationIR(
+        relation_type="codifies",
+        from_ref=ref.source_id,
+        to_ref=act_id,
+        metadata={"source": "Law Reform Commission Revised Acts", "consolidation": True, "revised_to": revised_on.isoformat()},
+    )
     return ParsedDoc(
         ref=ref,
         instruments=[instrument],
+        relations=[codifies],
         metadata={"sections": builder.leaf_count, "revised_to": revised_on.isoformat()},
     )
 

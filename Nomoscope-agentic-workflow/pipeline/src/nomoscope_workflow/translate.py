@@ -24,6 +24,10 @@ LANG_NAMES = {
     "es": "Spanish",
     "de": "German",
     "lt": "Lithuanian",
+    "et": "Estonian",
+    "fi": "Finnish",
+    "sv": "Swedish",
+    "it": "Italian",
     "ga": "Irish",
     "en": "English",
 }

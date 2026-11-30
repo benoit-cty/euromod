@@ -63,3 +63,26 @@ def test_a_reparsed_source_is_translated_again(conn):
     ).fetchone()
     assert content == "Fresh text." and chunks == 1
     assert version_id not in {t.version_id for t in translate.iter_texts_needing_translation(conn)}
+
+
+def test_a_country_filter_keeps_only_that_country_s_texts(conn):
+    row = conn.execute(
+        """
+        SELECT j.code FROM unit_texts t
+        JOIN legal_unit_versions v ON v.id = t.version_id
+        JOIN legal_units u ON u.id = v.legal_unit_id
+        JOIN instruments i ON i.id = u.instrument_id
+        JOIN jurisdictions j ON j.id = i.jurisdiction_id
+        WHERE t.lang <> 'en' LIMIT 1
+        """
+    ).fetchone()
+    if row is None:
+        pytest.skip("no untranslated text in this database")
+    code = row[0].split("-")[0]
+    everything = translate.count_texts_needing_translation(conn)
+    one = translate.count_texts_needing_translation(conn, jurisdictions=[code.lower()])
+    assert 0 < one <= everything
+    assert translate.count_texts_needing_translation(conn, jurisdictions=["ZZ"]) == 0
+    assert translate.count_texts_needing_translation(conn, jurisdictions=[]) == everything
+    sample = list(translate.iter_texts_needing_translation(conn, jurisdictions=[code], limit=5))
+    assert len(sample) == min(5, one)
