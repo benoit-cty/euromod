@@ -37,6 +37,14 @@ class WorkflowConfig:
     # 8 was too tight: the correct CGI art. 197 consolidation ranked #11 behind
     # amending finance-act articles that repeat the same fiscal vocabulary.
     retrieval_k: int = 15
+    #: Tiered evidence, off at 0. With k > 0 the first proposal reads only the
+    #: k best-ranked hits plus every hit retrieval added on purpose (a later
+    #: version, an amending text, a located article…) and a one-line index of
+    #: the ranked hits held back; unless that proposal survives the critique,
+    #: the pipeline shows them all and starts again, exactly as with 0
+    #: (`pipeline.narrow` / `pipeline.widen`). An experiment: compare runs with
+    #: `nomokrisis-eval compare` before changing the default.
+    first_pass_k: int = 0
     phoenix_endpoint: str = ""
     phoenix_project: str = ""
     phoenix_database_url: str = ""  # phoenix DB in the same Postgres (impact reports)
@@ -57,6 +65,33 @@ class WorkflowConfig:
     scout_max_rounds: int = 2
 
 
+#: The knobs that change what a run retrieves, shows the model or fetches —
+#: what two evaluation runs of the same model, prompt and agent can differ by.
+#: An evaluation run records them (eval.runs.workflow_settings) and a resumed
+#: run takes them back from there, not from today's environment.
+RUN_SETTINGS = (
+    "retrieval_k",
+    "first_pass_k",
+    "embedding_model_id",
+    "scout",
+    "scout_max_rounds",
+    "scout_max_ingest",
+)
+
+
+def run_settings(cfg: WorkflowConfig) -> dict:
+    """`RUN_SETTINGS` of a config, as recorded on an evaluation run."""
+    return {name: getattr(cfg, name) for name in RUN_SETTINGS}
+
+
+def apply_run_settings(cfg: WorkflowConfig, settings: dict | None) -> WorkflowConfig:
+    """Put recorded settings back on a config; unknown or absent names are left alone."""
+    for name in RUN_SETTINGS:
+        if settings and settings.get(name) is not None:
+            setattr(cfg, name, type(getattr(cfg, name))(settings[name]))
+    return cfg
+
+
 def load_config() -> WorkflowConfig:
     """Build the config from the repo-root .env (the one config file) and the process env.
 
@@ -72,6 +107,7 @@ def load_config() -> WorkflowConfig:
         # 1 (BGE-M3) like every other package; it was 99, the demo placeholder.
         embedding_model_id=int(_env("WORKFLOW_EMBEDDING_MODEL_ID", str(DEFAULT_EMBEDDING_MODEL_ID))),
         retrieval_k=int(_env("WORKFLOW_RETRIEVAL_K", "15")),
+        first_pass_k=max(0, int(_env("WORKFLOW_FIRST_PASS_K", "0"))),
         phoenix_endpoint=_env("PHOENIX_COLLECTOR_ENDPOINT", "http://localhost:6006"),
         phoenix_project=_env("PHOENIX_PROJECT_NAME", "nomoscope-agentic-workflow"),
         phoenix_database_url=_env("PHOENIX_DATABASE_URL", database_url.rsplit("/", 1)[0] + "/phoenix"),

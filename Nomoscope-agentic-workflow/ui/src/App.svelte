@@ -103,7 +103,7 @@
       icon: 'chart',
       label: 'Evaluation',
       expert: true,
-      intro: 'How well the assistant scores against the golden set, by model and language.',
+      intro: 'How well the assistant scores, by model and language: on the golden set, a country benchmark or the panel.',
     },
     {
       id: 'impact',

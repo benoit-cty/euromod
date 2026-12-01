@@ -57,16 +57,17 @@ def propose_with_llm(
     as_of: date,
     hits: list[RetrievalHit],
     feedback: str | None = None,
+    withheld: list[RetrievalHit] | None = None,
 ) -> ProposalDraft:
     """Proposal step: structured output straight into the ProposalDraft schema."""
     budget = prompt_budget_chars(model)
     if budget is not None:
-        fixed = len(prompts.PROPOSAL_SYSTEM) + len(prompts.build_proposal_user(record, as_of, [], feedback))
+        fixed = len(prompts.PROPOSAL_SYSTEM) + len(prompts.build_proposal_user(record, as_of, [], feedback, withheld))
         hits = _fitted(model, "propose", hits, prompts.fit_hits(hits, budget - fixed))
     return run_agent(
         model,
         prompts.PROPOSAL_SYSTEM,
-        prompts.build_proposal_user(record, as_of, hits, feedback),
+        prompts.build_proposal_user(record, as_of, hits, feedback, withheld),
         output_type=ProposalDraft,
     )
 

@@ -300,6 +300,48 @@ def fit_hits(
     return [h for h in hits if id(h) not in dropped]
 
 
+def first_pass_split(hits: list[RetrievalHit], k: int) -> tuple[list[RetrievalHit], list[RetrievalHit]]:
+    """(shown, withheld) for a first proposal over less evidence, both in the original order.
+
+    Shown: the k best-scored ranked hits (hybrid/fts/vector) and every
+    `_UNRANKED` hit — those are in the list on purpose, and several exist to
+    stop a confident wrong answer (the version entering into force later in
+    the year, the text amending the retrieved section). Withheld: the ranked
+    tail. On the queue of 24 Nov 2026, the chunk a first-pass proposal cited
+    was among the first 8 hits in 76 % of the runs and the first 15 in 93 %.
+    """
+    ranked = [h for h in hits if h.method not in _UNRANKED]
+    if k <= 0 or len(ranked) <= k:
+        return hits, []
+    best = sorted(ranked, key=lambda h: h.score if h.score is not None else float("-inf"), reverse=True)[:k]
+    kept = {id(h) for h in best}
+    withheld = [h for h in ranked if id(h) not in kept]
+    dropped = {id(h) for h in withheld}
+    return [h for h in hits if id(h) not in dropped], withheld
+
+
+def _withheld_block(withheld: list[RetrievalHit]) -> str:
+    """One line per extract retrieved and not shown: enough to ask for it by name.
+
+    Deterministic on purpose — a model-written summary would cost a call, could
+    be wrong, and could never be quoted: an extract is verified against the
+    chunk's own text.
+    """
+    lines = [
+        f"- {hit.citation} | validity: {hit.validity} | status: {_status(hit)}"
+        + (f" | {hit.context_header.split(' > ')[0]}" if hit.context_header else "")
+        for hit in withheld
+    ]
+    return (
+        "\n\nOther retrieved extracts, NOT SHOWN (lower-ranked by the search; their text is available):\n"
+        + "\n".join(lines)
+        + "\nYou cannot quote an extract that is not shown. If the extracts above do not state the "
+        "value and one of these may, answer found=false and name it in missing_sources: every extract "
+        "listed here is then shown to you. Do not settle for a weaker extract above when a listed "
+        "one is the text that sets the value."
+    )
+
+
 def _parameter_block(record: ParameterRecord, as_of: date) -> str:
     """Render the parameter definition and its current value for the prompt."""
     info = record.information
@@ -405,9 +447,16 @@ def build_proposal_user(
     as_of: date,
     hits: list[RetrievalHit],
     feedback: str | None = None,
+    withheld: list[RetrievalHit] | None = None,
 ) -> str:
-    """User message for the proposal step; feedback carries a failed critique on retries."""
+    """User message for the proposal step; feedback carries a failed critique on retries.
+
+    `withheld` (tiered evidence, `WORKFLOW_FIRST_PASS_K`) adds the index of the
+    extracts retrieved and not shown; without it the message is what it always was.
+    """
     message = _parameter_block(record, as_of) + "\n\nRetrieved legal extracts:\n\n" + _hits_block(hits)
+    if withheld:
+        message += _withheld_block(withheld)
     if feedback:
         message += (
             "\n\nYour previous proposal was rejected by review. "

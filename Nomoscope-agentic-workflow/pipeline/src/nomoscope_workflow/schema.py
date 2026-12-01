@@ -424,6 +424,12 @@ class ReviewItem(BaseModel):
     # Gap-fill provenance: queries run / instruments auto-ingested before the
     # final retrieval, so the reviewer sees the corpus was extended by this run.
     scout: dict | None = None
+    #: Tiered evidence (`WORKFLOW_FIRST_PASS_K`): {"k", "shown", "withheld",
+    #: "widened"} when the first proposal read fewer extracts than retrieved;
+    #: `widened` false means the value was accepted on the shown ones alone,
+    #: and `retrieval_trace` then lists only those. None when tiering is off
+    #: or had nothing to hold back.
+    first_pass: dict | None = None
     #: «a / b with a = 347.83 (AKW, artikel 12), b = 286.45 (AKW, artikel 12)»
     #: when the value was derived from quoted operands rather than stated.
     derivation: str | None = None

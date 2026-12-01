@@ -374,3 +374,8 @@ class RunManifest(BaseModel):
     #: is hidden from the workflow (`paramdb.blind_record`). None = the run saw
     #: the whole record, as golden-set runs always have.
     blind_before: date | None = None
+    #: The workflow knobs the run was made with (`nomoscope_workflow.config.
+    #: run_settings`: retrieval_k, first_pass_k, scout, …). Two runs of one
+    #: model, prompt and agent version are told apart by these; a resumed run
+    #: applies them again. None = a run recorded before they were kept.
+    workflow_settings: dict | None = None

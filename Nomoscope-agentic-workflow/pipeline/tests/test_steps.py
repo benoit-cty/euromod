@@ -262,7 +262,7 @@ def test_the_lookup_report_is_the_last_round_only_and_stays_short():
 def test_a_retry_after_a_gap_fill_round_is_told_what_was_looked_up(ctx):
     ctx, _ = ctx
     seen = []
-    ctx.proposer = lambda record, as_of, hits, feedback: seen.append(feedback) or ProposalDraft(found=False)
+    ctx.proposer = lambda record, as_of, hits, feedback, withheld: seen.append(feedback) or ProposalDraft(found=False)
     state = _state(ProposalDraft(found=False, reasoning="only an old amending provision states it"))
     state.update(pipeline.critique(ctx, state))
 

@@ -39,9 +39,9 @@ def insert_run(conn: psycopg.Connection, manifest: RunManifest) -> int:
                                critique_model, resolved_model, resolved_critique_model,
                                prompt_version, agent_version, eval_version,
                                dataset_version, git_commit, countries, notes,
-                               status, submitted_by, finished_at, blind_before)
+                               status, submitted_by, finished_at, blind_before, workflow_settings)
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                %s, coalesce(%s, current_user), %s, %s)
+                %s, coalesce(%s, current_user), %s, %s, %s)
         ON CONFLICT (run_id) DO UPDATE SET
             created_at = EXCLUDED.created_at,
             as_of = EXCLUDED.as_of,
@@ -60,7 +60,8 @@ def insert_run(conn: psycopg.Connection, manifest: RunManifest) -> int:
             notes = EXCLUDED.notes,
             status = EXCLUDED.status,
             finished_at = EXCLUDED.finished_at,
-            blind_before = EXCLUDED.blind_before
+            blind_before = EXCLUDED.blind_before,
+            workflow_settings = EXCLUDED.workflow_settings
         RETURNING id
         """,
         (
@@ -84,6 +85,7 @@ def insert_run(conn: psycopg.Connection, manifest: RunManifest) -> int:
             manifest.submitted_by,
             manifest.finished_at,
             manifest.blind_before,
+            Jsonb(manifest.workflow_settings) if manifest.workflow_settings is not None else None,
         ),
     ).fetchone()
     conn.commit()
@@ -210,6 +212,7 @@ def _manifest_from_row(row: dict) -> RunManifest:
         countries=list(row["countries"] or []),
         notes=row["notes"],
         blind_before=row.get("blind_before"),
+        workflow_settings=row.get("workflow_settings"),
     )
 
 

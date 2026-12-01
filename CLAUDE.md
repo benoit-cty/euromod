@@ -90,6 +90,8 @@ uv run nomokrisis-eval run-benchmark FR --year 2025 --model … --sample 20 --se
 uv run nomokrisis-eval run-benchmark panel --year 2025 --model …   # THE dataset for comparing models: 250 cases, 50 each of FR/ES/IE/LT/NL (`NL,` = one country's 50),
                                                            #   a fixed stratified draw (benchmark.build_panel)
 uv run nomokrisis-eval benchmark-report <run-id>           # 'ready to accept' + 'wrong proposals' first, then the change matrix
+uv run nomokrisis-eval compare <run-a> <run-b>             # two runs over their common cases: settings that differ, right/wrong/not-found,
+                                                           #   LLM calls and tokens per case, every case that flipped (no LLM)
 uv run nomokrisis-eval report
 ```
 

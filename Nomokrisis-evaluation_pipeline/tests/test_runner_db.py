@@ -61,9 +61,15 @@ def test_start_append_resume_from_the_tables(db, monkeypatch):
     cfg = EvalConfig(database_url="unused", phoenix_project="test")
     monkeypatch.setattr(runner, "_resolved_model_name", lambda model: None)
 
+    monkeypatch.setenv("WORKFLOW_FIRST_PASS_K", "8")
     manifest = runner.start_run(db, cfg, cases, date(2025, 6, 1), "mock/extractor", notes="t")
     manifest = _rename(manifest, db, TEST_PREFIX + manifest.run_id)
     assert manifest.status == "running"
+    # The workflow knobs are recorded, and a resumed run takes them from the row,
+    # not from the environment of the day it is resumed.
+    assert manifest.workflow_settings["first_pass_k"] == 8
+    monkeypatch.setenv("WORKFLOW_FIRST_PASS_K", "0")
+    assert runner._workflow_config(cfg, manifest).first_pass_k == 8
     assert manifest.submitted_by == db.execute("SELECT current_user").fetchone()[0]
     assert manifest.dataset_version == runner.golden_set_hash(cases)
 

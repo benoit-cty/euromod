@@ -28,6 +28,30 @@
     { key: 'retrieval_recall_pct', label: 'retrieval recall' },
   ];
 
+  // The dataset a run scored (eval.run_headline.dataset). The three answer
+  // different questions, so every run says which one it is.
+  const DATASETS = {
+    golden: {
+      label: 'Golden set',
+      badge: '',
+      hint: 'Hand-picked parameters whose value a person verified against the law. The assistant sees the whole record: a regression test, not a measure of the yearly update.',
+    },
+    benchmark: {
+      label: 'Country benchmark',
+      badge: 'info',
+      hint: "Blind yearly update of one country's parameters (all of them, a sample, or its 50 of the panel): the assistant sees EUROMOD Y-1 and is scored against EUROMOD Y.",
+    },
+    panel: {
+      label: 'Panel',
+      badge: 'info',
+      hint: 'The same blind yearly update on the fixed draw of 50 parameters per country: the dataset for comparing models.',
+    },
+  };
+  const datasetOf = (run) => DATASETS[run?.dataset] ?? { label: run?.dataset ?? '—', badge: '', hint: '' };
+  // The two headline numbers exist for blind runs only (NULL counts otherwise).
+  const isBlind = (run) => run?.legislative != null;
+  const share = (pctValue, n, of) => (n == null || !of ? '—' : `${formatPercent(pctValue)} (${n}/${of})`);
+
   $effect(() => {
     if (!runs && !loading && !error) loadRuns();
   });
@@ -114,21 +138,30 @@
   {#if runs}
     <h2>Evaluation runs</h2>
     {#if runs.length === 0}
-      <p class="muted">No evaluation runs yet — run <span class="mono">nomokrisis-eval run</span> first.</p>
+      <p class="muted">
+        No evaluation runs yet — run <span class="mono">nomokrisis-eval run</span> (golden set) or
+        <span class="mono">nomokrisis-eval run-benchmark panel</span> first.
+      </p>
     {:else}
       <table class="runs">
         <thead>
           <tr>
-            <th>Run</th><th>Created</th><th>As of</th><th>Model</th><th>Prompt</th><th>Agent</th>
+            <th>Run</th><th>Dataset</th><th>Created</th><th>As of</th><th>Model</th><th>Prompt</th><th>Agent</th>
             <th>Countries</th><th>Cases</th><th>Err</th>
+            <th title="Blind runs only: the right value with its legal quote, over the legislation-based parameters"
+              >Ready to accept</th
+            >
+            <th title="Blind runs only: proposals the assistant stands behind whose value is wrong">Wrong proposals</th>
             {#each KPIS as k}<th>{k.label}</th>{/each}
             <th>Latency</th><th>Energy</th><th>CO₂eq</th>
           </tr>
         </thead>
         <tbody>
           {#each runs as run (run.id)}
+            {@const dataset = datasetOf(run)}
             <tr class:selected={run.id === selectedPk} onclick={() => selectRun(run.id)}>
               <td class="mono" title={run.notes ?? run.run_id}>{run.run_id}</td>
+              <td><span class="badge {dataset.badge}" title={dataset.hint}>{dataset.label}</span></td>
               <td class="muted">{run.created_at.slice(0, 16)}</td>
               <td>{run.as_of}</td>
               <td><strong>{run.model_provider}/{run.model_name}</strong></td>
@@ -139,6 +172,8 @@
               <td>
                 {#if run.errors > 0}<span class="badge fail">{run.errors}</span>{:else}0{/if}
               </td>
+              <td><strong>{share(run.ready_pct, run.ready, run.legislative)}</strong></td>
+              <td>{share(run.wrong_pct, run.wrong, run.proposals)}</td>
               {#each KPIS as k}<td>{pct(run[k.key])}</td>{/each}
               <td>{ms(run.avg_latency_ms)}</td>
               <td>{energy(run.energy_kwh)}</td>
@@ -159,12 +194,35 @@
         {#if selectedRun.git_commit}· {selectedRun.git_commit.slice(0, 8)}{/if}
       </span>
     </h2>
+    <p class="muted">
+      <span class="badge {datasetOf(selectedRun).badge}">{datasetOf(selectedRun).label}</span>
+      {datasetOf(selectedRun).hint}
+      {#if selectedRun.blind_before}Values from {selectedRun.blind_before} on were hidden.{/if}
+    </p>
     {#if selectedRun.notes}<p class="muted">{selectedRun.notes}</p>{/if}
 
     {#if detailError}<p class="callout err">{detailError}</p>{/if}
     {#if detailLoading}<p class="muted">Loading run detail…</p>{/if}
 
     {#if detail}
+      {#if isBlind(selectedRun)}
+        <div class="stats">
+          <div class="stat headline">
+            <div class="num">{pct(selectedRun.ready_pct)}</div>
+            <div class="muted">
+              ready to accept — {selectedRun.ready} of {selectedRun.legislative} legislation-based parameters: the right
+              value with its legal quote
+            </div>
+          </div>
+          <div class="stat headline" class:bad={selectedRun.wrong > 0}>
+            <div class="num">{pct(selectedRun.wrong_pct)}</div>
+            <div class="muted">
+              wrong proposals — {selectedRun.wrong} of the {selectedRun.proposals} proposals the assistant stands behind
+            </div>
+          </div>
+        </div>
+      {/if}
+
       <div class="stats">
         {#each KPIS as k}
           {@const v = selectedRun[k.key]}
@@ -192,6 +250,7 @@
         <thead>
           <tr>
             <th>Lang</th><th>Country</th><th>Cases</th><th>Err</th>
+            {#if isBlind(selectedRun)}<th>Ready to accept</th><th>Wrong proposals</th>{/if}
             {#each KPIS as k}<th>{k.label}</th>{/each}
             <th>Latency</th><th>Energy</th><th>CO₂eq</th>
           </tr>
@@ -203,6 +262,10 @@
               <td>{row.country}</td>
               <td>{row.cases}</td>
               <td>{row.errors}</td>
+              {#if isBlind(selectedRun)}
+                <td><strong>{share(row.ready_pct, row.ready, row.legislative)}</strong></td>
+                <td>{share(row.wrong_pct, row.wrong, row.proposals)}</td>
+              {/if}
               {#each KPIS as k}<td>{pct(row[k.key])}</td>{/each}
               <td>{ms(row.avg_latency_ms)}</td>
               <td>{energy(row.energy_kwh)}</td>
@@ -289,6 +352,9 @@
   }
   .runs tbody tr {
     cursor: pointer;
+  }
+  .stat.headline {
+    max-width: 22rem;
   }
   .runs tbody tr:hover {
     background: var(--panel-2);

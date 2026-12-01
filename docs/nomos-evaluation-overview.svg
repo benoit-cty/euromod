@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif">
+  <title>Nómos — how the workflow is evaluated</title>
+  <!-- Same palette and frame as nomos-architecture-light.svg. Green = verified by a person,
+       blue = EUROMOD's own values (blind runs), amber = the headline numbers.
+       Figures: golden set 113 cases (eval.golden_cases, 1 Dec 2026); benchmark sizes and the
+       panel from docs/jrc_models_benchmark.md §10.2 and benchmark.PANEL_COUNTRIES. -->
+  <defs>
+    <style>
+      .title { font-size: 32px; font-weight: 400; fill: #fff; }
+      .sub   { font-size: 17px; fill: rgb(214,226,240); }
+      .h     { font-size: 24px; font-weight: 700; fill: #000; }
+      .q     { font-size: 16px; font-style: italic; fill: #1a1a1a; }
+      .tag   { font-size: 12px; font-weight: 600; fill: rgb(90,96,102); letter-spacing: .05em; }
+      .step  { font-size: 13px; font-weight: 700; fill: rgb(0,68,148); letter-spacing: .06em; }
+      .t     { font-size: 15px; fill: #1a1a1a; }
+      .b     { font-size: 15px; font-weight: 700; fill: #1a1a1a; }
+      .s     { font-size: 13.5px; fill: rgb(90,96,102); }
+      .mono  { font-family: Consolas, 'DejaVu Sans Mono', Menlo, monospace; font-size: 13.5px; fill: #1a1a1a; }
+      .pill  { font-size: 12px; font-weight: 700; }
+      .card  { fill: #fff; stroke: rgb(200,208,214); stroke-width: 1.2; }
+      .rule  { stroke: rgb(224,229,233); stroke-width: 1; }
+    </style>
+    <marker id="aBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="rgb(0,68,148)"/></marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="#fff"/>
+  <rect width="1600" height="96" fill="rgb(0,68,148)"/>
+  <rect y="96" width="1600" height="5" fill="rgb(255,214,23)"/>
+  <text x="40" y="50" class="title">Nómos — how the workflow is evaluated</text>
+  <text x="40" y="78" class="sub">One pipeline, one scorer, one results store. Three datasets that answer three questions, and two ways to read a run.</text>
+
+  <!-- 1 · three datasets -->
+  <text x="40" y="130" class="step">1 · THREE DATASETS</text>
+
+  <rect x="25" y="142" width="505" height="388" rx="14" fill="rgb(237,246,238)"/>
+  <text x="44" y="170" font-size="14" font-weight="700" fill="rgb(46,125,50)">OPEN BOOK — the model sees the whole record</text>
+
+  <rect x="545" y="142" width="1030" height="388" rx="14" fill="rgb(235,242,250)"/>
+  <text x="564" y="170" font-size="14" font-weight="700" fill="rgb(0,68,148)">BLIND YEARLY UPDATE — the model sees EUROMOD Y-1 only and is scored against EUROMOD Y</text>
+
+  <!-- golden set -->
+  <rect x="40" y="186" width="475" height="328" rx="10" class="card"/>
+  <path d="M40,196 a10,10 0 0 1 10,-10 h455 a10,10 0 0 1 10,10 v0 h-475 z" fill="rgb(46,125,50)"/>
+  <text x="62" y="224" class="tag">REGRESSION TEST</text>
+  <text x="62" y="256" class="h">Golden set</text>
+  <text x="62" y="284" class="q">Did a change break a known hard case?</text>
+  <line x1="62" y1="300" x2="493" y2="300" class="rule"/>
+  <text x="62" y="324" class="tag">CASES</text>
+  <text x="62" y="345" class="t">113 hand-picked parameters over 5 countries</text>
+  <text x="62" y="372" class="tag">GROUND TRUTH</text>
+  <text x="62" y="393" class="b">A value a person verified against the law</text>
+  <text x="62" y="420" class="tag">RUN WITH</text>
+  <text x="62" y="441" class="mono">nomokrisis-eval run</text>
+  <line x1="62" y1="460" x2="493" y2="460" class="rule"/>
+  <text x="62" y="484" class="s">Cases are rows, verified in the UI's Golden set tab.</text>
+  <text x="62" y="502" class="s">Not a measure of the yearly job.</text>
+
+  <!-- country benchmark -->
+  <rect x="560" y="186" width="475" height="328" rx="10" class="card"/>
+  <path d="M560,196 a10,10 0 0 1 10,-10 h455 a10,10 0 0 1 10,10 v0 h-475 z" fill="rgb(0,68,148)"/>
+  <text x="582" y="224" class="tag">THE FULL PICTURE FOR ONE COUNTRY</text>
+  <text x="582" y="256" class="h">Country benchmark</text>
+  <text x="582" y="284" class="q">How much of a country's update can the agent do?</text>
+  <line x1="582" y1="300" x2="1013" y2="300" class="rule"/>
+  <text x="582" y="324" class="tag">CASES</text>
+  <text x="582" y="345" class="t">Every parameter of one country (FR 345, LT 117)</text>
+  <text x="582" y="372" class="tag">GROUND TRUTH</text>
+  <text x="582" y="393" class="b">EUROMOD's own value for year Y</text>
+  <text x="582" y="420" class="tag">RUN WITH</text>
+  <text x="582" y="441" class="mono">nomokrisis-eval run-benchmark FR --year 2025</text>
+  <line x1="582" y1="460" x2="1013" y2="460" class="rule"/>
+  <text x="582" y="484" class="s">Cases are built at run time from the parameter store.</text>
+  <text x="582" y="502" class="s">Costly: France takes 6 to 7 hours per model.</text>
+
+  <!-- panel -->
+  <line x1="1037" y1="350" x2="1081" y2="350" stroke="rgb(0,68,148)" stroke-width="2.5" marker-end="url(#aBlue)"/>
+  <rect x="1085" y="186" width="475" height="328" rx="10" fill="#fff" stroke="rgb(0,68,148)" stroke-width="2.5"/>
+  <path d="M1085,196 a10,10 0 0 1 10,-10 h455 a10,10 0 0 1 10,10 v0 h-475 z" fill="rgb(0,68,148)"/>
+  <text x="1107" y="224" class="tag">MODEL COMPARISON</text>
+  <text x="1107" y="256" class="h">Panel</text>
+  <rect x="1364" y="236" width="174" height="26" rx="13" fill="rgb(255,214,23)"/>
+  <text x="1451" y="254" text-anchor="middle" class="pill" fill="#1a1a1a">USE THIS TO COMPARE</text>
+  <text x="1107" y="284" class="q">Which model is better?</text>
+  <line x1="1107" y1="300" x2="1538" y2="300" class="rule"/>
+  <text x="1107" y="324" class="tag">CASES</text>
+  <text x="1107" y="345" class="t">250: a fixed draw of 50 each from FR, ES, IE, LT, NL</text>
+  <text x="1107" y="372" class="tag">GROUND TRUTH</text>
+  <text x="1107" y="393" class="b">EUROMOD's own value for year Y</text>
+  <text x="1107" y="420" class="tag">RUN WITH</text>
+  <text x="1107" y="441" class="mono">nomokrisis-eval run-benchmark panel --year 2025</text>
+  <line x1="1107" y1="460" x2="1538" y2="460" class="rule"/>
+  <text x="1107" y="484" class="s">Each country keeps its own mix of changed and unchanged</text>
+  <text x="1107" y="502" class="s">parameters. Every model gets the same cases.</text>
+
+  <!-- 2 · one pipeline -->
+  <line x1="277" y1="516" x2="277" y2="572" stroke="rgb(0,68,148)" stroke-width="2.5" marker-end="url(#aBlue)"/>
+  <line x1="797" y1="516" x2="797" y2="572" stroke="rgb(0,68,148)" stroke-width="2.5" marker-end="url(#aBlue)"/>
+  <line x1="1322" y1="516" x2="1322" y2="572" stroke="rgb(0,68,148)" stroke-width="2.5" marker-end="url(#aBlue)"/>
+  <text x="40" y="562" class="step">2 · ONE PIPELINE</text>
+
+  <rect x="40" y="576" width="1520" height="84" rx="10" fill="rgb(0,68,148)"/>
+  <text x="64" y="612" font-size="24" font-weight="700" fill="#fff">Nomokrisis</text>
+  <text x="64" y="640" font-size="15" fill="rgb(214,226,240)">the evaluation pipeline</text>
+  <g font-size="16" fill="#fff">
+    <text x="300" y="614" font-weight="700">Runs the same workflow</text>
+    <text x="300" y="638" font-size="14" fill="rgb(214,226,240)">retrieve, propose, critique: as in production</text>
+    <text x="700" y="614" font-weight="700">Scores with deterministic code</text>
+    <text x="700" y="638" font-size="14" fill="rgb(214,226,240)">no LLM judge; values normalised, quotes checked</text>
+    <text x="1130" y="614" font-weight="700">Stores every run and result as rows</text>
+    <text x="1130" y="638" font-size="14" fill="rgb(214,226,240)">Postgres, keyed by model, prompt and language</text>
+  </g>
+  <path d="M655,606 l14,12 l-14,12" fill="none" stroke="rgb(255,214,23)" stroke-width="3"/>
+  <path d="M1085,606 l14,12 l-14,12" fill="none" stroke="rgb(255,214,23)" stroke-width="3"/>
+
+  <!-- 3 · two readings -->
+  <line x1="410" y1="662" x2="410" y2="712" stroke="rgb(0,68,148)" stroke-width="2.5" marker-end="url(#aBlue)"/>
+  <line x1="1190" y1="662" x2="1190" y2="712" stroke="rgb(0,68,148)" stroke-width="2.5" marker-end="url(#aBlue)"/>
+  <text x="40" y="702" class="step">3 · TWO WAYS TO READ A RUN</text>
+
+  <rect x="40" y="716" width="740" height="140" rx="10" class="card"/>
+  <path d="M40,726 a10,10 0 0 1 10,-10 h720 a10,10 0 0 1 10,10 v0 h-740 z" fill="rgb(90,96,102)"/>
+  <text x="62" y="758" class="h">Seven KPI rates</text>
+  <rect x="666" y="738" width="92" height="26" rx="13" fill="rgb(232,236,239)"/>
+  <text x="712" y="756" text-anchor="middle" class="pill" fill="rgb(90,96,102)">EVERY RUN</text>
+  <text x="62" y="790" class="t">routing · value · date · citation · supportedness · hallucination · retrieval recall</text>
+  <text x="62" y="818" class="s">For diagnosis: which step of the workflow failed, per country and language.</text>
+  <text x="62" y="838" class="s">Read in the UI's Evaluation tab and with nomokrisis-eval report.</text>
+
+  <rect x="820" y="716" width="740" height="140" rx="10" class="card"/>
+  <path d="M820,726 a10,10 0 0 1 10,-10 h720 a10,10 0 0 1 10,10 v0 h-740 z" fill="rgb(176,90,0)"/>
+  <text x="842" y="758" class="h">Ready to accept · Wrong proposals</text>
+  <rect x="1402" y="738" width="136" height="26" rx="13" fill="rgb(252,236,214)"/>
+  <text x="1470" y="756" text-anchor="middle" class="pill" fill="rgb(176,90,0)">BLIND RUNS ONLY</text>
+  <text x="842" y="790" class="t">Parameters with the right value and its legal quote · proposals whose value is wrong</text>
+  <text x="842" y="818" class="s">The headline: what share of the yearly update the agent can handle.</text>
+  <text x="842" y="838" class="s">Read in the UI's Evaluation tab, benchmark-report and the models benchmark.</text>
+
+  <text x="40" y="884" class="s">Separate from all of this: the embedding evaluation (compare-embeddings) scores retrieval only and compares embedding models, not LLMs.</text>
+</svg>

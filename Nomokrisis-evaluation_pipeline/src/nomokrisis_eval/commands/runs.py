@@ -11,6 +11,8 @@ from nomoscope_workflow.tracing import set_progress
 
 from .. import benchmark, golden_store
 from .. import db as evaldb
+from ..compare import compare_runs
+from ..compare import render as render_comparison
 from ..config import EvalConfig, load_eval_config
 from ..runner import (
     execute_run,
@@ -220,6 +222,34 @@ def benchmark_report(
         f"run {manifest.run_id}  model={manifest.model}  blind_before={manifest.blind_before}  {len(results)} result(s)"
     )
     _echo_benchmark(results)
+
+
+@app.command()
+def compare(
+    run_a: str = typer.Argument(..., help="The reference run (before)"),
+    run_b: str = typer.Argument(..., help="The run to compare with it (after)"),
+) -> None:
+    """Two runs side by side over the cases both scored: which workflow settings
+    differ, right/wrong/not-found counts, LLM calls and tokens per case, and
+    every case whose outcome changed (no LLM). The way to judge a change that
+    trades tokens for accuracy, e.g. WORKFLOW_FIRST_PASS_K."""
+    cfg = load_eval_config()
+    with evaldb.connect(cfg.database_url) as conn:
+        sides = []
+        for run_id in (run_a, run_b):
+            loaded = evaldb.load_run(conn, run_id)
+            if loaded is None:
+                typer.echo(f"no evaluation run {run_id} in eval.runs")
+                raise typer.Exit(1)
+            run_pk, manifest = loaded
+            sides.append((manifest, evaldb.load_results(conn, run_pk), evaldb.load_review_items(conn, run_pk)))
+    (manifest_a, results_a, _), (manifest_b, results_b, items_b) = sides
+    for label, manifest in (("A", manifest_a), ("B", manifest_b)):
+        typer.echo(
+            f"{label}  {manifest.run_id}  model={manifest.model}  agent={manifest.agent_version}  {manifest.notes or ''}"
+        )
+    for line in render_comparison(compare_runs(manifest_a, results_a, manifest_b, results_b, items_b)):
+        typer.echo(line)
 
 
 @app.command("list-runs")

@@ -23,7 +23,7 @@ from typing import TypedDict
 
 from opentelemetry.trace import Tracer
 
-from . import AGENT_VERSION, amendments, issues, llm, mock, paramdb, queue_store, quotes, retrieval, scout
+from . import AGENT_VERSION, amendments, issues, llm, mock, paramdb, prompts, queue_store, quotes, retrieval, scout
 from .config import WorkflowConfig
 from .derivation import (  # noqa: F401  (re-exported for callers and tests)
     DERIVATION_CONSTANTS,
@@ -134,6 +134,13 @@ class WorkflowState(TypedDict, total=False):
     #: child jurisdiction for a regional parameter (ADR 0003).
     jurisdictions: list[str]
     hits: list[RetrievalHit]
+    #: Tiered evidence (`WORKFLOW_FIRST_PASS_K`): the ranked hits the first
+    #: proposal is not shown, until `widen` puts them back. Empty otherwise.
+    withheld: list[RetrievalHit]
+    #: The retrieval as it was before `narrow`, for `widen` to restore.
+    retrieved: list[RetrievalHit]
+    #: What the first pass was shown and whether the run widened; on the item.
+    first_pass: dict
     draft: ProposalDraft | None
     critique: CritiqueReport | None
     attempts: int
@@ -199,7 +206,11 @@ class StepContext:
 
     cfg: WorkflowConfig
     tracer: Tracer
-    proposer: Callable[[ParameterRecord, date, list[RetrievalHit], str | None], ProposalDraft]
+    #: (record, as_of, hits, feedback, withheld) — `withheld` is the tiered-evidence
+    #: index of the hits not shown, None when every hit is.
+    proposer: Callable[
+        [ParameterRecord, date, list[RetrievalHit], str | None, list[RetrievalHit] | None], ProposalDraft
+    ]
     critic: Callable[[ParameterRecord, date, ProposalDraft, list[RetrievalHit], list[str] | None], CritiqueFindings]
     #: Deterministic proposer (mock): no retry, no gap-fill (offline, repeatable).
     deterministic: bool = False
@@ -211,14 +222,16 @@ def step_context(cfg: WorkflowConfig, tracer: Tracer) -> StepContext:
         return StepContext(
             cfg=cfg,
             tracer=tracer,
-            proposer=lambda record, as_of, hits, feedback: mock.propose_with_mock(record, as_of, hits),
+            proposer=lambda record, as_of, hits, feedback, withheld: mock.propose_with_mock(record, as_of, hits),
             critic=lambda record, as_of, draft, hits, notes: mock.critique_with_mock(draft),
             deterministic=True,
         )
     return StepContext(
         cfg=cfg,
         tracer=tracer,
-        proposer=lambda record, as_of, hits, feedback: llm.propose_with_llm(cfg.model, record, as_of, hits, feedback),
+        proposer=lambda record, as_of, hits, feedback, withheld: llm.propose_with_llm(
+            cfg.model, record, as_of, hits, feedback, withheld
+        ),
         critic=lambda record, as_of, draft, hits, notes: llm.critique_with_llm(
             cfg.critique_model, record, as_of, draft, hits, notes
         ),
@@ -353,11 +366,74 @@ def propose(ctx: StepContext, state: WorkflowState) -> dict:
             "attempt": state.get("attempts", 0) + 1,
             "model": ctx.cfg.model,
             "feedback": feedback,
+            "withheld": len(state.get("withheld") or []),
         },
     ) as span:
-        draft = ctx.proposer(record, as_of, hits, feedback)
+        draft = ctx.proposer(record, as_of, hits, feedback, state.get("withheld") or None)
         set_output(span, draft)
     return {"draft": draft, "attempts": state.get("attempts", 0) + 1}
+
+
+def narrow(ctx: StepContext, state: WorkflowState) -> dict:
+    """Tiered evidence: hold the ranked tail back from the first proposal.
+
+    A no-op (empty delta) when `first_pass_k` is 0 or the retrieval has no
+    more than k ranked hits. Otherwise the state's hits become the shown ones
+    — the critique, the mechanical checks and the item's trace all work on
+    what the model read — and the rest waits in `withheld`, listed to the
+    proposer by citation (`prompts._withheld_block`).
+    """
+    shown, withheld = prompts.first_pass_split(state["hits"], ctx.cfg.first_pass_k)
+    if not withheld:
+        return {}
+    summary = {"k": ctx.cfg.first_pass_k, "shown": len(shown), "withheld": len(withheld), "widened": False}
+    with step_span(
+        ctx.tracer, "first_pass", input_value={"k": ctx.cfg.first_pass_k, "hits": len(state["hits"])}
+    ) as span:
+        set_output(span, summary)
+    return {"hits": shown, "withheld": withheld, "retrieved": state["hits"], "first_pass": summary}
+
+
+def _needs_widening(state: WorkflowState) -> bool:
+    """Whether the first pass failed to produce a proposal the critique accepts.
+
+    Anything short of a clean pass widens: a refusal, a rejected proposal, a
+    provisional one. So the only outcome tiering can change is a proposal the
+    critique accepted on the shown extracts — the case to watch when two runs
+    are compared.
+    """
+    draft, report = state.get("draft"), state.get("critique")
+    accepted = draft is not None and draft.found and report is not None and report.verdict == "pass"
+    return not accepted or report.provisional
+
+
+def widen(ctx: StepContext, state: WorkflowState) -> dict:
+    """Show every retrieved hit and start the proposal again from nothing.
+
+    The hits go back as retrieved, followed by what the critique added
+    meanwhile (sibling chunks, later amendments). Draft, critique and attempt
+    count are reset: the run continues exactly as one that never narrowed, so
+    a widened run costs the first pass on top and differs in nothing else.
+    """
+    shown, withheld = state["hits"], state["withheld"]
+    reason = state["critique"].issues[:3] if state.get("critique") else []
+    with step_span(
+        ctx.tracer, "widen", input_value={"shown": len(shown), "withheld": len(withheld), "why": reason}
+    ) as span:
+        retrieved = state["retrieved"]
+        known = {hit.chunk_id for hit in retrieved}
+        hits = [*retrieved, *(hit for hit in shown if hit.chunk_id not in known)]
+        set_output(span, {"hits": len(hits)})
+    progress(f"  [first pass] no accepted proposal on {len(shown)} extracts: showing all {len(hits)}")
+    return {
+        "hits": hits,
+        "withheld": [],
+        "retrieved": [],
+        "first_pass": {**state["first_pass"], "widened": True},
+        "draft": None,
+        "critique": None,
+        "attempts": 0,
+    }
 
 
 def critique(ctx: StepContext, state: WorkflowState) -> dict:
@@ -775,6 +851,7 @@ def diff(ctx: StepContext, state: WorkflowState) -> dict:
             parameter_ref=state.get("parameter_ref"),
             derived_from=state.get("derived_from") or None,
             scout=state["scout"].summary() if state.get("scout") else None,
+            first_pass=state.get("first_pass") or None,
             derivation=(
                 _derivation_summary(draft, state.get("hits", []))
                 if draft is not None and draft.found and draft.derivation
@@ -962,7 +1039,16 @@ def invoke(ctx: StepContext, state: WorkflowState) -> WorkflowState:
     state.update(frame(ctx, state))
     state.update(retrieve(ctx, state))
     if state["hits"]:
+        # Tiered evidence (off by default): a first proposal over the best-ranked
+        # extracts, the whole retrieval only when that one is not accepted.
+        state.update(narrow(ctx, state))
         _propose_and_critique(ctx, state)
+        if state.get("withheld") and _needs_widening(state):
+            state.update(widen(ctx, state))
+            _propose_and_critique(ctx, state)
+        # Past this point every hit is in view or was never needed: a gap-fill
+        # round retrieves afresh and must not list a stale index.
+        state["withheld"] = []
 
     # Gap-fill: the corpus is missing the text that sets the value -> discover
     # + archive-first ingest it, re-retrieve, re-propose. Each round is driven

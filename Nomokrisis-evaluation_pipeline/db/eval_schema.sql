@@ -92,6 +92,7 @@ CREATE INDEX IF NOT EXISTS eval_results_lang_idx ON eval.results (language, coun
 -- readiness column existed carry NULL: they still know corpus_available, so they
 -- fall back to the coarser corpus split rather than claiming to be ready.
 -- Mirrors summary.readiness_of — keep the two in step.
+DROP VIEW IF EXISTS eval.run_headline;
 DROP VIEW IF EXISTS eval.run_hazards;
 DROP VIEW IF EXISTS eval.run_difficulty;
 DROP VIEW IF EXISTS eval.run_summary;
@@ -296,6 +297,65 @@ ALTER TABLE eval.runs
 -- Blind baseline (benchmark runs): value rows starting on or after this date
 -- were hidden from the workflow. NULL = the run saw the whole record.
 ALTER TABLE eval.runs ADD COLUMN IF NOT EXISTS blind_before date;
+
+-- The workflow knobs the run was made with (nomoscope_workflow.config.RUN_SETTINGS:
+-- retrieval_k, first_pass_k, scout, …): what two runs of the same model, prompt
+-- and agent can still differ by. `nomokrisis-eval compare` prints the difference
+-- and a resumed run takes them back from here. NULL = recorded before 1 Dec 2026.
+ALTER TABLE eval.runs ADD COLUMN IF NOT EXISTS workflow_settings jsonb;
+
+-- Which dataset a run scored, and the two headline numbers of a blind run, per
+-- (run, country): the UI's Evaluation tab sums the counts.
+--   dataset   'golden'    the run saw the whole record (eval.golden_cases)
+--             'benchmark' blind EUROMOD Y-1 -> Y over one country's parameters
+--             'panel'     the same task on the fixed multi-country draw
+--                         (a one-country panel, `run-benchmark NL,`, is told
+--                         from a country benchmark by its default notes only)
+--   ready / legislative   READY TO ACCEPT: the right value with its legal quote
+--                         (a finding included) over the parameters there is a
+--                         value to find for
+--   wrong / proposals     WRONG PROPOSALS: over the proposals the critique passed
+-- The counts are NULL for a golden-set run: its prompt shows the latest EUROMOD
+-- value, so "ready to accept" would not measure the yearly update.
+-- Mirrors benchmark.outcome / euromod_side / summarize_benchmark — keep them in
+-- step (tests/test_schema_in_step.py compares the two on the same results).
+CREATE VIEW eval.run_headline AS
+WITH answered AS (
+    SELECT
+        res.run_pk,
+        res.country,
+        res.routing_expected IN ('changed', 'new', 'unchanged') AS legislative,
+        CASE
+            WHEN coalesce(res.error, '') <> ''              THEN 'error'
+            WHEN res.rejected                               THEN 'rejected'
+            WHEN res.details -> 'proposed_value' IS NULL
+              OR res.details -> 'proposed_value' = 'null'   THEN 'not found'
+            WHEN res.value_correct                          THEN 'same value'
+            WHEN coalesce(res.euromod_discrepancy, '') <> '' THEN 'EUROMOD off the law'
+            WHEN res.routing_actual = 'unchanged'           THEN 'kept Y-1 value'
+            ELSE 'different value'
+        END AS outcome
+    FROM eval.scored_results res
+)
+SELECT
+    r.id AS run_pk,
+    CASE
+        WHEN r.blind_before IS NULL THEN 'golden'
+        WHEN cardinality(r.countries) > 1 OR r.notes ILIKE 'benchmark panel %' THEN 'panel'
+        ELSE 'benchmark'
+    END AS dataset,
+    a.country,
+    CASE WHEN r.blind_before IS NOT NULL THEN count(*) FILTER (WHERE a.legislative) END AS legislative,
+    CASE WHEN r.blind_before IS NOT NULL THEN count(*) FILTER (
+        WHERE a.legislative AND a.outcome IN ('same value', 'EUROMOD off the law')) END AS ready,
+    CASE WHEN r.blind_before IS NOT NULL THEN count(*) FILTER (
+        WHERE a.legislative AND a.outcome IN ('same value', 'EUROMOD off the law',
+                                              'different value', 'kept Y-1 value')) END AS proposals,
+    CASE WHEN r.blind_before IS NOT NULL THEN count(*) FILTER (
+        WHERE a.legislative AND a.outcome IN ('different value', 'kept Y-1 value')) END AS wrong
+FROM eval.runs r
+LEFT JOIN answered a ON a.run_pk = r.id
+GROUP BY r.id, a.country;
 
 CREATE TABLE IF NOT EXISTS eval.run_cases (
     run_pk  bigint NOT NULL REFERENCES eval.runs(id) ON DELETE CASCADE,
