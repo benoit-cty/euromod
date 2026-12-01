@@ -17,7 +17,8 @@
   import { formatCount } from '@shared/lib/format.js';
   import { coverageYears, filterInstruments, instrumentGaps, typeSummary, validitySpan } from '../countryLibrary.js';
 
-  let { country } = $props();
+  // onopen(instrumentId): read the text in the Legislation page's reader.
+  let { country, onopen } = $props();
 
   const PAGE = 100;
   let data = $state(null);
@@ -140,7 +141,7 @@
     </div>
     <p class="muted small note">
       A year counts a text when at least one of its articles has a version in force during it. Click a kind, a year or a
-      number to list those texts.
+      number to list those texts; click a title to read its articles.
     </p>
 
     <div class="filters">
@@ -180,7 +181,17 @@
               <td class="mono small nowrap">{ins.dated ?? '—'}</td>
               <td class="nowrap" title="{label.hint} ({ins.instrument_type})">{label.label}</td>
               <td class="title">
-                <div class="clamp" title={ins.title}>{ins.title}</div>
+                {#if onopen && ins.articles}
+                  <button
+                    class="link clamp title-link"
+                    title="Read its articles: {ins.title}"
+                    onclick={() => onopen(ins.id)}
+                  >
+                    {ins.title}
+                  </button>
+                {:else}
+                  <div class="clamp" title={ins.title}>{ins.title}</div>
+                {/if}
                 <div class="muted small">
                   <span class="mono">{ins.national_id ?? '—'}</span>
                   {#if ins.jurisdiction !== country}· {ins.jurisdiction}{/if}
@@ -289,6 +300,10 @@
   }
   .nowrap {
     white-space: nowrap;
+  }
+  .title-link {
+    text-align: left;
+    font: inherit;
   }
   .flags {
     display: flex;

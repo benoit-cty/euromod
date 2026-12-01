@@ -244,6 +244,13 @@
     if (id === 'audit') loadDecisions().catch((e) => (error = String(e)));
   }
 
+  // The Overview's library list opens one text in the Legislation page's reader.
+  let readerInstrument = $state(null);
+  function openInstrument(id) {
+    readerInstrument = id;
+    go('database');
+  }
+
   // Jump from the Parameters page to a freshly created review item.
   async function openReviewItem(id) {
     await refresh();
@@ -389,6 +396,7 @@
         reviewer={config.reviewer}
         onnavigate={go}
         onexport={exportChanges}
+        onopeninstrument={openInstrument}
       />
     </main>
     {#if visited.review}
@@ -422,7 +430,12 @@
     {/if}
     {#if visited.database}
       <main class="single" hidden={tab !== 'database'}>
-        <DatabaseTab bind:this={dbTab} dbUrl={config.db_url} onchangedb={changeDb} />
+        <DatabaseTab
+          bind:this={dbTab}
+          bind:instrumentId={readerInstrument}
+          dbUrl={config.db_url}
+          onchangedb={changeDb}
+        />
       </main>
     {/if}
     {#if visited.ingest}

@@ -1,6 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { coverageYears, filterInstruments, instrumentGaps, typeSummary, validitySpan } from './countryLibrary.js';
+import {
+  coverageYears,
+  filterInstruments,
+  filterUnits,
+  instrumentGaps,
+  originalTitle,
+  shortCitation,
+  typeSummary,
+  validitySpan,
+  versionSpan,
+} from './countryLibrary.js';
 
 const law = {
   national_id: 'JORFTEXT1',
@@ -78,4 +88,41 @@ test('instrumentGaps', () => {
   assert.deepEqual(instrumentGaps(law), []);
   assert.deepEqual(instrumentGaps(decree), ['not yet searchable']);
   assert.deepEqual(instrumentGaps(report), ['no text']);
+});
+
+test('shortCitation drops the bare identifier, keeps a titled citation', () => {
+  assert.equal(shortCitation('LEGITEXT000006074228, art. R323-11', 'LEGITEXT000006074228'), 'art. R323-11');
+  assert.equal(shortCitation('CGI, art. 197', 'LEGITEXT000006069577'), 'CGI, art. 197');
+  assert.equal(shortCitation(null, 'X'), '—');
+});
+
+test('originalTitle prefers an original language over English', () => {
+  assert.equal(originalTitle({ en: 'Highway Code', fr: 'Code de la route' }), 'Code de la route');
+  assert.equal(originalTitle({ en: 'Finance Act 2024' }), 'Finance Act 2024');
+  assert.equal(originalTitle('plain'), 'plain');
+});
+
+test('filterUnits keeps the containers of a matching article', () => {
+  const units = [
+    { label: 'Titre I', is_container: true, depth: 0, in_force_today: false },
+    { label: 'art. 1', is_container: false, depth: 1, in_force_today: true },
+    { label: 'art. 2', is_container: false, depth: 1, in_force_today: false },
+    { label: 'Titre II', is_container: true, depth: 0, in_force_today: false },
+    { label: 'art. 30', is_container: false, depth: 1, in_force_today: true },
+  ];
+  assert.deepEqual(
+    filterUnits(units, { query: 'art. 2' }).map((u) => u.label),
+    ['Titre I', 'art. 2'],
+  );
+  assert.deepEqual(
+    filterUnits(units, { inForceOnly: true }).map((u) => u.label),
+    ['Titre I', 'art. 1', 'Titre II', 'art. 30'],
+  );
+  assert.equal(filterUnits(units).length, 5);
+});
+
+test('versionSpan reads the half-open range as days', () => {
+  assert.equal(versionSpan('2022-01-01', null), 'since 1 Jan 2022');
+  assert.equal(versionSpan('2016-01-01', '2017-01-01'), '1 Jan 2016 – 31 Dec 2016');
+  assert.equal(versionSpan(null, null), 'undated');
 });

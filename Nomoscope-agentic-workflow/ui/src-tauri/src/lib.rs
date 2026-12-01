@@ -91,6 +91,16 @@ struct CountryPayload {
 }
 
 #[derive(Deserialize)]
+struct InstrumentPayload {
+    instrument_id: String,
+}
+
+#[derive(Deserialize)]
+struct UnitPayload {
+    unit_id: String,
+}
+
+#[derive(Deserialize)]
 struct InstrumentSearchPayload {
     country: String,
     query: String,
@@ -386,6 +396,25 @@ async fn country_instruments(db: State<'_, Db>, payload: CountryPayload) -> Resu
 }
 
 #[tauri::command]
+async fn instrument_articles(
+    db: State<'_, Db>,
+    payload: InstrumentPayload,
+) -> Result<Value, String> {
+    with_client(db, move |client| {
+        db::corpus::instrument_articles(client, &payload.instrument_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn unit_versions(db: State<'_, Db>, payload: UnitPayload) -> Result<Value, String> {
+    with_client(db, move |client| {
+        db::corpus::unit_versions(client, &payload.unit_id)
+    })
+    .await
+}
+
+#[tauri::command]
 async fn search_instruments(
     db: State<'_, Db>,
     payload: InstrumentSearchPayload,
@@ -490,6 +519,8 @@ pub fn run() {
             score_sentences,
             search_instruments,
             country_instruments,
+            instrument_articles,
+            unit_versions,
             eval_runs,
             eval_run_detail,
             golden_cases,

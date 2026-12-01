@@ -39,6 +39,10 @@ export const api = {
   // Every instrument the library holds for one country: type, date, validity
   // span, the system years it is in force for, searchable/translated (Overview).
   countryInstruments: (country) => call('country_instruments', { country }),
+  // One instrument's table of contents (header + units in document order),
+  // then one unit's versions with every language rendering (Legislation reader).
+  instrumentArticles: (instrumentId) => call('instrument_articles', { instrument_id: instrumentId }),
+  unitVersions: (unitId) => call('unit_versions', { unit_id: unitId }),
   // Cosine of each sentence against the query (one BGE-M3 batch on the
   // worker), so the Database tab can tint the sentence of a hit that most
   // likely answers.

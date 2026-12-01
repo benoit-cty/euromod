@@ -10,7 +10,7 @@
   import { countryReadiness } from '../readiness.js';
   import CountryLibrary, { forget as forgetCountryLibraries } from './CountryLibrary.svelte';
 
-  let { items = [], loading = false, reviewer = null, onnavigate, onexport } = $props();
+  let { items = [], loading = false, reviewer = null, onnavigate, onexport, onopeninstrument } = $props();
 
   const stats = $derived(library.stats);
   let jobs = $state([]);
@@ -170,7 +170,7 @@
               </button>
             {/if}
             {#if expanded === c.code}
-              {#key reloads}<CountryLibrary country={c.code} />{/key}
+              {#key reloads}<CountryLibrary country={c.code} onopen={onopeninstrument} />{/key}
             {/if}
           </div>
         {/each}

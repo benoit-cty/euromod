@@ -274,7 +274,8 @@ pub fn country_instruments(client: &mut Client, country: &str) -> Result<Value, 
                                                          WHERE is_default LIMIT 1)
                  GROUP BY ver.instrument_id
              )
-             SELECT i.national_id, i.instrument_type, i.source_trust_class, i.jurisdiction, i.title,
+             SELECT i.id::text                         AS id,
+                    i.national_id, i.instrument_type, i.source_trust_class, i.jurisdiction, i.title,
                     i.dated::text                      AS dated,
                     i.created_at::date::text           AS ingested_on,
                     coalesce(s.articles, 0)::bigint    AS articles,
@@ -300,6 +301,110 @@ pub fn country_instruments(client: &mut Client, country: &str) -> Result<Value, 
         "from_year": COVERAGE_FROM_YEAR,
         "instruments": rows_to_json(&rows)?,
     }))
+}
+
+/// One instrument as a table of contents (the Legislation page's reader,
+/// opened from the Overview's library list): the instrument's header and
+/// every unit it holds, in document order (parent before child, siblings by
+/// ordinal), each with the span its versions cover. The texts themselves are
+/// read one unit at a time ([unit_versions]): a code holds thousands.
+pub fn instrument_articles(client: &mut Client, instrument_id: &str) -> Result<Value, String> {
+    let header = client
+        .query_opt(
+            "SELECT i.id::text AS id, i.national_id, i.instrument_type, i.source_trust_class,
+                    j.code AS jurisdiction, i.title, i.eli,
+                    i.adoption_date::text AS adoption_date,
+                    i.publication_date::text AS publication_date,
+                    s.code AS source, s.name AS source_name,
+                    i.created_at::date::text AS ingested_on
+             FROM instruments i
+             JOIN jurisdictions j ON j.id = i.jurisdiction_id
+             JOIN sources s       ON s.id = i.source_id
+             WHERE i.id = ($1::text)::uuid",
+            &[&instrument_id],
+        )
+        .map_err(|e| format!("instrument read failed: {}", describe(e)))?
+        .ok_or_else(|| format!("no instrument {instrument_id}"))?;
+
+    let units = client
+        .query(
+            "WITH RECURSIVE tree AS (
+                 -- roots: no parent, or a parent outside this instrument
+                 SELECT u.id, 0 AS depth,
+                        ARRAY[lpad(u.ordinal::text, 10, '0') || ' ' || u.citation] AS sort_key
+                 FROM legal_units u
+                 WHERE u.instrument_id = ($1::text)::uuid
+                   AND (u.parent_id IS NULL
+                        OR NOT EXISTS (SELECT 1 FROM legal_units p
+                                       WHERE p.id = u.parent_id AND p.instrument_id = u.instrument_id))
+                 UNION ALL
+                 SELECT c.id, t.depth + 1,
+                        t.sort_key || (lpad(c.ordinal::text, 10, '0') || ' ' || c.citation)
+                 FROM legal_units c JOIN tree t ON c.parent_id = t.id
+             ), ver AS (
+                 SELECT v.legal_unit_id,
+                        count(*) AS versions,
+                        min(lower(v.validity)) AS valid_from,
+                        CASE WHEN bool_or(upper_inf(v.validity)) THEN NULL
+                             ELSE max(upper(v.validity)) END AS valid_to,
+                        coalesce(bool_or(v.validity @> current_date), false) AS in_force_today,
+                        (array_agg(v.citation_label ORDER BY lower(v.validity) DESC NULLS LAST))[1] AS latest_label
+                 FROM legal_unit_versions v JOIN tree t ON t.id = v.legal_unit_id
+                 GROUP BY v.legal_unit_id
+             )
+             SELECT u.id::text AS unit_id, u.unit_type, u.citation,
+                    coalesce(ver.latest_label, u.citation) AS label,
+                    u.is_container, t.depth,
+                    coalesce(ver.versions, 0)::bigint AS versions,
+                    ver.valid_from::text AS valid_from,
+                    ver.valid_to::text AS valid_to,
+                    coalesce(ver.in_force_today, false) AS in_force_today
+             FROM tree t
+             JOIN legal_units u ON u.id = t.id
+             LEFT JOIN ver ON ver.legal_unit_id = u.id
+             ORDER BY t.sort_key",
+            &[&instrument_id],
+        )
+        .map_err(|e| format!("instrument articles failed: {}", describe(e)))?;
+
+    Ok(json!({
+        "instrument": row_to_json(&header)?,
+        "units": rows_to_json(&units)?,
+    }))
+}
+
+/// Every version of one unit, newest first, each with all its language
+/// renderings (authentic first) and where its text was fetched from.
+pub fn unit_versions(client: &mut Client, unit_id: &str) -> Result<Value, String> {
+    let rows = client
+        .query(
+            "SELECT v.id::text AS version_id,
+                    v.validity::text AS validity,
+                    lower(v.validity)::text AS valid_from,
+                    upper(v.validity)::text AS valid_to,
+                    v.version_status,
+                    v.citation_label,
+                    v.source_version_id,
+                    v.amendment_note,
+                    s.url AS fetched_from,
+                    s.retrieved_at::date::text AS retrieved_on,
+                    r.trigger AS fetch_trigger,
+                    coalesce((
+                        SELECT jsonb_agg(jsonb_build_object(
+                                   'lang', t.lang, 'authenticity', t.authenticity,
+                                   'mt_engine', t.mt_engine, 'content', t.content)
+                               ORDER BY (t.authenticity = 'authentic') DESC, t.lang)
+                        FROM unit_texts t WHERE t.version_id = v.id), '[]'::jsonb) AS texts
+             FROM legal_unit_versions v
+             JOIN fetch_snapshots s ON s.id = v.fetch_snapshot_id
+             JOIN fetch_runs r      ON r.id = s.run_id
+             WHERE v.legal_unit_id = ($1::text)::uuid
+             ORDER BY lower(v.validity) DESC NULLS LAST",
+            &[&unit_id],
+        )
+        .map_err(|e| format!("article versions failed: {}", describe(e)))?;
+
+    Ok(json!({ "unit_id": unit_id, "versions": rows_to_json(&rows)? }))
 }
 
 #[cfg(test)]
@@ -352,5 +457,33 @@ mod tests {
             assert!(row["years"].is_array(), "{row}");
             assert!(row["articles"].is_i64(), "{row}");
         }
+    }
+
+    /// The reader: an instrument's units, then the first article's versions.
+    #[test]
+    fn instrument_reader_smoke() {
+        let Some(mut client) = client() else { return };
+        let Ok(rows) = client.query(
+            "SELECT i.id::text FROM instruments i
+             WHERE EXISTS (SELECT 1 FROM legal_units u WHERE u.instrument_id = i.id) LIMIT 1",
+            &[],
+        ) else {
+            return;
+        };
+        let Some(row) = rows.first() else { return };
+        let id: String = row.get(0);
+        let toc = super::instrument_articles(&mut client, &id).unwrap();
+        assert_eq!(toc["instrument"]["id"], id.as_str());
+        let units = toc["units"].as_array().unwrap();
+        assert!(!units.is_empty());
+        let unit = units[0]["unit_id"].as_str().unwrap();
+        let versions = super::unit_versions(&mut client, unit).unwrap();
+        for v in versions["versions"].as_array().unwrap() {
+            assert!(v["texts"].is_array(), "{v}");
+        }
+        assert!(
+            super::instrument_articles(&mut client, "00000000-0000-0000-0000-000000000000")
+                .is_err()
+        );
     }
 }
