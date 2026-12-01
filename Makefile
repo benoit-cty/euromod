@@ -31,7 +31,7 @@ BIN = /app/.venv/bin
 TAURI_ENV = $(if $(shell grep -qi microsoft /proc/version 2>/dev/null && echo wsl),LIBGL_ALWAYS_SOFTWARE=1)
 
 .DEFAULT_GOAL := help
-.PHONY: help up-gpu up-cpu up-gpu-direct up down logs status jobs init-db worker-restart worker-update \
+.PHONY: help up-gpu up-cpu up-gpu-direct up down logs status jobs init-db upgrade _db-ready worker-restart worker-update \
         update ui rag-ui embed translate batch stop-batch _worker \
         sync test test-python test-apps db-init migrate lint fmt rust-fmt rust-clippy
 
@@ -51,17 +51,21 @@ help: ## List the targets
 
 up-gpu: .env ## Start Postgres, pgAdmin, Phoenix and the worker on the NVIDIA GPU
 	$(COMPOSE) --profile $(GPU_PROFILE) up -d --build
+	@$(MAKE) --no-print-directory upgrade
 
 up-cpu: .env ## Same, with the worker on the CPU (no NVIDIA runtime needed)
 	$(COMPOSE) --profile cpu up -d --build
+	@$(MAKE) --no-print-directory upgrade
 
 # No NVIDIA Container Toolkit and no admin to install it: the worker-direct service gets
 # the GPU devices and the host's driver libraries by hand (docker-compose.yml).
 up-gpu-direct: .env ## The GPU worker without the NVIDIA Container Toolkit (run `make down` first)
 	$(COMPOSE) --profile gpu-direct up -d --build
+	@$(MAKE) --no-print-directory upgrade
 
 up: ## Start only Postgres, pgAdmin and Phoenix (no worker)
 	$(COMPOSE) up -d
+	@$(MAKE) --no-print-directory upgrade
 
 # The compose service and profile of the running worker container
 # (nomergon-worker-direct -> worker-direct, profile gpu-direct).
@@ -74,6 +78,7 @@ worker-restart: _worker ## Recreate the worker alone (the stack keeps running; j
 	$(COMPOSE) --profile $(WORKER_PROFILE) up -d --no-deps --force-recreate $(WORKER_SERVICE)
 
 worker-update: _worker ## Rebuild the worker image after a code change (about a minute) and recreate it
+	@$(MAKE) --no-print-directory upgrade
 	$(COMPOSE) --profile $(WORKER_PROFILE) build $(WORKER_SERVICE)
 	$(COMPOSE) --profile $(WORKER_PROFILE) up -d --no-deps --force-recreate $(WORKER_SERVICE)
 
@@ -95,9 +100,7 @@ status: _worker ## Workers and the models they publish
 jobs: _worker ## The latest jobs
 	$(ENGINE) exec $(WORKER) $(BIN)/nomergon jobs
 
-init-db: _worker ## Create the params and eval schemas (idempotent; once after the first start)
-	$(ENGINE) exec $(WORKER) $(BIN)/nomoscope-workflow init-param-db
-	$(ENGINE) exec $(WORKER) $(BIN)/nomokrisis-eval init-db
+init-db: upgrade ## Create the params and eval schemas (the same as `make upgrade`)
 
 # ------------------------------------------------------------------ workflow --
 
@@ -113,14 +116,16 @@ update: _worker ## Agentic update of every parameter of COUNTRY for system year 
 # Nomoscope-agentic-workflow/tauri-box.sh. TAURI_BOX=box / TAURI_BOX= forces either way.
 TAURI_BOX ?= $(if $(shell pkg-config --exists webkit2gtk-4.1 2>/dev/null && echo host),,box)
 
-ui: ## Run the validation UI (desktop app)
+ui: ## Run the validation UI (desktop app; upgrades the database first)
+	@$(MAKE) --no-print-directory upgrade || echo "warning: the database could not be upgraded (is the stack up?); the app will say what is missing" >&2
 ifeq ($(TAURI_BOX),box)
 	ENGINE=$(ENGINE) Nomoscope-agentic-workflow/tauri-box.sh ui
 else
 	cd Nomoscope-agentic-workflow/ui && { [ -d node_modules ] || npm install; } && $(TAURI_ENV) npm run tauri dev
 endif
 
-rag-ui: ## Run the RAG chat (desktop app)
+rag-ui: ## Run the RAG chat (desktop app; upgrades the database first)
+	@$(MAKE) --no-print-directory upgrade || echo "warning: the database could not be upgraded (is the stack up?); the app will say what is missing" >&2
 ifeq ($(TAURI_BOX),box)
 	ENGINE=$(ENGINE) Nomoscope-agentic-workflow/tauri-box.sh rag-ui
 else
@@ -180,7 +185,7 @@ db-init: ## Create the schema in an empty remote database (then `make init-db`)
 	@echo "Schema created. Next: start the worker (make up-cpu), then make init-db."
 
 migrate: ## Apply the legislation-DB migrations this database has not recorded
-	@$(PSQL) -c "CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+	@$(PSQL) -c "SET client_min_messages = warning; CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
 	@applied=$$($(PSQL) -Atc "SELECT name FROM schema_migrations") || exit 1; \
 	for f in Nomotheca-RAG/db/migrations/*.sql; do \
 	  name=$$(basename $$f .sql); \
@@ -188,6 +193,34 @@ migrate: ## Apply the legislation-DB migrations this database has not recorded
 	    { $(PSQL) < $$f && $(PSQL) -c "INSERT INTO schema_migrations (name) VALUES ('$$name') ON CONFLICT DO NOTHING"; } || exit 1; \
 	  fi; \
 	done; echo "migrations up to date"
+
+# The ops, params and eval schemas are whole files, re-applied (each is idempotent) when
+# their content differs from what the database last had: public.schema_files holds each
+# file's sha256 (nomoscope_workflow/schema_files.py records it too, from the init-db
+# commands). In dependency order. The review UI compares the same hashes at startup.
+SCHEMA_FILES = Nomergon-worker/db/ops_schema.sql \
+               Nomoscope-agentic-workflow/pipeline/db/params_schema.sql \
+               Nomokrisis-evaluation_pipeline/db/eval_schema.sql
+
+# Wait for the local server to accept TCP connections: on a fresh volume's first start the
+# entrypoint runs its init scripts on a socket-only server, which must not be upgraded.
+_db-ready:
+ifeq ($(DB),local)
+	@for i in $$(seq 60); do \
+	  $(ENGINE) exec $(DB_CONTAINER) pg_isready -q -h 127.0.0.1 -U jrc -d legislation 2>/dev/null && exit 0; sleep 1; \
+	done; echo "the database container $(DB_CONTAINER) is not ready" >&2; exit 1
+endif
+
+upgrade: _db-ready migrate ## Bring the database up to this checkout (migrations, ops/params/eval schemas)
+	@$(PSQL) -c "SET client_min_messages = warning; CREATE TABLE IF NOT EXISTS schema_files (file text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now()); GRANT SELECT ON schema_files TO PUBLIC"
+	@for f in $(SCHEMA_FILES); do \
+	  sum=$$(sha256sum < $$f | cut -c1-64); \
+	  have=$$($(PSQL) -Atc "SELECT sha256 FROM schema_files WHERE file = '$$f'") || exit 1; \
+	  if [ "$$sum" != "$$have" ]; then echo "applying $$f"; \
+	    { echo "SET client_min_messages = warning;"; cat $$f; printf "\nINSERT INTO schema_files (file, sha256) VALUES ('%s', '%s') ON CONFLICT (file) DO UPDATE SET sha256 = EXCLUDED.sha256, applied_at = now();\n" "$$f" "$$sum"; } \
+	      | $(PSQL) --single-transaction || exit 1; \
+	  fi; \
+	done; echo "schemas up to date"
 
 # --------------------------------------------------------------------- tests --
 # Every suite, on the host. Python runs on the one workspace lock (root
