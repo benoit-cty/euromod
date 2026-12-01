@@ -22,6 +22,7 @@ mod jobs;
 mod llm_settings;
 mod pg;
 mod pool;
+mod schema_check;
 mod store;
 
 use golden::GoldenVerifyPayload;
@@ -137,13 +138,21 @@ async fn get_env_config(db: State<'_, Db>) -> Result<Value, String> {
     let phoenix_project = std::env::var("PHOENIX_PROJECT_NAME")
         .unwrap_or_else(|_| "nomoscope-agentic-workflow".to_string());
     let db_url = pool::redact(&db.url());
-    let (reviewer, db_error) = match with_client(db, pg::current_user).await {
-        Ok(user) => (Some(user), None),
-        Err(e) => (None, Some(e)),
+    // The login, and what the database lacks compared to this build
+    // (schema_check.rs: `make upgrade` fixes it).
+    let (reviewer, db_error, db_behind) = match with_client(db, |client| {
+        let user = pg::current_user(client)?;
+        Ok((user, schema_check::behind(client)))
+    })
+    .await
+    {
+        Ok((user, behind)) => (Some(user), None, behind),
+        Err(e) => (None, Some(e), Vec::new()),
     };
     Ok(json!({
         "reviewer": reviewer,
         "db_error": db_error,
+        "db_behind": db_behind,
         "db_url": db_url,
         "phoenix_endpoint": phoenix_endpoint.trim_end_matches('/'),
         "phoenix_project": phoenix_project,
@@ -370,7 +379,10 @@ async fn score_sentences(
 
 #[tauri::command]
 async fn country_instruments(db: State<'_, Db>, payload: CountryPayload) -> Result<Value, String> {
-    with_client(db, move |client| db::corpus::country_instruments(client, &payload.country)).await
+    with_client(db, move |client| {
+        db::corpus::country_instruments(client, &payload.country)
+    })
+    .await
 }
 
 #[tauri::command]

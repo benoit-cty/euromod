@@ -1223,3 +1223,132 @@ and 3 proposals are wrong (6 in run 261). Both cases above are right again:
 `$bched_lim1` 28 444 and `$tscxcnkrd_dedyem_rate` 0.068, from the law.
 `$tpr_threshold4`, `$bsa00_hp_amt5` and `$bhl_max_amt3` were gained as
 well; `$bunmt_bonus3` is still unstable (refused by the critique).
+
+## 11. Where the tokens go, and two savings (1 Dec 2026)
+
+A self-hosted model has no price per token, but it has a throughput: fewer
+tokens per parameter means more parameters per hour. This section measures
+where the prompt tokens go, on the Phoenix spans of the runs already made (no
+new benchmark run), and describes what agent 0.10.0 changes.
+
+### 11.1 Where they go
+
+Runs of 18–25 Nov 2026, all models, prompt tokens:
+
+| Step | Calls | Prompt tokens | Share |
+|---|---|---|---|
+| First proposal of a parameter | 1 669 | 50.0 M | 31 % |
+| Proposal after a gap-fill round (new extracts added) | 1 108 | 55.7 M | 35 % |
+| Proposal retried on the same extracts (critique feedback) | 176 | 5.3 M | 3 % |
+| Critique | 1 466 | 45.2 M | 28 % |
+| Scout (search queries, candidate selection) | 2 346 | 2.3 M | 1 % |
+
+- A proposal reads about 80 000 characters of law in 25 extracts. A
+  proposal after a gap-fill round reads 152 000: what it had already read
+  plus what the round found.
+- Gap-fill is the largest item, and 72 % of those proposals end "not found"
+  again (4 062 of 5 605 since 1 Nov; the first round succeeds in 34 % of
+  cases, the second in 17 %).
+- The critique reads the same extracts as the proposal it checks.
+
+### 11.2 Saving 1: an answer is not asked for twice because of a spelling
+
+When a structured answer does not match the schema, the model is asked
+again, and the whole prompt is sent again. MiniMax M2.7 writes "no value" as
+the string `"null"` where the schema expects `null` or nothing:
+`"valid_from": "null"` (562 answers), `"legal_status": "null"` (430), a field
+the schema does not have set to `"null"` (444), `"operands": null` (148).
+
+| Model, proposals 15 Oct – 25 Nov | Prompt tokens | Spent on repeated calls a lenient reading avoids |
+|---|---|---|
+| MiniMax M2.7 | 141.6 M | **42.0 M (30 %)**, 794 calls |
+| DeepSeek V4 Flash 0731 | 34.6 M | 2.2 M (6 %), 49 calls |
+| Mistral Small 3.2 | 31.0 M | 1.7 M (6 %), 43 calls |
+| GPT (gpt-6-luna) | — | none: it does not make the mistake |
+
+The answers are now read for what they say (`schema.LenientOutput`): a
+`"null"` string is no value, an unknown field is dropped, `"operands": null`
+is the empty list, a date given as «2025» or «2025-04» is the first day of
+that period (the last day for `valid_to`). Of MiniMax's 599 recorded
+validation failures, 593 now parse without a second call. Nothing that
+protects the result is loosened: the quote is still checked character for
+character, the schema sent to the model is unchanged, an ambiguous date
+(«2024.1») is still refused.
+
+**This is the saving that matters for a JRC deployment on MiniMax: about
+30 % of its proposal tokens, with no change in what it proposes.**
+
+### 11.3 Saving 2: the critic is not asked what it cannot change
+
+The quote check, the operand check, the date check and the range check are
+mechanical, and the critic's three answers are each combined with them by
+"and". A proposal the mechanical checks refuse therefore fails whatever the
+critic answers. The critic was still called: 992 of 7 074 critic calls
+since 1 Nov, 38 M of its 240 M prompt tokens (16 %). It is no longer called
+for those. The retry works from the mechanical feedback (the passage that
+was misquoted, the operand that failed), and such a refusal earns one more
+attempt, so the critic's first objection, on the attempt it can judge, is
+never the run's last word. `WORKFLOW_CRITIC_ON_REFUSED=true` restores the
+old behaviour for a comparison run.
+
+### 11.4 What was tested and not adopted
+
+**Shortening what a gap-fill retry reads.** It looks wasteful to send again
+90 000 characters the model has just read and refused. It is not: of the
+1 543 gap-fill proposals that found the value, 527 (34 %) cite an extract
+the model had already read. Rules to guess which old extracts to keep (cited
+before, named in the refusal, stating the figure EUROMOD holds, the 3, 5 or
+8 best-ranked) were tested on the recorded runs: the best one still drops
+the cited extract in 200 of the 527 cases. Gap-fill retries are left whole.
+
+**Giving the critic fewer extracts** (`WORKFLOW_CRITIQUE_FOCUS`, off by
+default). The critic could read only the extracts its checks can turn on:
+the acts the proposal cites, the later versions and amendments, the texts
+stating the proposed figure or the figure EUROMOD holds, and the three
+best-ranked. That is 12 extracts instead of 32, about a third of the text.
+It was tested by replaying 90 recorded critiques through gpt-6.1-sol, once
+with all the extracts and once with the reduced set:
+
+| 90 recorded critiques, gpt-6.1-sol | All extracts | Reduced set |
+|---|---|---|
+| Same verdict as the recorded one | 88 | 85 |
+| Of the 55 proposals accepted on record: rejected | 1 | 0 |
+| Of the 34 rejections confirmed with all extracts: kept | 34 | 30 |
+| Prompt size | 100 % | 35 % |
+
+The reduced set never rejected a proposal the full critique accepts, but it
+let through 4 of 34 proposals the full critique rejects. Two of them needed
+an extract that had been dropped (the article an amending order rewrote,
+which carries the date the new amounts apply from); the two others had
+every extract they needed and were simply judged less strictly. A critic
+that lets wrong proposals through costs more than its tokens, so the
+setting stays off. It is recorded on evaluation runs like the other
+settings, so `nomokrisis-eval compare` can measure it on a panel.
+
+The same replay with MiniMax M2.7 as the critic could not be completed:
+OpenRouter's provider answered HTTP 429 or an invalid response to most
+calls, as on 25 Nov. Only 7 pairs finished, and on those MiniMax did not
+reproduce its own recorded verdict with all the extracts in 4 cases of 7,
+so nothing can be read from them.
+
+### 11.5 Checked on the live model
+
+Four recorded MiniMax proposal prompts that had each needed two or more
+calls were sent again to `openrouter/minimax/minimax-m2.7` with agent
+0.10.0: each was answered in one call (41 000 to 53 000 prompt tokens
+each). Two others failed on OpenRouter errors unrelated to the answer.
+
+### 11.6 Next
+
+1. Run the panel once with agent 0.10.0 and compare it with the last run of
+   0.9.x (`nomokrisis-eval compare`): outcomes should be within the usual
+   noise, with fewer prompt tokens per case. A second run with
+   `WORKFLOW_CRITIC_ON_REFUSED=true` isolates saving 2.
+2. The remaining large item is the gap-fill proposal (35 % of the tokens,
+   72 % of them ending "not found" again). Sending less is not safe (§11.4);
+   the lever is a first proposal that refuses less often when the value is
+   in view, which is a question of accuracy as much as of tokens.
+3. Parameters that read the same article (the rates of one schedule, the
+   amounts of one decree) are each run on their own. Running them as one
+   request per article would divide the evidence cost by the group size. It
+   is the largest possible saving and a larger change.

@@ -11,7 +11,14 @@ Run from the repo root:
 Last run, 26 Nov 2026: 33/35 passed. The two others (params.parameters, params.review_queue)
 cannot run locally because the dev database has no params schema.
 """
-import asyncio, json, os, re, secrets, sys, threading, time
+import asyncio
+import json
+import os
+import secrets
+import sys
+import threading
+import time
+
 import psycopg
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -93,7 +100,7 @@ try:
         cols = w.execute("select column_name, data_type from information_schema.columns where table_schema='ops' and table_name='workers' and is_nullable='NO' and column_default is null").fetchall()
         vals = {c: ("mcp-role-test" if t == "text" else None) for c, t in cols}
         vals["worker_id"] = "mcp-role-test"
-        names = list(vals); 
+        names = list(vals)
         w.execute(f"insert into ops.workers ({', '.join(names)}, heartbeat_at) values ({', '.join(['%s'] * len(names))}, now())", [vals[n] if vals[n] is not None else "x" for n in names])
         vec = "[" + ",".join(["0.03125"] * 1024) + "]"
         while not stop.is_set():

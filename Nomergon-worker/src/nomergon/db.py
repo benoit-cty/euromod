@@ -26,7 +26,11 @@ def connect(database_url: str) -> psycopg.Connection[dict[str, Any]]:
 
 def apply_schema(conn: psycopg.Connection[Any]) -> None:
     """Create the ``ops`` schema (idempotent; the same file the db container applies)."""
-    conn.execute(SCHEMA_SQL.read_text(encoding="utf-8"))
+    from nomoscope_workflow import schema_files
+
+    with conn.transaction():
+        conn.execute(SCHEMA_SQL.read_text(encoding="utf-8"))
+        schema_files.record(conn, schema_files.OPS_SCHEMA, SCHEMA_SQL)
 
 
 # ------------------------------------------------------------------ jobs ----

@@ -6,7 +6,11 @@ plus one encode job per semantic search).
 Run from the repo root:
     .venv/bin/python .scratch/shared-legislation-mcp/tools/mcp_smoke.py mcp-server/share/nomos_legislation_mcp.py "$NOMOS_DATABASE_URL"
 """
-import asyncio, json, os, re, sys
+import asyncio
+import json
+import os
+import sys
+
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 

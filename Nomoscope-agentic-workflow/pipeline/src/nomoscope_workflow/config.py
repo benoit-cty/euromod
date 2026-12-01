@@ -15,6 +15,12 @@ def _env(name: str, default: str) -> str:
     return os.environ.get(name, default)
 
 
+def _flag(name: str, default: bool = False) -> bool:
+    """A boolean env var: true/1/yes/on, anything else (or unset and no default) is False."""
+    value = os.environ.get(name)
+    return default if value is None or not value.strip() else value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 from nomos_llm.env import DEFAULT_DATABASE_URL, load_env_file  # noqa: E402  (re-exported)
 
 #: The in-SQL deterministic embedder of the seed demo corpus (seed.sql's
@@ -45,6 +51,17 @@ class WorkflowConfig:
     #: (`pipeline.narrow` / `pipeline.widen`). An experiment: compare runs with
     #: `nomokrisis-eval compare` before changing the default.
     first_pass_k: int = 0
+    #: False (the default): a proposal the mechanical checks already refuse —
+    #: a quote that is not in its chunk, an operand that fails, a date or a
+    #: value out of range — is not sent to the critic. Its verdict is "fail"
+    #: whatever the critic answers, and the call resends the whole evidence
+    #: (14 % of the critic's calls and 16 % of its tokens on the runs of
+    #: 1–25 Nov 2026). True asks the critic anyway, as before agent 0.10.0.
+    critic_on_refused: bool = False
+    #: Off by default. On, the critic reads only the extracts its three checks
+    #: can turn on (`focus.critique_hits`) instead of the whole retrieval:
+    #: about a third of the text. An experiment like `first_pass_k`.
+    critique_focus: bool = False
     phoenix_endpoint: str = ""
     phoenix_project: str = ""
     phoenix_database_url: str = ""  # phoenix DB in the same Postgres (impact reports)
@@ -72,6 +89,8 @@ class WorkflowConfig:
 RUN_SETTINGS = (
     "retrieval_k",
     "first_pass_k",
+    "critic_on_refused",
+    "critique_focus",
     "embedding_model_id",
     "scout",
     "scout_max_rounds",
@@ -108,6 +127,8 @@ def load_config() -> WorkflowConfig:
         embedding_model_id=int(_env("WORKFLOW_EMBEDDING_MODEL_ID", str(DEFAULT_EMBEDDING_MODEL_ID))),
         retrieval_k=int(_env("WORKFLOW_RETRIEVAL_K", "15")),
         first_pass_k=max(0, int(_env("WORKFLOW_FIRST_PASS_K", "0"))),
+        critic_on_refused=_flag("WORKFLOW_CRITIC_ON_REFUSED"),
+        critique_focus=_flag("WORKFLOW_CRITIQUE_FOCUS"),
         phoenix_endpoint=_env("PHOENIX_COLLECTOR_ENDPOINT", "http://localhost:6006"),
         phoenix_project=_env("PHOENIX_PROJECT_NAME", "nomoscope-agentic-workflow"),
         phoenix_database_url=_env("PHOENIX_DATABASE_URL", database_url.rsplit("/", 1)[0] + "/phoenix"),

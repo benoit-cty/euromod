@@ -159,7 +159,15 @@
     try {
       config = await api.getEnvConfig();
       if (config.db_error) error = `The database cannot be reached: ${config.db_error}`;
-      else await refresh();
+      else {
+        // Older than this code (a colleague pulled new code): say so and how to fix it,
+        // but still load what works — most pages do not need the missing pieces.
+        await refresh();
+        if (config.db_behind?.length)
+          error =
+            `The database is older than this version of the app; some pages may fail. ` +
+            `Run \`make upgrade\` in the repository (it applies ${config.db_behind.join(', ')}), then restart the app.`;
+      }
     } catch (e) {
       error = String(e);
     }

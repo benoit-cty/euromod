@@ -23,7 +23,20 @@ from typing import TypedDict
 
 from opentelemetry.trace import Tracer
 
-from . import AGENT_VERSION, amendments, issues, llm, mock, paramdb, prompts, queue_store, quotes, retrieval, scout
+from . import (
+    AGENT_VERSION,
+    amendments,
+    focus,
+    issues,
+    llm,
+    mock,
+    paramdb,
+    prompts,
+    queue_store,
+    quotes,
+    retrieval,
+    scout,
+)
 from .config import WorkflowConfig
 from .derivation import (  # noqa: F401  (re-exported for callers and tests)
     DERIVATION_CONSTANTS,
@@ -82,6 +95,12 @@ MAX_PROPOSAL_ATTEMPTS = 2
 LATER_AMENDMENT_NOTE = "note: later amendment in view"
 #: How it notes that one of them substitutes another figure for the held one.
 LATER_REPLACES_HELD_NOTE = "note: a later amendment in view replaces the held figure"
+#: How the critique notes that the critic was not called: the mechanical checks
+#: had already refused the proposal, so no answer of the critic could pass it
+#: (`WORKFLOW_CRITIC_ON_REFUSED`). A failure carrying it earns one attempt past
+#: MAX_PROPOSAL_ATTEMPTS, like a misquote: the critic has not yet read a
+#: proposal it can judge, and its first objection must not be the run's last word.
+CRITIC_NOT_CONSULTED_NOTE = "note: refused by the mechanical checks; the reviewing model was not consulted"
 
 
 def _replaces_held(content: str, held_patterns: list[str]) -> bool:
@@ -757,7 +776,25 @@ def _critique(ctx: StepContext, state: WorkflowState, db) -> dict:
             if lookup:
                 mech_notes.append(lookup)
 
-            findings = ctx.critic(record, as_of, draft, hits, mech_notes or None)
+            # Every check below is AND-ed with its mechanical result, so a proposal
+            # the mechanical checks refuse fails whatever the critic answers: the
+            # critic is not called for it (agent 0.10.0), and the retry works from
+            # the mechanical feedback — the passage it misquoted, the operand that
+            # failed. On the runs of 1–25 Nov 2026 that was 992 of 7 074 critic
+            # calls, each resending the whole evidence.
+            refused = not (report.citation_verified and report.dates_consistent and report.values_sane)
+            if refused and not ctx.cfg.critic_on_refused:
+                report.issues.append(CRITIC_NOT_CONSULTED_NOTE)
+                findings = CritiqueFindings()
+            else:
+                shown = hits
+                if ctx.cfg.critique_focus:
+                    shown = focus.critique_hits(
+                        draft, hits, info.unit, retrieval.held_figures(_current_value(record, as_of), info.unit)
+                    )
+                span.set_attribute("critique.extracts_shown", len(shown))
+                span.set_attribute("critique.extracts_retrieved", len(hits))
+                findings = ctx.critic(record, as_of, draft, shown, mech_notes or None)
             report.issues.extend(findings.issues)
             report.citation_verified = report.citation_verified and findings.citation_supports_value
             # Confirming the value EUROMOD already holds changes nothing,
@@ -898,6 +935,7 @@ def _retry_proposal(ctx: StepContext, state: WorkflowState) -> bool:
                 and (
                     quotes.misquoted_only(report.issues)
                     or any(issue.startswith(LATER_AMENDMENT_NOTE) for issue in report.issues)
+                    or CRITIC_NOT_CONSULTED_NOTE in report.issues
                 )
             )
         )

@@ -35,7 +35,7 @@ MIN_DIGITS = 3
 _GROUP = "[ ,.  ]?"
 
 
-def _figure_pattern(number: float) -> str | None:
+def figure_pattern(number: float) -> str | None:
     """A regex for `number` as a legal text may write it, None when too short.
 
     42000 → 42 000, 42,000, 42.000, 42000 (and 42,000.00); 181.7 → 181.70,
@@ -87,7 +87,7 @@ def held_figures(value: ParameterValue | None, unit: str | None) -> list[str]:
             rate = getattr(bracket, "rate", None)
             if isinstance(rate, (int, float)):
                 numbers.append(float(rate) * 100)
-    patterns = dict.fromkeys(p for p in map(_figure_pattern, numbers) if p)
+    patterns = dict.fromkeys(p for p in map(figure_pattern, numbers) if p)
     # Longest first: the longer the figure, the fewer texts state it by chance.
     return sorted(patterns, key=len, reverse=True)[:HELD_FIGURES_MAX]
 

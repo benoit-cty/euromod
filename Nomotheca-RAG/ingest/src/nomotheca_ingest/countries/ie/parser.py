@@ -32,13 +32,13 @@ from nomotheca_ingest.core.ir import (
     VersionStatus,
 )
 from nomotheca_ingest.core.text import UniqueCitations, month_names, path_token, pipe_rows
+from nomotheca_ingest.countries.ie.directory import is_directory, parse_directory
 from nomotheca_ingest.countries.ie.fetcher import (
     ACT_INDEX_PREFIX,
     SOURCE_CODE_EISB,
     act_eli,
     section_eli,
 )
-from nomotheca_ingest.countries.ie.directory import is_directory, parse_directory
 from nomotheca_ingest.countries.ie.revised import is_revised, parse_revised
 from nomotheca_ingest.countries.ie.si import is_si, parse_si
 

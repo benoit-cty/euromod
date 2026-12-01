@@ -7,8 +7,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from uuid import UUID
 
-from nomotheca_ingest.core.db import connect, fetch_run
 from nomotheca_ingest.core import status as legal_status
+from nomotheca_ingest.core.db import connect, fetch_run
 from nomotheca_ingest.core.ir import (
     CitationRef,
     IngestMode,

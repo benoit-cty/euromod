@@ -23,7 +23,10 @@ def connect(database_url: str) -> psycopg.Connection:
 
 
 def apply_schema(conn: psycopg.Connection) -> None:
+    from nomoscope_workflow import schema_files
+
     conn.execute(SCHEMA_SQL.read_text(encoding="utf-8"))
+    schema_files.record(conn, schema_files.EVAL_SCHEMA, SCHEMA_SQL)
     conn.commit()
 
 

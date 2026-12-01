@@ -22,6 +22,7 @@ from datetime import date
 import psycopg
 
 from . import query_encoder
+from .amendments import amendments_of_retrieved_sections
 from .config import PLACEHOLDER_MODEL_ID, WorkflowConfig
 from .corpus import (  # noqa: F401  (re-exported: retrieval is the facade)
     _LIVE_VERSION_CTE,
@@ -58,7 +59,6 @@ from .crossrefs import (  # noqa: F401
     implementing_acts,
     same_act_articles,
 )
-from .amendments import amendments_of_retrieved_sections
 from .delegated import DELEGATED_MAX, delegated_instruments  # noqa: F401
 from .heldvalue import held_figures, held_value_passages  # noqa: F401
 from .locate import (  # noqa: F401

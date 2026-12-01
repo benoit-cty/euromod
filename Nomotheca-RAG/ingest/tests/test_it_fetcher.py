@@ -38,10 +38,10 @@ ARTICLE_HTML = (
 )
 
 ACT_PAGE = (
-    "<html><head><title>DECRETO DEL PRESIDENTE DELLA REPUBBLICA 22 dicembre 1986, n. 917 - Normattiva</title></head>"
-    '<body><a href="/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=1986-12-31&atto.codiceRedazionale=086U0917">'
-    'x</a><div id="albero"><ul></ul></div></body></html>'
-).encode()
+    b"<html><head><title>DECRETO DEL PRESIDENTE DELLA REPUBBLICA 22 dicembre 1986, n. 917 - Normattiva</title></head>"
+    b'<body><a href="/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=1986-12-31&atto.codiceRedazionale=086U0917">'
+    b'x</a><div id="albero"><ul></ul></div></body></html>'
+)
 
 
 def _ref(source_id: str, source_type: str = "article", **metadata: object) -> SourceRef:
@@ -337,7 +337,7 @@ class _Client:
         self.script = list(script)
         self.calls: list[tuple[str, dict]] = []
 
-    def post(self, url: str, json: dict) -> _Response:  # noqa: A002 - httpx's own keyword
+    def post(self, url: str, json: dict) -> _Response:
         self.calls.append((url, json))
         step = self.script.pop(0) if len(self.script) > 1 else self.script[0]
         if isinstance(step, Exception):

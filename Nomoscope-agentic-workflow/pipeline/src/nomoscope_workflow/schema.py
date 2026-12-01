@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import calendar
+import re
 from datetime import date, datetime
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class LegalStatus(StrEnum):
@@ -281,6 +283,76 @@ class ParameterRecord(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+#: What a model writes for "no value" in a field it should have left out.
+_NULL_WORDS = frozenset({"", "null", "none", "n/a"})
+#: «2025» or «2025-04» / «2025.04» where a full date is asked for.
+_PARTIAL_DATE = re.compile(r"(\d{4})(?:[-./](\d{2}))?")
+#: Dates a model may give by year or month: the start of the period, except
+#: `valid_to`, which closes on its last day.
+_DATE_FIELDS = {"valid_from": False, "official_journal_date": False, "valid_to": True}
+_LEGAL_STATUS_ALIASES = {"in_force": "enacted_in_force"}
+
+
+def _whole_date(text: str, end: bool) -> str:
+    """«2025» / «2025-04» as a full ISO date; anything else is returned untouched."""
+    match = _PARTIAL_DATE.fullmatch(text.strip())
+    if not match:
+        return text
+    year, month = int(match.group(1)), int(match.group(2)) if match.group(2) else None
+    if month is not None and not 1 <= month <= 12:
+        return text
+    if month is None:
+        month, day = (12, 31) if end else (1, 1)
+    else:
+        day = calendar.monthrange(year, month)[1] if end else 1
+    return date(year, month, day).isoformat()
+
+
+class LenientOutput(BaseModel):
+    """An LLM output read for what it says, not refused for how it spells "nothing".
+
+    A structured output that fails validation is asked for again, and the
+    retry resends the whole prompt: on the runs of 15 Oct – 25 Nov 2026,
+    MiniMax M2.7 needed a second call for 632 of its 2 712 proposals — 34 M
+    prompt tokens, about a third of what its proposals cost — and nearly all
+    for a spelling: `"valid_from": "null"` (562), `"legal_status": "null"`
+    (430), a field the schema does not have set to "null" (444),
+    `"operands": null` (148; DeepSeek V4 Flash too). None of those says
+    anything else than "no value", so they are read that way:
+
+      * a key the schema does not have is dropped (the JSON schema sent to
+        the model still forbids it; nothing unknown is ever kept);
+      * "null", "none", "n/a" or an empty string is None;
+      * None in an optional field is the field's default (`operands: null`
+        is the empty list);
+      * a date given as a year or a month is its first day, `valid_to` its last.
+
+    Nothing a check relies on is loosened: a quote is still verified against
+    its chunk, and a required field left out still fails.
+    """
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_leniently(cls, data):
+        if not isinstance(data, dict):
+            return data
+        cleaned = {}
+        for key, value in data.items():
+            field = cls.model_fields.get(key)
+            if field is None:
+                continue
+            if isinstance(value, str) and value.strip().lower() in _NULL_WORDS:
+                value = None
+            if value is None and not field.is_required():
+                continue
+            if isinstance(value, str) and key in _DATE_FIELDS:
+                value = _whole_date(value, _DATE_FIELDS[key])
+            if key == "legal_status" and isinstance(value, str):
+                value = _LEGAL_STATUS_ALIASES.get(value.strip().lower(), value)
+            cleaned[key] = value
+        return cleaned
+
+
 class Operand(BaseModel):
     """One figure a derivation uses, with the verbatim extract that states it.
 
@@ -296,7 +368,7 @@ class Operand(BaseModel):
     supporting_extract: str = Field(description="VERBATIM contiguous quote from that chunk containing the figure")
 
 
-class ProposalDraft(BaseModel):
+class ProposalDraft(LenientOutput):
     """Structured output of the proposal step (LLM or mock extractor)."""
 
     model_config = ConfigDict(extra="forbid")
@@ -339,7 +411,7 @@ class ProposalDraft(BaseModel):
     operands: list[Operand] = Field(default_factory=list)
 
 
-class CritiqueFindings(BaseModel):
+class CritiqueFindings(LenientOutput):
     """Structured output of the LLM critique pass."""
 
     model_config = ConfigDict(extra="forbid")

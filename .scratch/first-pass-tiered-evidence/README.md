@@ -66,3 +66,13 @@ Run them one at a time (the scout ingests acts, so parallel runs change each oth
 2. If tiering is to save tokens, also withhold the on-purpose hits that are cross-references or acts implementing a retrieved article (not the later amendments and located articles that guard against a confident wrong answer). Needs a code change and two new panel runs.
 3. Gap-fill rounds still send the whole retrieval: a separate change to measure.
 4. Default stays 0 until a panel comparison supports changing it. Nothing else to do for the env: `.env` has no `WORKFLOW_FIRST_PASS_K`; the worker needs `make worker-update` before the worker runs the new code (the runs above used the host).
+
+## Update, 1 Dec 2026 (evening): where the tokens go
+
+Measured on the Phoenix spans already recorded (no new panel run); details in `docs/jrc_models_benchmark.md` §11. Uncommitted, agent 0.10.0.
+
+- Tiering aims at the smaller half. Proposals after a gap-fill round cost more than first proposals (35 % against 31 % of prompt tokens), and 72 % of them end not_found again.
+- Decision 3 above is answered: a gap-fill retry cannot read less. 34 % of the retries that find the value cite an extract already read, and no rule tried keeps them.
+- Done, outcome-neutral: `schema.LenientOutput` (MiniMax's `"null"` strings cost it 30 % of its proposal tokens in repeated calls) and no critic call on a proposal the mechanical checks refuse (16 % of critic tokens; `WORKFLOW_CRITIC_ON_REFUSED=true` to compare).
+- Tested, left off: `WORKFLOW_CRITIQUE_FOCUS` (critic reads a third of the extracts; on a replay of 90 recorded critiques it let through 4 of 34 rejections).
+- To do: one panel run on 0.10.0 against the last 0.9.x run with `nomokrisis-eval compare`; `make worker-update` before the worker runs the new code.

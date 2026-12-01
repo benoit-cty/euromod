@@ -771,10 +771,7 @@ def _comma_versions(
 
 
 # The Latin ordinals Italian drafting numbers inserted commi and articles with.
-_LATIN = (
-    "bis ter quater quinquies sexies septies octies novies decies undecies duodecies terdecies quaterdecies "
-    "quinquiesdecies sexiesdecies septiesdecies duodevicies undevicies vicies"
-).split()
+_LATIN = ["bis", "ter", "quater", "quinquies", "sexies", "septies", "octies", "novies", "decies", "undecies", "duodecies", "terdecies", "quaterdecies", "quinquiesdecies", "sexiesdecies", "septiesdecies", "duodevicies", "undevicies", "vicies"]
 
 
 def _comma_order(label: str) -> tuple[int, int, str]:

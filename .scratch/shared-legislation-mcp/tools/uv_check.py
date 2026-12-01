@@ -3,9 +3,15 @@
 Copy the .py file to an empty folder first, then:
     .venv/bin/python .scratch/shared-legislation-mcp/tools/uv_check.py /path/to/copy/nomos_legislation_mcp.py "$NOMOS_DATABASE_URL"
 """
-import asyncio, json, os, sys
+import asyncio
+import json
+import os
+import sys
+
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+
+
 async def main():
     env = {k: v for k, v in os.environ.items() if k not in ("VIRTUAL_ENV",)}
     env["NOMOS_DATABASE_URL"] = sys.argv[2]
