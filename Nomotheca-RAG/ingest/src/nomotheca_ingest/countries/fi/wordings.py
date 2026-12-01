@@ -67,15 +67,19 @@ from nomotheca_ingest.countries.fi.akn import (
 #: are its parts. Each may exist in several wordings.
 CONTAINERS = frozenset({"part", "chapter"})
 UNIT_TAGS = frozenset({"section"})
-_SLOTTED = CONTAINERS | UNIT_TAGS | {
-    "subsection",
-    "paragraph",
-    "subparagraph",
-    "intro",
-    "wrapUp",
-    "heading",
-    "crossHeading",
-}
+_SLOTTED = (
+    CONTAINERS
+    | UNIT_TAGS
+    | {
+        "subsection",
+        "paragraph",
+        "subparagraph",
+        "intro",
+        "wrapUp",
+        "heading",
+        "crossHeading",
+    }
+)
 
 #: Slots that are a line of text, not a provision with parts of its own.
 _LEAVES = frozenset({"heading", "crossHeading"})

@@ -224,7 +224,11 @@ def parse_revised(payload: bytes, ref: SourceRef, snapshot: Snapshot) -> ParsedD
         relation_type="codifies",
         from_ref=ref.source_id,
         to_ref=act_id,
-        metadata={"source": "Law Reform Commission Revised Acts", "consolidation": True, "revised_to": revised_on.isoformat()},
+        metadata={
+            "source": "Law Reform Commission Revised Acts",
+            "consolidation": True,
+            "revised_to": revised_on.isoformat(),
+        },
     )
     return ParsedDoc(
         ref=ref,

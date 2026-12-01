@@ -241,5 +241,7 @@ def test_a_section_letter_printed_apart_stays_with_its_number():
         ["1. These Regulations may be cited as the Student Grant Scheme Regulations 2023."],
     )
     assert [r.to_unit for r in _parse_page(page, "2023/si/93").relations] == [
-        "2011/act/4/section/4", "2011/act/4/section/14", "2011/act/4/section/14A",
+        "2011/act/4/section/4",
+        "2011/act/4/section/14",
+        "2011/act/4/section/14A",
     ]

@@ -85,9 +85,13 @@
             <th title="Earliest and latest date of the texts">Dated</th>
             {#each years as y}
               <th class="num year" class:now={y === currentYear}>
-                <button class="link" onclick={() => (year = year === y && !type ? null : y)} title="Texts in force during {y}"
-                  >{y}</button
+                <button
+                  class="link"
+                  onclick={() => (year = year === y && !type ? null : y)}
+                  title="Texts in force during {y}"
                 >
+                  {y}
+                </button>
               </th>
             {/each}
           </tr>
@@ -97,7 +101,9 @@
             {@const label = instrumentTypeLabel(row.type)}
             <tr class:active={type === row.type}>
               <td>
-                <button class="link" onclick={() => pick(row.type)} title="{label.hint} ({row.type})">{label.label}</button>
+                <button class="link" onclick={() => pick(row.type)} title="{label.hint} ({row.type})">
+                  {label.label}
+                </button>
                 {#each row.classes.filter((c) => c !== 'evidence') as c}
                   <span class="badge {c}" title={trustLabel(c).hint}>{trustLabel(c).label}</span>
                 {/each}
@@ -114,8 +120,10 @@
                       class="count"
                       style="--shade: {shade(n)}"
                       onclick={() => pick(row.type, y)}
-                      title="{n} {label.label} text{n === 1 ? '' : 's'} in force during {y}">{n}</button
+                      title="{n} {label.label} text{n === 1 ? '' : 's'} in force during {y}"
                     >
+                      {n}
+                    </button>
                   {:else}<span class="muted">·</span>{/if}
                 </td>
               {/each}
@@ -139,7 +147,9 @@
       <input type="search" placeholder="Title or identifier…" bind:value={query} />
       <select bind:value={type}>
         <option value="">Every kind</option>
-        {#each summary as row}<option value={row.type}>{instrumentTypeLabel(row.type).label} ({row.count})</option>{/each}
+        {#each summary as row}<option value={row.type}>
+            {instrumentTypeLabel(row.type).label} ({row.count})
+          </option>{/each}
       </select>
       <select bind:value={year}>
         <option value={null}>Any year</option>
@@ -183,9 +193,9 @@
               </td>
               <td class="flags">
                 {#if ins.source_trust_class !== 'evidence'}
-                  <span class="badge {ins.source_trust_class}" title={trustLabel(ins.source_trust_class).hint}
-                    >{trustLabel(ins.source_trust_class).label}</span
-                  >
+                  <span class="badge {ins.source_trust_class}" title={trustLabel(ins.source_trust_class).hint}>
+                    {trustLabel(ins.source_trust_class).label}
+                  </span>
                 {/if}
                 {#each instrumentGaps(ins) as gap}<span class="badge warn">{gap}</span>{/each}
                 {#if ins.has_english}<span class="badge info" title="An English text is held">EN</span>{/if}

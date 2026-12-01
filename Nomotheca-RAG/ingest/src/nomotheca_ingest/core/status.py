@@ -83,7 +83,9 @@ def missing_repealers(conn: Connection, jurisdiction: str, relations: Iterable[I
     for relation in relations:
         if relation.relation_type != "repeals" or relation.metadata.get("on") or not relation.from_ref:
             continue
-        if instrument_id(conn, jurisdiction, relation.to_ref) and not instrument_id(conn, jurisdiction, relation.from_ref):
+        if instrument_id(conn, jurisdiction, relation.to_ref) and not instrument_id(
+            conn, jurisdiction, relation.from_ref
+        ):
             wanted.append(relation.from_ref)
     return list(dict.fromkeys(wanted))
 

@@ -33,26 +33,41 @@ def conn():
     connection.close()
 
 
-def _si(snapshot_id, national_id: str, starts: date, *, token: str = "reg_1", instrument_type: str = "statutory_instrument",
-        relations: list[InstrumentRelationIR] | None = None) -> ParsedDoc:
+def _si(
+    snapshot_id,
+    national_id: str,
+    starts: date,
+    *,
+    token: str = "reg_1",
+    instrument_type: str = "statutory_instrument",
+    relations: list[InstrumentRelationIR] | None = None,
+) -> ParsedDoc:
     ref = SourceRef(jurisdiction="IE", source_code="IE-EISB", source_id=national_id, source_type="statutory_instrument")
     unit = UnitIR(
         path=token.replace("/", "_"),
         unit_type="regulation",
         citation=f"ZZ {national_id}, {token}",
         national_id=f"{national_id}/{token}",
-        versions=[VersionIR(valid_from=starts, fetch_snapshot_id=snapshot_id, texts=[TextIR(lang="en", content="1. Text.")])],
+        versions=[
+            VersionIR(valid_from=starts, fetch_snapshot_id=snapshot_id, texts=[TextIR(lang="en", content="1. Text.")])
+        ],
     )
     instrument = InstrumentIR(
-        jurisdiction="IE", source_code="IE-EISB", instrument_type=instrument_type,
-        national_id=national_id, title={"en": f"ZZ {national_id}"}, units=[unit],
+        jurisdiction="IE",
+        source_code="IE-EISB",
+        instrument_type=instrument_type,
+        national_id=national_id,
+        title={"en": f"ZZ {national_id}"},
+        units=[unit],
     )
     return ParsedDoc(ref=ref, instruments=[instrument], relations=relations or [])
 
 
 def _repeal(by: str, target: str, on: str | None = None) -> InstrumentRelationIR:
     return InstrumentRelationIR(
-        relation_type="repeals", from_ref=by, to_ref=target,
+        relation_type="repeals",
+        from_ref=by,
+        to_ref=target,
         metadata={"source": "test register", "on": on, "saver": False, "by_provision": "reg. 9"},
     )
 
@@ -90,8 +105,13 @@ def test_a_repeal_ends_the_act_on_its_date_and_only_with_one(conn):
             loader.load(_si(snap, national_id, starts))
 
         stats = status.apply_status(
-            conn, "IE",
-            [_repeal("1918/si/2", "1911/si/1"), _repeal("1926/act/9", "1911/si/3", on="2026-01-31"), _repeal("1999/si/99", "1911/si/4")],
+            conn,
+            "IE",
+            [
+                _repeal("1918/si/2", "1911/si/1"),
+                _repeal("1926/act/9", "1911/si/3", on="2026-01-31"),
+                _repeal("1999/si/99", "1911/si/4"),
+            ],
         )
 
         assert _validity(conn, "1911/si/1") == ("[2011-12-30,2019-01-01)", "repealed", "2019-01-01")
@@ -121,17 +141,44 @@ def test_relations_point_at_the_provision_they_name_with_their_date(conn):
         loader.load(_si(snap, "1906/act/3", date(1906, 1, 1), token="section/2", instrument_type="act"))
         loader.load(_si(snap, "1911/si/7", date(2011, 12, 30)))
         # An S.I. made under s. 4 of the held Act and s. 2 of one we do not hold.
-        loader.load(_si(snap, "1924/si/8", date(2024, 10, 1), relations=[
-            InstrumentRelationIR(relation_type="implements", from_ref="1924/si/8", to_ref="1905/act/9",
-                                 to_unit="1905/act/9/section/4", effective_date=date(2024, 10, 1)),
-            InstrumentRelationIR(relation_type="implements", from_ref="1924/si/8", to_ref="1906/act/1",
-                                 to_unit="1906/act/1/section/2", effective_date=date(2024, 10, 1)),
-            # named by its title alone, written the old way: found among the instruments held
-            InstrumentRelationIR(relation_type="implements", from_ref="1924/si/8", to_title="zz 1906/act/3,",
-                                 to_provision="section/2", effective_date=date(2024, 10, 1)),
-            InstrumentRelationIR(relation_type="implements", from_ref="1924/si/8", to_title="ZZ Unheld Act, 1907",
-                                 to_provision="section/1", effective_date=date(2024, 10, 1)),
-        ]))
+        loader.load(
+            _si(
+                snap,
+                "1924/si/8",
+                date(2024, 10, 1),
+                relations=[
+                    InstrumentRelationIR(
+                        relation_type="implements",
+                        from_ref="1924/si/8",
+                        to_ref="1905/act/9",
+                        to_unit="1905/act/9/section/4",
+                        effective_date=date(2024, 10, 1),
+                    ),
+                    InstrumentRelationIR(
+                        relation_type="implements",
+                        from_ref="1924/si/8",
+                        to_ref="1906/act/1",
+                        to_unit="1906/act/1/section/2",
+                        effective_date=date(2024, 10, 1),
+                    ),
+                    # named by its title alone, written the old way: found among the instruments held
+                    InstrumentRelationIR(
+                        relation_type="implements",
+                        from_ref="1924/si/8",
+                        to_title="zz 1906/act/3,",
+                        to_provision="section/2",
+                        effective_date=date(2024, 10, 1),
+                    ),
+                    InstrumentRelationIR(
+                        relation_type="implements",
+                        from_ref="1924/si/8",
+                        to_title="ZZ Unheld Act, 1907",
+                        to_provision="section/1",
+                        effective_date=date(2024, 10, 1),
+                    ),
+                ],
+            )
+        )
         assert _relations(conn, "1924/si/8") == [
             ("implements", "1905/act/9", "1905/act/9/section/4", date(2024, 10, 1), "1905/act/9/section/4"),
             ("implements", "1906/act/3", "1906/act/3/section/2", date(2024, 10, 1), "1906/act/3/section/2"),
@@ -139,11 +186,22 @@ def test_relations_point_at_the_provision_they_name_with_their_date(conn):
             ("implements", None, None, date(2024, 10, 1), None),
         ]
         # A register's «Art. 1 amended» finds reg_1 by its national id, whatever the citation says.
-        status.apply_status(conn, "IE", [InstrumentRelationIR(
-            relation_type="amends", from_ref="1924/si/8", to_ref="1911/si/7", to_unit="1911/si/7/reg_1",
-            metadata={"source": "test register", "provision": "Art. 1"},
-        )])
-        assert ("amends", "1911/si/7", "1911/si/7/reg_1", date(2024, 10, 1), "1911/si/7/reg_1") in _relations(conn, "1924/si/8")
+        status.apply_status(
+            conn,
+            "IE",
+            [
+                InstrumentRelationIR(
+                    relation_type="amends",
+                    from_ref="1924/si/8",
+                    to_ref="1911/si/7",
+                    to_unit="1911/si/7/reg_1",
+                    metadata={"source": "test register", "provision": "Art. 1"},
+                )
+            ],
+        )
+        assert ("amends", "1911/si/7", "1911/si/7/reg_1", date(2024, 10, 1), "1911/si/7/reg_1") in _relations(
+            conn, "1924/si/8"
+        )
 
 
 def test_a_reloaded_unit_takes_its_corrected_citation_and_keeps_its_identity(conn):
@@ -154,7 +212,9 @@ def test_a_reloaded_unit_takes_its_corrected_citation_and_keeps_its_identity(con
         before = conn.execute("SELECT id FROM legal_units WHERE national_id = '1912/si/5/reg_1'").fetchone()[0]
         corrected = _si(snap, "1912/si/5", date(2012, 1, 1))
         unit = corrected.instruments[0].units[0]
-        corrected.instruments[0].units[0] = unit.model_copy(update={"citation": "ZZ 1912/si/5, art. 1", "unit_type": "article"})
+        corrected.instruments[0].units[0] = unit.model_copy(
+            update={"citation": "ZZ 1912/si/5, art. 1", "unit_type": "article"}
+        )
         loader.load(corrected)
         assert conn.execute(
             "SELECT id, citation, unit_type FROM legal_units WHERE national_id = '1912/si/5/reg_1'"

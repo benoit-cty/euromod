@@ -34,7 +34,9 @@ PAGE = """
 
 
 def _doc():
-    ref = SourceRef(jurisdiction="IE", source_code="IE-EISB", source_id="isbc/si2011_651-700", source_type="status_page")
+    ref = SourceRef(
+        jurisdiction="IE", source_code="IE-EISB", source_id="isbc/si2011_651-700", source_type="status_page"
+    )
     return parse_directory(PAGE.encode(), ref)
 
 

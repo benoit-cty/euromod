@@ -176,7 +176,9 @@ def test_a_substitution_of_the_held_figure_is_recognised():
 
     held = [figure_pattern(750.0)]
     assert pipeline._replaces_held("(b) in subsection (13)— (i) by the substitution of “€1,000” for “€750”, and", held)
-    assert not pipeline._replaces_held("by the substitution of “€750” for “€500”", held)  # the held figure is the new one
+    assert not pipeline._replaces_held(
+        "by the substitution of “€750” for “€500”", held
+    )  # the held figure is the new one
     assert not pipeline._replaces_held("the credit shall not exceed €750", held)
     assert not pipeline._replaces_held("by the substitution of “€1,000” for “€1,750”", held)
 

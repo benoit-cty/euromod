@@ -36,9 +36,7 @@ _ACT = re.compile(
     r"(?:\s*\(No\.\s*(?P<no>\d{1,3})\s+of\s+(?P<year>\d{4})\))?"
 )
 #: «sections 4 and 290», «section 5(1)(a)», «sections 4, 241, 290».
-_SECTIONS = re.compile(
-    r"\bsections?\s+((?:\d{1,4}[A-Z]{0,3}(?:\([^)]*\))*(?:\s*,\s*|\s+and\s+|\s+or\s+|\s+to\s+)?)+)"
-)
+_SECTIONS = re.compile(r"\bsections?\s+((?:\d{1,4}[A-Z]{0,3}(?:\([^)]*\))*(?:\s*,\s*|\s+and\s+|\s+or\s+|\s+to\s+)?)+)")
 _NUMBER = re.compile(r"(\d{1,4}[A-Z]{0,3})(?:\([^)]*\))*")
 _AS_CLAUSE = re.compile(
     r"\(\s*(?:as\s+|all\s+|each\s+as\s+|both\s+as\s+)?(?:amended|adapted|inserted|substituted|applied|extended)\b",
@@ -99,7 +97,9 @@ def maker(enacting: str) -> str | None:
     if not cut:
         return None
     head = re.split(r";|\bNOW,?\s*(?:THEREFORE,?\s*)?", text[: cut.start()])[-1]
-    head = re.split(r",\s*(?:having|after|with the consent|following|in accordance|on the)\b", head, flags=re.IGNORECASE)[0]
+    head = re.split(
+        r",\s*(?:having|after|with the consent|following|in accordance|on the)\b", head, flags=re.IGNORECASE
+    )[0]
     head = re.sub(r"^I,\s*[^,]{2,80},\s*", "", head.strip())
     head = head.strip(" ,")
     return head if 2 < len(head) <= 160 else None
@@ -155,7 +155,9 @@ def enabling(enacting: str) -> list[Enabling]:
         segment = powers[previous_end : act.start()]
         previous_end = act.end()
         provisions = list(
-            dict.fromkeys(n.group(1) for listed in _SECTIONS.finditer(segment) for n in _NUMBER.finditer(listed.group(1)))
+            dict.fromkeys(
+                n.group(1) for listed in _SECTIONS.finditer(segment) for n in _NUMBER.finditer(listed.group(1))
+            )
         )
         title = _LOCATION.sub("", " ".join(act.group("title").split()))
         national_id = f"{act.group('year')}/act/{int(act.group('no'))}" if act.group("no") else None

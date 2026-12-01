@@ -97,7 +97,9 @@ def test_an_si_made_under_a_retrieved_section_joins_the_hits_and_one_not_yet_mad
         corpus = _Corpus(conn)
         act = corpus.instrument("1905/act/9", "act")
         revised = corpus.instrument("1905/act/9/revised", "act")
-        section = corpus.unit(act, "1905/act/9/section/4", "4. The rate shall be as may be prescribed.", date(1905, 1, 1))
+        section = corpus.unit(
+            act, "1905/act/9/section/4", "4. The rate shall be as may be prescribed.", date(1905, 1, 1)
+        )
         restated = corpus.unit(
             revised, "1905/act/9/revised/section/4", "4. The rate shall be as may be prescribed.", date(2020, 1, 1)
         )
@@ -122,30 +124,54 @@ def test_an_si_made_under_a_retrieved_section_joins_the_hits_and_one_not_yet_mad
         assert delegated_instruments(conn, "IE", "en", date(2025, 7, 1), [section], zero) == []
 
 
-
 def test_the_amendments_of_a_retrieved_section_join_the_hits_held_figure_first(conn):
     with conn.transaction(force_rollback=True):
         corpus = _Corpus(conn)
         taxes = corpus.instrument("1997/act/99", "act", "ZZ Taxes Act 1997")
         section = corpus.unit(
-            taxes, "1997/act/99/section/15", "15.—(1) Income tax shall be charged as set out in the Table.",
-            date(2022, 1, 1), citation="ZZ Taxes Act 1997, s. 15",
+            taxes,
+            "1997/act/99/section/15",
+            "15.—(1) Income tax shall be charged as set out in the Table.",
+            date(2022, 1, 1),
+            citation="ZZ Taxes Act 1997, s. 15",
         )
 
         def finance_act(national_id, title, starts, text, principal="ZZ Taxes Act 1997"):
             act = corpus.instrument(national_id, "act", title)
-            corpus.unit(act, f"{national_id}/section/1", f"1. In this Act “Principal Act” means the {principal};",
-                        starts, citation=f"{title}, s. 1")
+            corpus.unit(
+                act,
+                f"{national_id}/section/1",
+                f"1. In this Act “Principal Act” means the {principal};",
+                starts,
+                citation=f"{title}, s. 1",
+            )
             return corpus.unit(act, f"{national_id}/section/3", text, starts, citation=f"{title}, s. 3")
 
-        older = finance_act("2023/act/99", "ZZ Finance Act 2023", date(2024, 1, 1),
-                            "3. The Principal Act is amended— (a) in section 15— the Table: The first €42,000 | 20 per cent")
-        newer = finance_act("2024/act/99", "ZZ Finance Act 2024", date(2025, 1, 1),
-                            "3. The Principal Act is amended— (a) in section 15— the Table: The first €44,000 | 20 per cent")
-        finance_act("2025/act/99", "ZZ Finance Act 2025", date(2025, 12, 23),  # for the year after
-                    "3. The Principal Act is amended— (a) in section 15— the Table: The first €46,000 | 20 per cent")
-        finance_act("2024/act/98", "ZZ Family Courts Act 2024", date(2025, 1, 1),  # another act's section 15
-                    "3. The Principal Act is amended— (a) in section 15— the court may", principal="ZZ Courts Act 1981")
+        older = finance_act(
+            "2023/act/99",
+            "ZZ Finance Act 2023",
+            date(2024, 1, 1),
+            "3. The Principal Act is amended— (a) in section 15— the Table: The first €42,000 | 20 per cent",
+        )
+        newer = finance_act(
+            "2024/act/99",
+            "ZZ Finance Act 2024",
+            date(2025, 1, 1),
+            "3. The Principal Act is amended— (a) in section 15— the Table: The first €44,000 | 20 per cent",
+        )
+        finance_act(
+            "2025/act/99",
+            "ZZ Finance Act 2025",
+            date(2025, 12, 23),  # for the year after
+            "3. The Principal Act is amended— (a) in section 15— the Table: The first €46,000 | 20 per cent",
+        )
+        finance_act(
+            "2024/act/98",
+            "ZZ Family Courts Act 2024",
+            date(2025, 1, 1),  # another act's section 15
+            "3. The Principal Act is amended— (a) in section 15— the court may",
+            principal="ZZ Courts Act 1981",
+        )
 
         held = [r"(?<![\d.,])42[ ,.]?000(?![\d])"]
         hits = amendments_of_retrieved_sections(conn, ["IE"], date(2025, 7, 1), [section], held)

@@ -345,4 +345,3 @@ def record_law_finding(
         """,
         (model_target, system_year, Jsonb(law_value), basis, note),
     )
-

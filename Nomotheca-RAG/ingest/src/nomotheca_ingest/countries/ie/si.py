@@ -344,7 +344,8 @@ def parse_si(payload: bytes, ref: SourceRef, snapshot: Snapshot) -> ParsedDoc:
             "norm_level": enabling_clause.norm_level(made_by).value,
             "provision_term": term,
             "enabling": [
-                {"act": parent.act, "national_id": parent.national_id, "provisions": parent.provisions} for parent in parents
+                {"act": parent.act, "national_id": parent.national_id, "provisions": parent.provisions}
+                for parent in parents
             ],
         },
     )

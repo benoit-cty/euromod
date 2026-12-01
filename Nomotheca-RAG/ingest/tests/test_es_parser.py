@@ -469,7 +469,11 @@ def test_a_repealed_act_ends_on_boe_s_repeal_date_with_the_repealing_act_recorde
     first, last = by_citation["1/2000 Artículo 1"].versions
     (only,) = by_citation["1/2000 Artículo 2"].versions
     # The chain inside the act is untouched; whatever was still running ends on the repeal date.
-    assert (first.valid_from, first.valid_to, first.status) == (date(2000, 7, 22), date(2021, 10, 2), VersionStatus.IN_FORCE)
+    assert (first.valid_from, first.valid_to, first.status) == (
+        date(2000, 7, 22),
+        date(2021, 10, 2),
+        VersionStatus.IN_FORCE,
+    )
     assert "derogacion" not in first.amendment_note
     for version in (last, only):
         assert version.valid_to == date(2023, 5, 30)

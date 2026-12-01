@@ -63,7 +63,8 @@ _INSERTED_LABEL = re.compile(r"(?:^|[\s“\"‘])(\d{1,4}[A-Z]{1,4})\.\s", re.MU
 #: Act names one per Part: the Taxes Consolidation Act 1997, the VAT Act …).
 _PRINCIPAL = r"[“\"]Principal Act[”\"] means (?:the )?([^.;:]*?Act,? ?\d{4})"
 
-_CITED_SQL = """
+_CITED_SQL = (
+    """
 SELECT t.content AS unit_text, lower(v.validity) AS starts, i.id::text AS instrument_id, u.citation,
        u.id::text AS unit_id, i.title->>%(lang)s AS act_title,
        ARRAY(SELECT DISTINCT substring(t2.content from %(principal)s)
@@ -72,9 +73,12 @@ SELECT t.content AS unit_text, lower(v.validity) AS starts, i.id::text AS instru
              JOIN unit_texts t2 ON t2.version_id = v2.id
              WHERE u2.instrument_id = i.id AND t2.content ~ 'Principal Act[”"] means') AS principal_acts
 FROM chunks ch
-""" + CHUNK_JOINS + """
+"""
+    + CHUNK_JOINS
+    + """
 WHERE ch.id = %(chunk_id)s::uuid
 """
+)
 
 _LATER_SQL = f"""
 WITH {_LIVE_VERSION_CTE}
@@ -124,14 +128,23 @@ ORDER BY u.id, ch.seq
 """
 
 #: «reg. 2(a)(i)», «regs. 1(2), 30», «s. 5», «Sch. 1» -> how our units are cited.
-_PROVISION_REF = re.compile(r"\b(regs?|arts?|rules?|paras?|ss?|sch)\.?\s*((?:\d{1,4}[A-Z]{0,3}(?:\([^)]*\))*(?:,\s*|\s+and\s+)?)+)", re.IGNORECASE)
+_PROVISION_REF = re.compile(
+    r"\b(regs?|arts?|rules?|paras?|ss?|sch)\.?\s*((?:\d{1,4}[A-Z]{0,3}(?:\([^)]*\))*(?:,\s*|\s+and\s+)?)+)",
+    re.IGNORECASE,
+)
 
 
 #: A numbered provision of an S.I. is cited in the S.I.'s own term (ADR 0007): a
 #: register's «Art. 17» may be our «reg. 17», and its «Reg. 4» our «art. 4».
 _NUMBERED_TERMS = r"(?:reg|art|r|para|cl)"
-_CITED_AS = {"reg": _NUMBERED_TERMS, "art": _NUMBERED_TERMS, "rule": _NUMBERED_TERMS, "para": _NUMBERED_TERMS,
-             "sch": "Sch", "s": "s"}
+_CITED_AS = {
+    "reg": _NUMBERED_TERMS,
+    "art": _NUMBERED_TERMS,
+    "rule": _NUMBERED_TERMS,
+    "para": _NUMBERED_TERMS,
+    "sch": "Sch",
+    "s": "s",
+}
 
 
 def provision_patterns(provision: str | None) -> list[str]:
@@ -269,7 +282,9 @@ def later_amendments(
     return label, hits
 
 
-def _recorded_later(conn, cited: dict, scope, as_of: date, held_patterns: Sequence[str]) -> tuple[str | None, list[dict]]:
+def _recorded_later(
+    conn, cited: dict, scope, as_of: date, held_patterns: Sequence[str]
+) -> tuple[str | None, list[dict]]:
     """The later amendments a register recorded for the cited unit, as chunks of the amending provisions.
 
     These come first: they are what the register states, where the text match
@@ -308,14 +323,18 @@ AMENDING_MAX = 6
 #: «Taxes Consolidation Act 1997, s. 15»: a section, as the Irish parser cites one.
 _SECTION_CITATION = re.compile(r",\s*s\.\s*(\d{1,4}[A-Z]{0,4})$")
 
-_RETRIEVED_SQL = """
+_RETRIEVED_SQL = (
+    """
 SELECT ch.id::text AS chunk_id, t.content AS unit_text, lower(v.validity) AS starts, i.id::text AS instrument_id,
        u.citation, i.title->>%(lang)s AS act_title
 FROM unnest(%(ids)s::uuid[]) WITH ORDINALITY AS h(id, ord)
 JOIN chunks ch ON ch.id = h.id
-""" + CHUNK_JOINS + """
+"""
+    + CHUNK_JOINS
+    + """
 ORDER BY h.ord
 """
+)
 
 
 def _title_key(title: str) -> str:

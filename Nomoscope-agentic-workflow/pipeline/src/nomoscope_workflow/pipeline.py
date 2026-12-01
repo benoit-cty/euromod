@@ -110,6 +110,7 @@ def _replaces_held(content: str, held_patterns: list[str]) -> bool:
         for pattern in held_patterns
     )
 
+
 #: Informational critique finding (ADR 0001). "Legislation is King" stays
 #: visible in every decision record without blocking circular-governed schemes:
 #: it never changes the verdict, the routing, or the reviewer's ability to

@@ -2059,7 +2059,7 @@ def test_a_section_of_a_replaced_chapter_keeps_its_own_number_and_ends_with_the_
     # wording, and read with its own number — not, one level short, the chapter's.
     old_chapter, old_section = provisions.newest(("part_3", "chp_9", "sec_12"))[1:]
     assert (old_chapter.statute, old_section.statute) == (None, "20140678")
-    with pytest.raises(KeyError, match="no wording of part_3.chp_9.sec_99"):
+    with pytest.raises(KeyError, match=r"no wording of part_3\.chp_9\.sec_99"):
         provisions.newest(("part_3", "chp_9", "sec_99"))
     (adoptive,) = provisions.timeline(("part_3", "chp_9", "sec_12"))
     assert (adoptive.start, adoptive.end) == (date(2015, 1, 1), date(2022, 8, 1))

@@ -256,7 +256,11 @@ def test_fetch_article_archives_the_whole_chain_as_one_bundle_the_parser_reads()
     assert url == article_url(f"{TUIR}~art11")
     assert content_type == "application/json"
     bundle = json.loads(content)
-    assert (bundle["urn"], bundle["window_start"], bundle["endpoint"]) == (f"{TUIR}~art11", "2022-01-01", ARTICLE_ENDPOINT)
+    assert (bundle["urn"], bundle["window_start"], bundle["endpoint"]) == (
+        f"{TUIR}~art11",
+        "2022-01-01",
+        ARTICLE_ENDPOINT,
+    )
     assert [item["urn"] for item in bundle["responses"]] == api.asked
 
     # Archive-first: the parser needs nothing but these bytes and the ref.
@@ -273,7 +277,9 @@ def test_fetch_article_archives_the_whole_chain_as_one_bundle_the_parser_reads()
 def test_fetch_dispatches_on_the_shape_of_the_id():
     api = _Api({"2022-01-01": _ok(_atto("20220101", "99999999"))})
     archive = _Archive()
-    fetch_normattiva(_ref(f"https://www.normattiva.it/uri-res/N2Ls?{TUIR}~art11!vig=2025-07-01", "instrument"), archive, post=api)
+    fetch_normattiva(
+        _ref(f"https://www.normattiva.it/uri-res/N2Ls?{TUIR}~art11!vig=2025-07-01", "instrument"), archive, post=api
+    )
     assert archive.archived[0][1] == article_url(f"{TUIR}~art11")
     # An id naming no article is the act: its page, by GET.
     page = fetch_normattiva(_ref("2024/12/31/24G00229", "instrument"), archive)
@@ -286,14 +292,16 @@ def test_a_urn_in_the_portals_spelling_is_translated_through_the_act_page():
     api = _Api({"2022-01-01": _ok(_atto("20220101", "99999999"))})
     archive = _Archive()
     fetch_article(_ref("urn:nir:presidente.repubblica:decreto:1986-12-22;917~art11"), archive, post=api)
-    assert archive.gets == ["https://www.normattiva.it/uri-res/N2Ls?urn:nir:presidente.repubblica:decreto:1986-12-22;917"]
+    assert archive.gets == [
+        "https://www.normattiva.it/uri-res/N2Ls?urn:nir:presidente.repubblica:decreto:1986-12-22;917"
+    ]
     assert api.asked == [f"{TUIR}~art11!vig=2022-01-01"]
     assert json.loads(archive.archived[0][2])["urn"] == f"{TUIR}~art11"
 
 
 def test_a_urn_the_api_refuses_is_an_error_when_asked_for_by_hand():
     refusal = (400, json.dumps({"message": "urn assente o non valido", "code": "1003"}).encode())
-    with pytest.raises(ValueError, match="refused the URN.*urn assente o non valido"):
+    with pytest.raises(ValueError, match=r"refused the URN.*urn assente o non valido"):
         fetch_article(_ref(f"{TUIR}~art11"), _Archive(), post=_Api({"2022-01-01": refusal}))
 
 

@@ -263,9 +263,7 @@ def _hits_block(hits: list[RetrievalHit]) -> str:
 #: later in the system year, a sibling chunk completing an article, an
 #: instrument made under a retrieved provision, a text amending a retrieved
 #: section. Dropped to fit a context window only once every ranked hit is gone.
-_UNRANKED = frozenset(
-    {"citation", "located", "later_in_year", "later_amendment", "sibling", "delegated", "amending"}
-)
+_UNRANKED = frozenset({"citation", "located", "later_in_year", "later_amendment", "sibling", "delegated", "amending"})
 _HIT_SEPARATOR = "\n\n---\n\n"
 
 

@@ -113,12 +113,12 @@ BUDGET_PAGE = f"""<html><head><title>LEGGE 30 dicembre 2024, n. 207 - Normattiva
     _link("2", idGruppo=2, idArticolo=2, **_B)
 }</li></ul>
 <div class="allegati_lista">
-	            			<ul>
-	            				<li class="box_articoli">
-	            					<span>Allegati</span>
-	            				</li>
-	            			</ul>
-	                		<ul><li class="box_allegati_small"><span>Allegato I</span></li><li><img src="/images/albero_atto/link_v2.png" title="elemento grafico"/>{
+<ul>
+<li class="box_articoli">
+<span>Allegati</span>
+</li>
+</ul>
+<ul><li class="box_allegati_small"><span>Allegato I</span></li><li><img src="/images/albero_atto/link_v2.png" title="elemento grafico"/>{
     _link("Allegato I", idGruppo=3, flagTipoArticolo=1, **_B)
 }</li><li class="chiusura"><img src="/images/albero_atto/chiusura.jpg" title="Elemento grafico"/></li><li class="box_allegati_small"><span>Tabelle A e B</span></li><li><img src="/images/albero_atto/link_v2.png" title="elemento grafico"/>{
     _link("Tabelle A e B", idGruppo=3, flagTipoArticolo=7, **_B)
@@ -529,7 +529,10 @@ def test_amendment_markers_are_removed_so_a_rate_is_quotable():
         "d) oltre 50.000 euro, 43 per cento",
     ]
     # Each piece marked on its own, the full stop outside the marker.
-    assert "a) fino a 28.000 euro, 23 per cento;\nb) oltre 28.000 euro e fino a 50.000 euro, 35 per cento;" in second.content
+    assert (
+        "a) fino a 28.000 euro, 23 per cento;\nb) oltre 28.000 euro e fino a 50.000 euro, 35 per cento;"
+        in second.content
+    )
     assert "c) oltre 50.000 euro, 43 per cento.\n" in second.content
     # A marker in mid-sentence does not break the line or leave a stray space.
     assert "b) oltre 28.000 euro e fino a 50.000 euro, 33 per cento;" in third.content
@@ -544,11 +547,17 @@ def test_amendment_markers_are_removed_so_a_rate_is_quotable():
 @pytest.mark.parametrize(
     ("printed", "law"),
     [
-        ("b) oltre 28.000 euro e fino a 50.000 euro, ((33 per cento)) ;", "b) oltre 28.000 euro e fino a 50.000 euro, 33 per cento;"),
+        (
+            "b) oltre 28.000 euro e fino a 50.000 euro, ((33 per cento)) ;",
+            "b) oltre 28.000 euro e fino a 50.000 euro, 33 per cento;",
+        ),
         ("c) ((oltre 50.000 euro, 43 per cento)) .", "c) oltre 50.000 euro, 43 per cento."),
         ("articoli 12, 13, ((15, 16 e 16-bis)) nonchè in altre", "articoli 12, 13, 15, 16 e 16-bis nonchè in altre"),
         ("almeno cinque figli; ((4))", "almeno cinque figli; (4)"),
-        ("((PROVVEDIMENTO ABROGATO DAL D.LGS. 19 GIUGNO 2026, N. 117 ))", "PROVVEDIMENTO ABROGATO DAL D.LGS. 19 GIUGNO 2026, N. 117"),
+        (
+            "((PROVVEDIMENTO ABROGATO DAL D.LGS. 19 GIUGNO 2026, N. 117 ))",
+            "PROVVEDIMENTO ABROGATO DAL D.LGS. 19 GIUGNO 2026, N. 117",
+        ),
         ("((1. L'imposta lorda è determinata:", "1. L'imposta lorda è determinata:"),  # the marker closes lines later
         ("articolo 3, comma 1, lettera a) e b)", "articolo 3, comma 1, lettera a) e b)"),  # no marker, untouched
     ],
@@ -574,7 +583,16 @@ def test_an_article_asked_for_before_it_existed_starts_at_its_first_real_version
         urn,
         [
             ("2022-01-01", _answer(_atto(NOT_YET, "0", "20241231"))),
-            ("2025-01-01", _answer(_atto(ART_11_2026.replace("art_11", "art_16-ter").replace("Art. 11", "Art. 16-ter"), "20250101", "20261231"))),
+            (
+                "2025-01-01",
+                _answer(
+                    _atto(
+                        ART_11_2026.replace("art_11", "art_16-ter").replace("Art. 11", "Art. 16-ter"),
+                        "20250101",
+                        "20261231",
+                    )
+                ),
+            ),
         ],
     )
     doc, _ = _parse(payload, _ref(urn))
@@ -587,7 +605,10 @@ def test_an_article_asked_for_before_it_existed_starts_at_its_first_real_version
 def test_an_article_the_api_does_not_know_yields_nothing():
     urn = f"{TUIR}~art999"
     payload = json.dumps(
-        {"urn": urn, "responses": [{"urn": f"{urn}!vig=2022-01-01", "status": 404, "body": {"message": "", "code": None}}]}
+        {
+            "urn": urn,
+            "responses": [{"urn": f"{urn}!vig=2022-01-01", "status": 404, "body": {"message": "", "code": None}}],
+        }
     ).encode()
     doc, _ = _parse(payload, _ref(urn))
     assert doc.instruments == []
@@ -675,7 +696,9 @@ _ISEE_FIELDS = {
 def test_an_annex_is_a_unit_and_its_table_rows_stay_on_one_line():
     urn = f"{ISEE}:1~art1"
     payload = _bundle(urn, [("2026-01-01", _answer(_atto(ANNEX_HTML, "20260101", "99999999", **_ISEE_FIELDS)))])
-    doc, _ = _parse(payload, _ref(urn, annex="Allegato 1", ordinal=16, codice_redazionale="14G00009", data_gu="2014-01-24"))
+    doc, _ = _parse(
+        payload, _ref(urn, annex="Allegato 1", ordinal=16, codice_redazionale="14G00009", data_gu="2014-01-24")
+    )
     (instrument,) = doc.instruments
     assert instrument.national_id == ISEE
     assert instrument.instrument_type == "decreto_del_presidente_del_consiglio_dei_ministri"
@@ -822,12 +845,19 @@ def _budget_bundle() -> bytes:
     «corredato delle relative note», which the API returns first.
     """
     urn = f"{BUDGET_2025}~art1"
-    republication = _atto("<div class=\"bodyTesto\"><h2 class=\"preamble-title-akn\">Avvertenza:</h2></div>", "0", "99999999", **_REPUBLICATION)
+    republication = _atto(
+        '<div class="bodyTesto"><h2 class="preamble-title-akn">Avvertenza:</h2></div>',
+        "0",
+        "99999999",
+        **_REPUBLICATION,
+    )
 
     def answer(html: str, start: str, end: str) -> dict:
         return _answer(lista=[republication, _atto(html, start, end, **_BUDGET_FIELDS)])
 
-    not_yet = "<div class=\"bodyTesto\"><span class=\"art-just-text-akn\">Art. 1 NON ANCORA ESISTENTE O VIGENTE</span></div>"
+    not_yet = (
+        '<div class="bodyTesto"><span class="art-just-text-akn">Art. 1 NON ANCORA ESISTENTE O VIGENTE</span></div>'
+    )
     return _bundle(
         urn,
         [
@@ -836,7 +866,9 @@ def _budget_bundle() -> bytes:
             ("2025-03-15", answer(_budget_article(), "20250315", "20250630")),
             (
                 "2025-07-01",
-                answer(_budget_article(comma_5_note="((7))", extra=_COMMA_5_BIS, notes=_NOTE_7), "20250701", "99999999"),
+                answer(
+                    _budget_article(comma_5_note="((7))", extra=_COMMA_5_BIS, notes=_NOTE_7), "20250701", "99999999"
+                ),
             ),
         ],
     )
@@ -864,7 +896,12 @@ def test_a_paged_article_is_loaded_one_unit_per_comma():
         "e bilancio pluriennale per il triennio 2025-2027."
     }
     holder, *commi = instrument.units
-    assert (holder.citation, holder.path, holder.is_container, holder.versions) == ("L. 207/2024 art. 1", "art_1", True, [])
+    assert (holder.citation, holder.path, holder.is_container, holder.versions) == (
+        "L. 207/2024 art. 1",
+        "art_1",
+        True,
+        [],
+    )
     assert holder.national_id == f"{BUDGET_2025}~art1"
     # The API serves the first hundred commi of ten pages: said on the unit, not hidden.
     assert holder.metadata == {"paged_article": True, "pages": 10, "commi_held": "1-100", "truncated": True}
@@ -955,21 +992,21 @@ NEW_CODE_PAGE = f"""<html><head><title>DECRETO LEGISLATIVO 19 giugno 2026, n. 11
 NEW_ART_11 = """<div class="bodyTesto">
         <h2 class="preamble-title-akn"></h2>
         <h2 class="preamble-end-akn"></h2>
-        <span class="attachment-just-text"> ART. 11 
+        <span class="attachment-just-text"> ART. 11
             <br>
-             Determinazione dell'imposta 
+             Determinazione dell'imposta
             <br>
-            (<a href="http://www.normattiva.it/uri-res/N2Ls?urn:nir:presidente.repubblica:decreto:1986-12-22;917~art11" target="_blank">articolo 11 decreto del Presidente della Repubblica 22 dicembre 1986, n. 917</a>) 
+            (<a href="http://www.normattiva.it/uri-res/N2Ls?urn:nir:presidente.repubblica:decreto:1986-12-22;917~art11" target="_blank">articolo 11 decreto del Presidente della Repubblica 22 dicembre 1986, n. 917</a>)
             <br>
-             
+
             <br>
-            1. L'imposta lorda &egrave; determinata applicando al reddito complessivo, al netto degli oneri deducibili indicati nell'articolo 10, le seguenti aliquote per scaglioni di reddito: 
+            1. L'imposta lorda &egrave; determinata applicando al reddito complessivo, al netto degli oneri deducibili indicati nell'articolo 10, le seguenti aliquote per scaglioni di reddito:
             <br>
-            a) fino a euro 28.000, 23 per cento; 
+            a) fino a euro 28.000, 23 per cento;
             <br>
-            b) oltre euro 28.000 e fino a euro 50.000, 33 per cento; 
+            b) oltre euro 28.000 e fino a euro 50.000, 33 per cento;
             <br>
-            c) oltre euro 50.000, 43 per cento. 
+            c) oltre euro 50.000, 43 per cento.
             <br>
         </span>
     </div>"""
@@ -1059,8 +1096,10 @@ def test_an_article_of_an_annexed_code_is_an_article_cited_by_the_codes_label():
 
 def test_the_first_article_of_an_annexed_code_comes_after_the_codes_title():
     # …;117:1~art1 opens «TESTO UNICO DELLE IMPOSTE SUI REDDITI», then «ART. 1»: still an article, not an annex.
-    titled = NEW_ART_11.replace(" ART. 11 ", " TESTO UNICO DELLE IMPOSTE SUI REDDITI \n<br>\n ART. 11 ")
-    payload = _bundle(f"{NEW_CODE}:1~art11", [("2026-07-04", _answer(_atto(titled, "20260704", "99999999", **_NEW_FIELDS)))])
+    titled = NEW_ART_11.replace(" ART. 11", " TESTO UNICO DELLE IMPOSTE SUI REDDITI\n<br>\n ART. 11")
+    payload = _bundle(
+        f"{NEW_CODE}:1~art11", [("2026-07-04", _answer(_atto(titled, "20260704", "99999999", **_NEW_FIELDS)))]
+    )
     (unit,) = _parse(payload, _ref(f"{NEW_CODE}:1~art11"))[0].instruments[0].units
     assert (unit.unit_type, unit.citation) == ("articolo", "TUIR 2026 art. 11")
     assert unit.versions[0].texts[0].content.splitlines()[:2] == ["TESTO UNICO DELLE IMPOSTE SUI REDDITI", "ART. 11"]
@@ -1068,14 +1107,18 @@ def test_the_first_article_of_an_annexed_code_comes_after_the_codes_title():
     assert not render_article(ANNEX_HTML).is_article()
     # What the tree said is enough on its own.
     plain = NEW_ART_11.replace(" ART. 11 ", " Disposizioni finali ")
-    payload = _bundle(f"{NEW_CODE}:1~art11", [("2026-07-04", _answer(_atto(plain, "20260704", "99999999", **_NEW_FIELDS)))])
+    payload = _bundle(
+        f"{NEW_CODE}:1~art11", [("2026-07-04", _answer(_atto(plain, "20260704", "99999999", **_NEW_FIELDS)))]
+    )
     (unit,) = _parse(payload, _ref(f"{NEW_CODE}:1~art11", annex_article=True))[0].instruments[0].units
     assert unit.citation == "TUIR 2026 art. 11"
 
 
 def test_an_annexed_article_of_an_unlisted_act_is_cited_by_the_annex_ordinal():
     urn = "urn:nir:stato:decreto.legislativo:2030-01-15;7"
-    payload = _new_code_bundle(annoProvvedimento=2030, meseProvvedimento=1, giornoProvvedimento=15, numeroProvvedimento=7)
+    payload = _new_code_bundle(
+        annoProvvedimento=2030, meseProvvedimento=1, giornoProvvedimento=15, numeroProvvedimento=7
+    )
     doc, _ = _parse(payload, _ref(f"{urn}:1~art11", annex="Codice di prova"))
     (unit,) = doc.instruments[0].units
     assert unit.citation == "D.Lgs. 7/2030 allegato 1 art. 11"
@@ -1118,7 +1161,10 @@ def test_the_two_income_tax_codes_are_told_apart_by_their_labels():
 
 def test_a_dated_citation_needs_no_lookup_the_urn_is_type_date_and_number():
     assert _resolve("legge 30 dicembre 2024, n. 207, art. 1").source_id == f"{BUDGET_2025}~art1"
-    assert _resolve("decreto legislativo 4 marzo 2015, n. 22").source_id == "urn:nir:stato:decreto.legislativo:2015-03-04;22"
+    assert (
+        _resolve("decreto legislativo 4 marzo 2015, n. 22").source_id
+        == "urn:nir:stato:decreto.legislativo:2015-03-04;22"
+    )
     assert _resolve("D.L. 4 maggio 2023, n. 48 art. 2").source_id == "urn:nir:stato:decreto.legge:2023-05-04;48~art2"
     assert _resolve("D.M. 30 agosto 2023, n. 154").source_id == "urn:nir:stato:decreto:2023-08-30;154"
 

@@ -480,9 +480,7 @@ def select_document(body: Any, data_gu: str | None = None) -> dict[str, Any] | N
         for item in candidates:
             if _gazette_date(item) == data_gu:
                 return item
-    originals = [
-        item for item in candidates if not squash(item.get("sottoTitolo") or "").startswith("Ripubblicazione")
-    ]
+    originals = [item for item in candidates if not squash(item.get("sottoTitolo") or "").startswith("Ripubblicazione")]
     return (originals or candidates)[0]
 
 
@@ -610,9 +608,7 @@ def _clean_subtitle(subtitle: str) -> str:
     return re.sub(r"\s*\(\d{2,3}[A-Z]\d{4,5}\)\s*$", "", squash(subtitle))
 
 
-def _units(
-    chain: list[_Version], ref: SourceRef, urn: str, part: str, short: str, snapshot: Snapshot
-) -> list[UnitIR]:
+def _units(chain: list[_Version], ref: SourceRef, urn: str, part: str, short: str, snapshot: Snapshot) -> list[UnitIR]:
     """The unit(s) of one article: the article itself, or its commi when it is paged."""
     found = _PART.match(part)
     annex = found["annex"] if found else None
@@ -771,7 +767,27 @@ def _comma_versions(
 
 
 # The Latin ordinals Italian drafting numbers inserted commi and articles with.
-_LATIN = ["bis", "ter", "quater", "quinquies", "sexies", "septies", "octies", "novies", "decies", "undecies", "duodecies", "terdecies", "quaterdecies", "quinquiesdecies", "sexiesdecies", "septiesdecies", "duodevicies", "undevicies", "vicies"]
+_LATIN = [
+    "bis",
+    "ter",
+    "quater",
+    "quinquies",
+    "sexies",
+    "septies",
+    "octies",
+    "novies",
+    "decies",
+    "undecies",
+    "duodecies",
+    "terdecies",
+    "quaterdecies",
+    "quinquiesdecies",
+    "sexiesdecies",
+    "septiesdecies",
+    "duodevicies",
+    "undevicies",
+    "vicies",
+]
 
 
 def _comma_order(label: str) -> tuple[int, int, str]:

@@ -85,9 +85,7 @@ _FIRST_SECTION = "1 §"
 _FIRST_CHAPTER = "1 luku"
 _VERSION_URI_RE = re.compile(r"/akn/fi/act/statute-consolidated/(\d{4})/([^/]+)/fin@(\w*)")
 #: «Tämä laki tulee voimaan …»: the act's own commencement, not one it quotes.
-_OWN_CLAUSE_RE = re.compile(
-    r"Tämä (?:laki|asetus|päätös|ilmoitus|työjärjestys)[^.]*?(?:tulee|tuli) voimaan[^.]*\."
-)
+_OWN_CLAUSE_RE = re.compile(r"Tämä (?:laki|asetus|päätös|ilmoitus|työjärjestys)[^.]*?(?:tulee|tuli) voimaan[^.]*\.")
 
 
 def parse_finlex(payload: bytes, ref: SourceRef, snapshot: Snapshot) -> ParsedDoc:

@@ -64,7 +64,11 @@ def test_searxng_searches_each_domain_and_keeps_only_its_results(monkeypatch):
 def test_searxng_json_is_answered_in_tavilys_shape(monkeypatch):
     payload = {
         "results": [
-            {"url": "https://www.boe.es/buscar/act.php?id=BOE-A-2025-1234", "title": "Orden PJC/178/2025", "content": "bases"},
+            {
+                "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2025-1234",
+                "title": "Orden PJC/178/2025",
+                "content": "bases",
+            },
             {"title": "no url"},
         ],
         "unresponsive_engines": [["google", "CAPTCHA"]],
@@ -87,7 +91,13 @@ def test_searxng_json_is_answered_in_tavilys_shape(monkeypatch):
     hits = web._searxng_query(SEARXNG + "/", "orden site:boe.es")
 
     assert seen == {"url": SEARXNG + "/search", "params": {"q": "orden site:boe.es", "format": "json", "safesearch": 0}}
-    assert hits == [{"url": "https://www.boe.es/buscar/act.php?id=BOE-A-2025-1234", "title": "Orden PJC/178/2025", "content": "bases"}]
+    assert hits == [
+        {
+            "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2025-1234",
+            "title": "Orden PJC/178/2025",
+            "content": "bases",
+        }
+    ]
 
 
 def test_searxng_with_every_engine_failing_says_so(monkeypatch):
@@ -141,7 +151,9 @@ def test_a_site_operator_the_model_wrote_gives_way_to_the_portal_domain(monkeypa
     monkeypatch.setattr(web, "_searxng_query", lambda base_url, query: asked.append(query) or [])
     cfg = WorkflowConfig(database_url=DB, scout="searxng", searxng_url=SEARXNG)
 
-    web.web_search(cfg, 'site:revisedacts.lawreform.ie "Finance (Local Property Tax) Act 2012" s. 17', ["irishstatutebook.ie"])
+    web.web_search(
+        cfg, 'site:revisedacts.lawreform.ie "Finance (Local Property Tax) Act 2012" s. 17', ["irishstatutebook.ie"]
+    )
     web.web_search(cfg, "site.irishstatutebook.ie Housing Assistance Payment", ["irishstatutebook.ie"])
 
     assert asked == [

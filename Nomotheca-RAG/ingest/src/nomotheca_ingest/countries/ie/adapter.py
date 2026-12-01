@@ -87,7 +87,9 @@ class IeAdapter(BaseAdapter):
         """
         pages = dict.fromkeys(page for nid in national_ids if (page := directory_id(nid)))
         return [
-            SourceRef(jurisdiction=self.jurisdiction, source_code=SOURCE_CODE_EISB, source_id=page, source_type="status_page")
+            SourceRef(
+                jurisdiction=self.jurisdiction, source_code=SOURCE_CODE_EISB, source_id=page, source_type="status_page"
+            )
             for page in pages
         ]
 

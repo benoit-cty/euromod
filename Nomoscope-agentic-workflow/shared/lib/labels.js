@@ -57,7 +57,10 @@ const INSTRUMENT_TYPE = {
   ley_foral: { label: 'Ley foral', hint: 'Act of Navarre.' },
   real_decreto: { label: 'Real decreto', hint: 'Royal decree (government regulation).' },
   real_decreto_ley: { label: 'Real decreto-ley', hint: 'Royal decree-law (urgent government legislation).' },
-  real_decreto_legislativo: { label: 'Real decreto legislativo', hint: 'Royal legislative decree (consolidated text).' },
+  real_decreto_legislativo: {
+    label: 'Real decreto legislativo',
+    hint: 'Royal legislative decree (consolidated text).',
+  },
   decreto: { label: 'Decreto', hint: 'Decree (regional government).' },
   decreto_ley: { label: 'Decreto-ley', hint: 'Decree-law (regional government).' },
   decreto_legislativo: { label: 'Decreto legislativo', hint: 'Legislative decree (consolidated text).' },
@@ -116,9 +119,18 @@ const RETRIEVAL_METHOD = {
   fts: { label: 'Word search', hint: 'Found by the full-text search.' },
   citation: { label: 'Cited', hint: 'Named by a citation the parameter carries.' },
   later_in_year: { label: 'Later this year', hint: 'A version entering into force after 1 July and by 31 December.' },
-  later_amendment: { label: 'Later amendment', hint: 'A later text amending the same section as the quoted amending provision, put in view by the critique.' },
-  delegated: { label: 'Made under it', hint: 'A statutory instrument or order made under a retrieved provision of its parent act, found through the link the ingester records from its enabling words.' },
-  amending: { label: 'Amends it', hint: 'A text that amended a retrieved section of an act held as enacted (a Finance Act amending the Taxes Consolidation Act), in force on the reference date.' },
+  later_amendment: {
+    label: 'Later amendment',
+    hint: 'A later text amending the same section as the quoted amending provision, put in view by the critique.',
+  },
+  delegated: {
+    label: 'Made under it',
+    hint: 'A statutory instrument or order made under a retrieved provision of its parent act, found through the link the ingester records from its enabling words.',
+  },
+  amending: {
+    label: 'Amends it',
+    hint: 'A text that amended a retrieved section of an act held as enacted (a Finance Act amending the Taxes Consolidation Act), in force on the reference date.',
+  },
   located: { label: 'Looked up', hint: 'Fetched because the assistant named it as missing.' },
   sibling: { label: 'Same act', hint: 'Another article of an act already retrieved.' },
   country_report: { label: 'Country Report', hint: 'Background from the EUROMOD Country Report, never evidence.' },

@@ -156,7 +156,7 @@ def test_a_hand_typed_group_is_answered_for_the_known_acts_only():
     # A group number cannot be searched; the curated abbreviation can.
     assert url_for_ref(_ref("tt-161969")).endswith("&lyhend=TuMS")
     assert url_for_ref(_ref("tt-1056097")).endswith("&lyhend=T%C3%B6MS")
-    with pytest.raises(ValueError, match="riigiteataja.ee/akt/<id>"):
+    with pytest.raises(ValueError, match=r"riigiteataja\.ee/akt/<id>"):
         url_for_ref(_ref("tt-999999"))
 
 
@@ -185,7 +185,7 @@ def test_fetch_retries_then_names_an_id_that_does_not_exist():
     # An unknown id answers 500, like a passing failure: three attempts, then a clear error.
     error = (500, "application/json;charset=UTF-8", b'{"code": 500, "error": "Internal Server Error"}')
     client = _Client(error)
-    with pytest.raises(RuntimeError, match="HTTP 500 after retries.*does not exist"):
+    with pytest.raises(RuntimeError, match=r"HTTP 500 after retries.*does not exist"):
         fetch_rt(_ref("199999999999"), client)
     assert len(client.urls) == 3
 

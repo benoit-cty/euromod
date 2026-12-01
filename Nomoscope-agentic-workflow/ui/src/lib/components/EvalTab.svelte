@@ -148,9 +148,9 @@
           <tr>
             <th>Run</th><th>Dataset</th><th>Created</th><th>As of</th><th>Model</th><th>Prompt</th><th>Agent</th>
             <th>Countries</th><th>Cases</th><th>Err</th>
-            <th title="Blind runs only: the right value with its legal quote, over the legislation-based parameters"
-              >Ready to accept</th
-            >
+            <th title="Blind runs only: the right value with its legal quote, over the legislation-based parameters">
+              Ready to accept
+            </th>
             <th title="Blind runs only: proposals the assistant stands behind whose value is wrong">Wrong proposals</th>
             {#each KPIS as k}<th>{k.label}</th>{/each}
             <th>Latency</th><th>Energy</th><th>CO₂eq</th>
@@ -210,8 +210,8 @@
           <div class="stat headline">
             <div class="num">{pct(selectedRun.ready_pct)}</div>
             <div class="muted">
-              ready to accept — {selectedRun.ready} of {selectedRun.legislative} legislation-based parameters: the right
-              value with its legal quote
+              ready to accept — {selectedRun.ready} of {selectedRun.legislative} legislation-based parameters: the right value
+              with its legal quote
             </div>
           </div>
           <div class="stat headline" class:bad={selectedRun.wrong > 0}>
