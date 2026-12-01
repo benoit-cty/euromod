@@ -36,6 +36,15 @@ sudo apt install podman podman-compose
 sudo dnf install podman podman-compose
 ```
 
+Ubuntu 24.04's apt package is podman-compose **1.0.6**, which has no `--profile`
+(`make up-cpu` fails with «invalid choice: 'cpu'»). Install a current one per user;
+`~/.local/bin` comes before `/usr/bin` on the PATH:
+
+```sh
+uv tool install podman-compose    # or: pipx install podman-compose
+podman-compose version            # ≥ 1.1
+```
+
 `podman compose` (with a space) is a wrapper that may run `docker-compose` if one
 is installed; the Makefile calls `podman-compose` directly. If you use the wrapper,
 set `PODMAN_COMPOSE_PROVIDER=podman-compose`.
