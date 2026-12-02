@@ -1338,17 +1338,117 @@ calls were sent again to `openrouter/minimax/minimax-m2.7` with agent
 0.10.0: each was answered in one call (41 000 to 53 000 prompt tokens
 each). Two others failed on OpenRouter errors unrelated to the answer.
 
-### 11.6 Next
+### 11.6 Measured on the panel (1–2 Dec 2026)
 
-1. Run the panel once with agent 0.10.0 and compare it with the last run of
-   0.9.x (`nomokrisis-eval compare`): outcomes should be within the usual
-   noise, with fewer prompt tokens per case. A second run with
-   `WORKFLOW_CRITIC_ON_REFUSED=true` isolates saving 2.
-2. The remaining large item is the gap-fill proposal (35 % of the tokens,
+The 250-case panel was run four times with `openrouter/minimax/minimax-m2.7`
+proposing and judging itself, in pairs: the new defaults against
+`WORKFLOW_CRITIC_ON_REFUSED=true` (the critic called as before), so that
+saving 2 is the only difference within a pair. Saving 1 is on in all four.
+
+**OpenRouter errors.** The first pair (agent 0.10.0, 4 cases at once) lost
+81 and 97 cases to provider errors and cannot be read. Two changes followed:
+
+- agent 0.10.2: OpenRouter calls get 10 SDK retries instead of 2, and a
+  rate limit or server error gets 6 attempts instead of 3;
+- agent 0.10.3: OpenRouter's in-band errors (HTTP 200 with an `error` body
+  instead of `choices`, which pydantic-ai reported as «Invalid response …
+  choices Input should be a valid list») become the HTTP status they state,
+  so the message is kept and a rate limit is retried like one. A tool call
+  the host could not parse is sent once more to another host of the same
+  model; for MiniMax M2.7 there is none today (see below).
+
+The second pair (agent 0.10.2, 2 cases at once) lost 40 and 49 cases: 9 and
+16 to rate limits, the rest to the error described next.
+
+**Saving 2, on the 190 cases both runs of the second pair finished:**
+
+| 190 cases, agent 0.10.2 | Critic always asked | Critic skipped on a mechanical refusal |
+|---|---|---|
+| Right value | 143 | 144 |
+| LLM calls | 743 | 767 (+3 %) |
+| Prompt tokens | 10.10 M | 9.89 M (**−2 %**) |
+| Completion tokens | 516 k | 551 k (+7 %) |
+
+Accuracy holds: 4 cases gained, 3 lost, within the noise of two runs of the
+same code. The saving is small: the critic was skipped on 22 of 295
+critique steps, and each skip earns one more proposal attempt, which costs
+a whole proposal prompt. The comparison also found a misquote that got no
+hint (agent 0.10.1): a quote from item 3) of a list whose items repeat the
+same words aligned across all items, `closest_passage` gave up, and MiniMax
+repeated the same one-letter misquote three times. It now searches
+quote-sized windows.
+
+**Saving 1 cannot show on OpenRouter any more.** None of the answers of
+the second pair breaks the schema sent to the model: each answer recorded
+in Phoenix was checked against it (JSON Schema, date format included). The
+answers that would have broken it never arrive. Since 25 Nov OpenRouter
+serves MiniMax M2.7 through Groq alone (its endpoint list, 2 Dec). Groq
+checks a tool call against the schema itself and answers «Upstream error
+from Groq: Failed to call a function. Please adjust your prompt» instead of
+passing the call on:
+
+| MiniMax M2.7 calls in Phoenix | All | Refused by Groq | Rate-limited |
+|---|---|---|---|
+| 16–19 Nov | 4 062 | 0 | 0 |
+| 25 Nov | 714 | 104 | 417 |
+| 1 Dec | 1 170 | 325 | 141 |
+| 2 Dec | 2 989 | 905 (30 %) | 497 |
+
+That share matches the share of proposals that broke the schema while
+other hosts served the model. Checked the same way on the 17 Nov panel run
+(FR+ES+IE+LT, 200 cases, agent 0.9.2), 141 of 507 proposal answers break
+it, 138 of them by a `"null"` string. Their prompts are 5.9 M of the run's
+22.5 M proposal prompt tokens: **26 %**. That is what saving 1 avoids on
+such a host, and it is a lower bound: a repeated prompt also carries the
+refused answer, and the second answer can fail too. None of the 476
+critique answers broke the schema.
+
+On Groq the same answers end in a provider error: about 32 cases a run,
+retried in full each time. Re-sending succeeds only by chance: of the cases
+that failed so on 1 Dec, 24 failed in one run and passed in the other, and
+16 failed in both.
+
+**What this means for JRC.** It depends on how the self-hosted server
+handles a tool call that does not fit the schema:
+
+- **Passes it on** (vLLM's tool-call parsers do, without guided decoding):
+  the model behaves as on 17 Nov, and saving 1 is about a quarter of the
+  proposal tokens.
+- **Constrains decoding to the schema:** the mistake cannot be made, and
+  saving 1 neither costs nor saves anything.
+- **Refuses the call, as Groq does:** only Groq's endpoint does this, and it
+  is the worst case.
+
+The two savings together are therefore about 26 % + 2 % of MiniMax's
+proposal tokens on a host that passes answers on. The 26 % is computed on
+recorded answers, not measured in a live A/B. Whether reading the first
+answer leniently changes the outcome against the second answer the old
+code got is not measured either. Measuring both needs a host that passes
+answers on: MiniMax's own OpenAI-compatible API, declared as an endpoint in
+`.env` with no code (`MINIMAX_LLM_BASE_URL`, `MINIMAX_LLM_API_KEY`), or
+GPT@JRC once it serves MiniMax.
+
+Runs: `eval-20261201T220211Z-…-e67ec7` / `…-1761a5` (0.10.0, unreadable),
+`eval-20261202T075223Z-…-6011a9` (defaults) /
+`eval-20261202T133640Z-…-618988` (critic always asked).
+
+### 11.7 Next
+
+1. A live A/B of saving 1 on a host that does not refuse malformed tool
+   calls (§11.6), comparing agent 0.10.x with saving 1 on and off. It needs
+   a switch for the lenient reading, which does not exist yet.
+2. On OpenRouter, MiniMax's answers could be asked for as JSON text
+   (pydantic-ai `PromptedOutput`) instead of a tool call, which Groq does
+   not check. That changes every request, so it needs its own panel
+   comparison, and it would no longer be how JRC calls the model.
+3. Saving 2 adds an attempt for each call it saves. Without that extra
+   attempt it would save its whole share of the critic's tokens, but a
+   misquote would no longer get its second try.
+4. The remaining large item is the gap-fill proposal (35 % of the tokens,
    72 % of them ending "not found" again). Sending less is not safe (§11.4);
    the lever is a first proposal that refuses less often when the value is
    in view, which is a question of accuracy as much as of tokens.
-3. Parameters that read the same article (the rates of one schedule, the
+5. Parameters that read the same article (the rates of one schedule, the
    amounts of one decree) are each run on their own. Running them as one
    request per article would divide the evidence cost by the group size. It
    is the largest possible saving and a larger change.
