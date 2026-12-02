@@ -159,3 +159,37 @@ def test_propose_trims_hits_to_the_model_window(monkeypatch):
     hits = [_hit(f"h{i}", score=1 / (60 + i), size=20_000) for i in range(10)]
     llm.propose_with_llm("openrouter/test/small", record, date(2025, 7, 1), hits)
     assert seen["chars"] <= llm.prompt_budget_chars("openrouter/test/small")
+
+
+def test_an_overloaded_provider_is_retried_longer_than_other_failures():
+    # 1 Dec 2026 MiniMax panel: a third of the cases ended on OpenRouter's upstream rate
+    # limit, as a 429 or as a 200 with an error body and no choices.
+    from nomoscope_workflow import llm
+    from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior
+    from tenacity import retry
+
+    failures = {
+        "rate limit": ModelHTTPError(429, "minimax/minimax-m2.7", {"code": 429}),
+        "server error": ModelHTTPError(502, "minimax/minimax-m2.7", None),
+        "empty answer": UnexpectedModelBehavior("Invalid response from openrouter chat completions endpoint"),
+        "output validation": UnexpectedModelBehavior("Exceeded maximum retries (1) for output validation"),
+        "bad request": ModelHTTPError(400, "minimax/minimax-m2.7", None),
+    }
+    calls = dict.fromkeys(failures, 0)
+    for label, exc in failures.items():
+
+        @retry(**{**llm._TRANSIENT, "sleep": lambda _s: None})
+        def call(_exc=exc, _label=label):
+            calls[_label] += 1
+            raise _exc
+
+        with pytest.raises(type(exc)):
+            call()
+    patient = llm.OVERLOADED_ATTEMPTS
+    assert calls == {
+        "rate limit": patient,
+        "server error": patient,
+        "empty answer": patient,
+        "output validation": 3,
+        "bad request": 3,
+    }

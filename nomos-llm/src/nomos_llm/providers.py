@@ -71,6 +71,11 @@ _JRC_RESPONSES_MODEL = re.compile(r"^(gpt-(?!oss)|o\d)", re.IGNORECASE)
 #: retries back off 0.5, 1, 2, 4, then 8 s each — about a minute in all.
 JRC_MAX_RETRIES = 10
 
+#: OpenRouter's shared pool for a model is rate-limited upstream: on the 1 Dec 2026
+#: MiniMax M2.7 panel 96 of 500 cases ended on «429 … temporarily rate-limited
+#: upstream» after the SDK's two quick retries. The same back-off as GPT@JRC's.
+OPENROUTER_MAX_RETRIES = JRC_MAX_RETRIES
+
 
 #: The providers this module knows by name. Any other prefix is an endpoint declared in
 #: the environment (`declared_endpoint`) — GPT@JRC's `jrc/` is one.
@@ -327,7 +332,9 @@ def get_model(model: str):
         from pydantic_ai.models.openai import OpenAIChatModel
         from pydantic_ai.providers.openrouter import OpenRouterProvider
 
-        return OpenAIChatModel(name, provider=OpenRouterProvider())
+        routed = OpenRouterProvider()
+        client = routed.client.with_options(max_retries=OPENROUTER_MAX_RETRIES)
+        return OpenAIChatModel(name, provider=OpenRouterProvider(openai_client=client))
     if provider == "together":
         from pydantic_ai.models.openai import OpenAIChatModel
         from pydantic_ai.providers.together import TogetherProvider

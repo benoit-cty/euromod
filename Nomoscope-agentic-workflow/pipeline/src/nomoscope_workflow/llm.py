@@ -17,8 +17,8 @@ from nomos_llm.providers import (
     prompt_budget_chars,
     run_agent,
 )
-from pydantic_ai.exceptions import UserError
-from tenacity import retry, retry_if_not_exception_type, stop_after_attempt, wait_random_exponential
+from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior, UserError
+from tenacity import retry, retry_if_not_exception_type, wait_random_exponential
 
 from . import prompts
 from .schema import CritiqueFindings, ParameterRecord, ProposalDraft, RetrievalHit
@@ -42,9 +42,36 @@ def _fitted(model: str, step: str, before: list[RetrievalHit], after: list[Retri
 #: provider, a missing key or base URL: `get_model` raises ValueError, and
 #: pydantic-ai a UserError) will not fix itself — until 16 Nov 2026 it was
 #: retried three times with back-off before failing (code audit 4).
+def _provider_overloaded(exc: BaseException | None) -> bool:
+    """A rate limit, a server error or an empty answer: the provider's state, not the request's.
+
+    OpenRouter also answers an upstream failure with HTTP 200 and an error body, which the
+    SDK cannot read as a completion and never retries («Invalid response … choices Input
+    should be a valid list»): 82 of 500 cases of the 1 Dec 2026 MiniMax panel ended on it.
+    """
+    if isinstance(exc, ModelHTTPError):
+        return exc.status_code == 429 or exc.status_code >= 500
+    return isinstance(exc, UnexpectedModelBehavior) and str(exc).startswith("Invalid response from")
+
+
+#: Attempts for a provider that is overloaded, against the 3 any other failure gets.
+#: Waits up to a minute each, so a run outlasts a few minutes of a rate-limited pool.
+OVERLOADED_ATTEMPTS = 6
+
+
+def _stop(state) -> bool:
+    exc = state.outcome.exception() if state.outcome else None
+    return state.attempt_number >= (OVERLOADED_ATTEMPTS if _provider_overloaded(exc) else 3)
+
+
+def _wait(state) -> float:
+    exc = state.outcome.exception() if state.outcome else None
+    return wait_random_exponential(min=1, max=60 if _provider_overloaded(exc) else 30)(state)
+
+
 _TRANSIENT = dict(
-    wait=wait_random_exponential(min=1, max=30),
-    stop=stop_after_attempt(3),
+    wait=_wait,
+    stop=_stop,
     retry=retry_if_not_exception_type((ValueError, KeyError, TypeError, UserError)),
     reraise=True,
 )

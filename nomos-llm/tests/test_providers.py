@@ -32,6 +32,13 @@ def test_jrc_calls_outwait_the_gateways_per_minute_rate_limit(monkeypatch):
         assert str(client.base_url).startswith("https://gateway.invalid/v1")
 
 
+def test_openrouter_calls_outwait_an_upstream_rate_limit(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    client = providers.get_model("openrouter/minimax/minimax-m2.7").client
+    assert client.max_retries == providers.OPENROUTER_MAX_RETRIES >= 10
+    assert str(client.base_url).startswith("https://openrouter.ai/api/v1")
+
+
 def test_current_claude_models_get_no_temperature_and_room_to_think():
     # «`temperature` is deprecated for this model» (claude-haiku-5-5, 26 Nov 2026).
     for name in ("claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5"):
