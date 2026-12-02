@@ -8,12 +8,17 @@
   import { countryName, jobStatusLabel, jobTypeLabel, relativeTime } from '@shared/lib/labels.js';
   import { formatCount } from '@shared/lib/format.js';
   import { countryReadiness } from '../readiness.js';
+  import CountryLibrary, { forget as forgetCountryLibraries } from './CountryLibrary.svelte';
 
-  let { items = [], loading = false, reviewer = null, onnavigate, onexport } = $props();
+  let { items = [], loading = false, reviewer = null, onnavigate, onexport, onopeninstrument } = $props();
 
   const stats = $derived(library.stats);
   let jobs = $state([]);
   let loadError = $state('');
+  // The country whose card is open on what its library holds (one at a time:
+  // the breakdown spans the whole row); `reloads` remounts it on Refresh.
+  let expanded = $state(null);
+  let reloads = $state(0);
 
   const pending = $derived(items.filter((i) => i.status === 'pending'));
   // Accepted value changes are what an export carries (metadata edits too,
@@ -61,6 +66,8 @@
   load();
 
   export function reload() {
+    forgetCountryLibraries();
+    reloads++;
     return load(true);
   }
 </script>
@@ -132,7 +139,7 @@
     {:else}
       <div class="countries">
         {#each countries as c (c.code)}
-          <div class="country {c.level}">
+          <div class="country {c.level}" class:open={expanded === c.code}>
             <div class="country-head">
               <span class="code">{c.code}</span>
               <strong>{countryName(c.code)}</strong>
@@ -152,6 +159,18 @@
               <ul class="problems">
                 {#each c.problems as p}<li>{p}</li>{/each}
               </ul>
+            {/if}
+            {#if c.laws}
+              <button
+                class="link expand"
+                aria-expanded={expanded === c.code}
+                onclick={() => (expanded = expanded === c.code ? null : c.code)}
+              >
+                {expanded === c.code ? '▾ Hide what is in the library' : '▸ What is in the library'}
+              </button>
+            {/if}
+            {#if expanded === c.code}
+              {#key reloads}<CountryLibrary country={c.code} onopen={onopeninstrument} />{/key}
             {/if}
           </div>
         {/each}
@@ -263,6 +282,7 @@
   }
   .countries {
     display: grid;
+    grid-auto-flow: dense;
     grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
     gap: 0.7rem;
   }
@@ -270,6 +290,13 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 0.75rem 0.9rem;
+  }
+  .country.open {
+    grid-column: 1 / -1;
+  }
+  .expand {
+    margin-top: 0.4rem;
+    font-size: 0.85rem;
   }
   .country-head {
     display: flex;

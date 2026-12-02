@@ -10,7 +10,16 @@
   import { formatFixed } from '@shared/lib/format.js';
   import Icon from '@shared/components/Icon.svelte';
 
-  const LANGUAGES = { en: 'English', fr: 'French', nl: 'Dutch', es: 'Spanish', lt: 'Lithuanian' };
+  const LANGUAGES = {
+    en: 'English',
+    fr: 'French',
+    nl: 'Dutch',
+    es: 'Spanish',
+    lt: 'Lithuanian',
+    et: 'Estonian',
+    fi: 'Finnish',
+    it: 'Italian',
+  };
   const langName = (code) => LANGUAGES[code] ?? code;
 
   let error = $state('');

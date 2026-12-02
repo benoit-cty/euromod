@@ -16,6 +16,7 @@ from nomotheca_ingest.core.ir import (
 )
 from nomotheca_ingest.core.snapshots import SnapshotClient
 from nomotheca_ingest.countries.base import BaseAdapter, UrlSource
+from nomotheca_ingest.countries.ie.directory import directory_id
 from nomotheca_ingest.countries.ie.fetcher import SOURCE_CODE_EISB, fetch_ie
 from nomotheca_ingest.countries.ie.parser import act_index_child_metadata, parse_ie
 from nomotheca_ingest.countries.ie.resolver import IeResolver, canary_facts
@@ -77,6 +78,20 @@ class IeAdapter(BaseAdapter):
 
     def child_reason(self, doc: ParsedDoc, child: dict) -> str:
         return f"{doc.ref.source_id} lists {child.get('title') or child['source_id']}"
+
+    def status_refs(self, national_ids: list[str]) -> list[SourceRef]:
+        """The Legislation Directory pages that state what revoked or amended these S.I.s.
+
+        One page lists 50 S.I.s of a year, so the refs are de-duplicated. Acts
+        have their own directory pages (not read yet): an Act id yields none.
+        """
+        pages = dict.fromkeys(page for nid in national_ids if (page := directory_id(nid)))
+        return [
+            SourceRef(
+                jurisdiction=self.jurisdiction, source_code=SOURCE_CODE_EISB, source_id=page, source_type="status_page"
+            )
+            for page in pages
+        ]
 
     def canary_facts(self) -> list[CanaryFact]:
         """Return Irish freshness canaries for supported fiscal years."""

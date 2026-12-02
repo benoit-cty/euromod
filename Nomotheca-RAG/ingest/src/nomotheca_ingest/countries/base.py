@@ -93,7 +93,11 @@ class CountryAdapter(Protocol):
 
     def source_ref_from_url(self, url: str, source_code: str) -> SourceRef | None:
         """Rebuild a snapshot's SourceRef from its URL, for snapshots archived
-        before the ref itself was stored with them (FR only)."""
+        before the ref itself was stored with them (FR, ES)."""
+
+    def status_refs(self, national_ids: list[str]) -> list[SourceRef]:
+        """Pages of a register stating what later revoked or amended these acts
+        (`core.status`); each parses to relations only."""
 
     def canary_facts(self) -> list[CanaryFact]:
         """Known-truth assertions used to gate resolver freshness."""
@@ -146,6 +150,12 @@ class BaseAdapter:
 
     def source_ref_from_url(self, url: str, source_code: str) -> SourceRef | None:
         return None
+
+    def status_refs(self, national_ids: list[str]) -> list[SourceRef]:
+        """Pages of a register stating what later revoked or amended these acts
+        (`core.status`); none unless the country has one (IE: the eISB
+        Legislation Directory)."""
+        return []
 
     def canary_facts(self) -> list[CanaryFact]:
         return []

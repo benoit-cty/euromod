@@ -1,0 +1,5 @@
+# copied in by build.js
+server/
+LICENSE
+# built by `npm run package`
+*.vsix

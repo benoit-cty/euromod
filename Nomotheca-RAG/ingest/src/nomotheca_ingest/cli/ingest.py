@@ -154,6 +154,29 @@ def canary(
         raise typer.Exit(1)
 
 
+@app.command("status")
+def legal_status(
+    jurisdiction: str,
+    database_url: DatabaseUrl,
+    national_id: Annotated[list[str] | None, typer.Option("--national-id", help="Only these acts (repeatable)")] = None,
+    ingest_missing: Annotated[
+        bool, typer.Option("--ingest-missing/--no-ingest-missing", help="Ingest an undated repeal's repealer first")
+    ] = True,
+) -> None:
+    """Apply what the country's register says later revoked or amended its held acts, by date.
+
+    Ireland: the eISB Legislation Directory, for statutory instruments. A repeal
+    ends the act on the day it takes effect (stated, else the repealer's
+    commencement) and never without a date; an amendment is recorded as a
+    relation to the article. Re-runnable: the register's relations are restated.
+    """
+    from nomotheca_ingest.core.pipeline import run_status_check
+
+    stats = run_status_check(jurisdiction, database_url, national_ids=national_id, ingest_missing=ingest_missing)
+    typer.echo(json.dumps(stats.as_dict(), indent=2))
+    typer.echo("@result " + json.dumps(stats.as_dict()))
+
+
 @app.command("kali-sync")
 def kali_sync() -> None:
     """Bring the local copy of the DILA KALI dumps (collective agreements) up to date.

@@ -56,7 +56,10 @@ def connect(cfg: WorkflowConfig) -> psycopg.Connection:
 
 def apply_schema(conn: psycopg.Connection) -> None:
     """Create/refresh the params schema (idempotent). `init-param-db` only."""
+    from . import schema_files
+
     conn.execute(SCHEMA_SQL.read_text(encoding="utf-8"))
+    schema_files.record(conn, schema_files.PARAMS_SCHEMA, SCHEMA_SQL)
     conn.commit()
 
 

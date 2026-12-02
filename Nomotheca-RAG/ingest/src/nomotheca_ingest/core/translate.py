@@ -20,6 +20,7 @@ migration 0006 stamped the existing rows with their source's current hash.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
@@ -46,6 +47,16 @@ _NEEDS_TRANSLATION = """
                    AND e.translation_of = t.id
                    AND e.metadata ->> 'source_content_hash' IS DISTINCT FROM t.content_hash)
     )
+    AND (%(jurisdictions)s::text[] IS NULL OR EXISTS (
+        SELECT 1
+        FROM legal_unit_versions jv
+        JOIN legal_units ju   ON ju.id = jv.legal_unit_id
+        JOIN instruments ji   ON ji.id = ju.instrument_id
+        JOIN jurisdictions jj ON jj.id = ji.jurisdiction_id
+        LEFT JOIN jurisdictions jp ON jp.id = jj.parent_id
+        WHERE jv.id = t.version_id
+          AND (jj.code = ANY(%(jurisdictions)s::text[]) OR jp.code = ANY(%(jurisdictions)s::text[]))
+    ))
 """
 
 DEFAULT_TARGET_LANG = "en"
@@ -60,6 +71,10 @@ LANG_NAMES = {
     "de": "German",
     "es": "Spanish",
     "lt": "Lithuanian",
+    "et": "Estonian",
+    "fi": "Finnish",
+    "sv": "Swedish",
+    "it": "Italian",
     "ga": "Irish",
     "en": "English",
 }
@@ -144,30 +159,67 @@ def build_translations(
     limit: int | None = None,
     dry_run: bool = False,
     progress: ProgressCallback | None = None,
+    jurisdictions: list[str] | None = None,
+    concurrency: int = 1,
 ) -> BatchStats:
     """Translate every version lacking a target-language text, one row per version.
 
     Commits after each stored translation so an interrupted run keeps the
-    LLM output already paid for.
+    LLM output already paid for. ``jurisdictions`` restricts the run to those
+    countries' instruments (a country includes its regions: ES covers ES-AR);
+    None means every country. ``concurrency`` texts are sent to the model at
+    once (a translation is almost all LLM wait); 1 is the sequential run.
     """
     stats = BatchStats()
+    sources = iter_texts_needing_translation(conn, target_lang=target_lang, limit=limit, jurisdictions=jurisdictions)
 
-    for source in iter_texts_needing_translation(conn, target_lang=target_lang, limit=limit):
-        stats = stats.plus(scanned=1)
-        emit(progress, "translating", stats, detail=source.citation)
-        if dry_run:
+    if dry_run:
+        for source in sources:
+            stats = stats.plus(scanned=1)
+            emit(progress, "translating", stats, detail=source.citation)
             stats = stats.plus(done=1)  # would translate
-            continue
+        emit(progress, "done", stats)
+        return stats
+
+    def store(source: TextForTranslation, translated: str) -> None:
+        nonlocal stats
         try:
-            translated = translate_content(backend, source.content, source.lang, target_lang)
             store_translation(conn, source, translated, target_lang=target_lang, engine=backend.engine)
             conn.commit()
             stats = stats.plus(done=1)
             emit(progress, "translated", stats, detail=source.citation)
         except Exception as exc:  # keep the batch going; report failures at the end
             conn.rollback()
-            stats = stats.plus(failed=1)
-            emit(progress, "failed", stats, detail=f"{source.citation}: {exc}")
+            fail(source, exc)
+
+    def fail(source: TextForTranslation, exc: Exception) -> None:
+        nonlocal stats
+        stats = stats.plus(failed=1)
+        emit(progress, "failed", stats, detail=f"{source.citation}: {exc}")
+
+    # The LLM calls run in `concurrency` threads; the database is written from
+    # this thread only, one commit per translation, as in a sequential run.
+    with ThreadPoolExecutor(max_workers=max(1, concurrency), thread_name_prefix="translate") as pool:
+        pending: dict[Future[str], TextForTranslation] = {}
+
+        def drain(until: int) -> None:
+            while len(pending) > until:
+                finished, _ = wait(pending, return_when=FIRST_COMPLETED)
+                for future in finished:
+                    source = pending.pop(future)
+                    try:
+                        translated = future.result()
+                    except Exception as exc:
+                        fail(source, exc)
+                    else:
+                        store(source, translated)
+
+        for source in sources:
+            stats = stats.plus(scanned=1)
+            emit(progress, "translating", stats, detail=source.citation)
+            pending[pool.submit(translate_content, backend, source.content, source.lang, target_lang)] = source
+            drain(until=max(1, concurrency) - 1)
+        drain(until=0)
 
     emit(progress, "done", stats)
     return stats
@@ -178,6 +230,7 @@ def count_texts_needing_translation(
     *,
     target_lang: str = DEFAULT_TARGET_LANG,
     limit: int | None = None,
+    jurisdictions: list[str] | None = None,
 ) -> int:
     """Count the versions `iter_texts_needing_translation` would yield.
 
@@ -190,9 +243,14 @@ def count_texts_needing_translation(
         WHERE {_NEEDS_TRANSLATION}
     """
     with conn.cursor() as cur:
-        cur.execute(query, {"target": target_lang})
+        cur.execute(query, {"target": target_lang, "jurisdictions": _codes(jurisdictions)})
         total = int(cur.fetchone()[0])
     return min(total, limit) if limit is not None else total
+
+
+def _codes(jurisdictions: list[str] | None) -> list[str] | None:
+    """Upper-cased country codes, or None (no filter) for an empty or absent list."""
+    return [code.strip().upper() for code in jurisdictions if code.strip()] or None if jurisdictions else None
 
 
 def iter_texts_needing_translation(
@@ -200,6 +258,7 @@ def iter_texts_needing_translation(
     *,
     target_lang: str = DEFAULT_TARGET_LANG,
     limit: int | None = None,
+    jurisdictions: list[str] | None = None,
 ) -> Iterable[TextForTranslation]:
     """Yield the best source text per version that has no target-language row.
 
@@ -226,7 +285,7 @@ def iter_texts_needing_translation(
     if limit is not None:
         query += " LIMIT %(limit)s"
     with conn.cursor(row_factory=dict_row) as cur:
-        cur.execute(query, {"target": target_lang, "limit": limit})
+        cur.execute(query, {"target": target_lang, "limit": limit, "jurisdictions": _codes(jurisdictions)})
         for row in cur:
             yield TextForTranslation(
                 id=row["id"],

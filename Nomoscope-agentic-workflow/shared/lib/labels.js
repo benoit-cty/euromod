@@ -35,6 +35,61 @@ const VERDICT = {
   fail: { label: 'Checks failed', hint: 'The automatic checks found at least one problem.' },
 };
 
+// Instrument types as the ingesters store them (per-country vocabulary,
+// `instruments.instrument_type`): the national term, with what it is in English.
+const INSTRUMENT_TYPE = {
+  // FR
+  code: { label: 'Code', hint: 'A consolidated code (CGI, code de la sécurité sociale…).' },
+  loi: { label: 'Loi', hint: 'Act of Parliament.' },
+  ordonnance: { label: 'Ordonnance', hint: 'Government order with the force of law.' },
+  decret: { label: 'Décret', hint: 'Government decree.' },
+  arrete: { label: 'Arrêté', hint: 'Ministerial order.' },
+  circulaire: { label: 'Circulaire', hint: 'Administrative circular.' },
+  instruction: { label: 'Instruction', hint: 'Administrative instruction.' },
+  doctrine: { label: 'Doctrine (BOFiP)', hint: 'Tax administration doctrine.' },
+  avis: { label: 'Avis', hint: 'Notice or opinion published in the Journal officiel.' },
+  deliberation: { label: 'Délibération', hint: 'Decision of a collegial body.' },
+  collective_agreement: { label: 'Collective agreement', hint: 'Agreement of the social partners (KALI).' },
+  accord_collectif: { label: 'Collective agreement', hint: 'Agreement of the social partners.' },
+  // ES
+  ley: { label: 'Ley', hint: 'Act of Parliament.' },
+  ley_organica: { label: 'Ley orgánica', hint: 'Organic act.' },
+  ley_foral: { label: 'Ley foral', hint: 'Act of Navarre.' },
+  real_decreto: { label: 'Real decreto', hint: 'Royal decree (government regulation).' },
+  real_decreto_ley: { label: 'Real decreto-ley', hint: 'Royal decree-law (urgent government legislation).' },
+  real_decreto_legislativo: {
+    label: 'Real decreto legislativo',
+    hint: 'Royal legislative decree (consolidated text).',
+  },
+  decreto: { label: 'Decreto', hint: 'Decree (regional government).' },
+  decreto_ley: { label: 'Decreto-ley', hint: 'Decree-law (regional government).' },
+  decreto_legislativo: { label: 'Decreto legislativo', hint: 'Legislative decree (consolidated text).' },
+  orden: { label: 'Orden', hint: 'Ministerial order.' },
+  resolucion: { label: 'Resolución', hint: 'Administrative resolution.' },
+  correccion_errores_o_erratas: { label: 'Corrección de errores', hint: 'Correction of errors in a published text.' },
+  sentencia: { label: 'Sentencia', hint: 'Court judgment.' },
+  // IE
+  act: { label: 'Act', hint: 'Act of the Oireachtas.' },
+  statutory_instrument: { label: 'Statutory instrument', hint: 'Secondary legislation (S.I.).' },
+  // LT
+  istatymas: { label: 'Įstatymas', hint: 'Law (Seimas).' },
+  nutarimas: { label: 'Nutarimas', hint: 'Government resolution.' },
+  isakymas: { label: 'Įsakymas', hint: 'Ministerial order.' },
+  sprendimas: { label: 'Sprendimas', hint: 'Decision.' },
+  potvarkis: { label: 'Potvarkis', hint: 'Directive.' },
+  // NL
+  wet: { label: 'Wet', hint: 'Act of Parliament.' },
+  AMvB: { label: 'AMvB', hint: 'Order in Council (algemene maatregel van bestuur).' },
+  'ministeriele-regeling': { label: 'Ministeriële regeling', hint: 'Ministerial regulation.' },
+  beleidsregel: { label: 'Beleidsregel', hint: 'Policy rule.' },
+  toelichting: { label: 'Toelichting', hint: 'Explanatory memorandum.' },
+  mededeling: { label: 'Mededeling', hint: 'Official announcement.' },
+  zbo: { label: 'ZBO regulation', hint: 'Regulation of an independent administrative body.' },
+  // every country
+  country_report: { label: 'Country Report', hint: 'EUROMOD Country Report: context, never cited as evidence.' },
+  other: { label: 'Other document', hint: 'A contributed document of no named kind (guidance).' },
+};
+
 const TRUST = {
   evidence: { label: 'Legislation', hint: 'A statute-level text.' },
   guidance: { label: 'Guidance', hint: 'A circular or doctrine: citable, but not legislation.' },
@@ -64,6 +119,18 @@ const RETRIEVAL_METHOD = {
   fts: { label: 'Word search', hint: 'Found by the full-text search.' },
   citation: { label: 'Cited', hint: 'Named by a citation the parameter carries.' },
   later_in_year: { label: 'Later this year', hint: 'A version entering into force after 1 July and by 31 December.' },
+  later_amendment: {
+    label: 'Later amendment',
+    hint: 'A later text amending the same section as the quoted amending provision, put in view by the critique.',
+  },
+  delegated: {
+    label: 'Made under it',
+    hint: 'A statutory instrument or order made under a retrieved provision of its parent act, found through the link the ingester records from its enabling words.',
+  },
+  amending: {
+    label: 'Amends it',
+    hint: 'A text that amended a retrieved section of an act held as enacted (a Finance Act amending the Taxes Consolidation Act), in force on the reference date.',
+  },
   located: { label: 'Looked up', hint: 'Fetched because the assistant named it as missing.' },
   sibling: { label: 'Same act', hint: 'Another article of an act already retrieved.' },
   country_report: { label: 'Country Report', hint: 'Background from the EUROMOD Country Report, never evidence.' },
@@ -94,9 +161,12 @@ const JOB_STATUS = {
 
 const COUNTRIES = {
   BE: 'Belgium',
+  EE: 'Estonia',
   ES: 'Spain',
+  FI: 'Finland',
   FR: 'France',
   IE: 'Ireland',
+  IT: 'Italy',
   LT: 'Lithuania',
   NL: 'Netherlands',
 };
@@ -116,6 +186,7 @@ export const routingLabel = (value) => lookup(ROUTING, value);
 export const statusLabel = (value) => lookup(STATUS, value);
 export const verdictLabel = (value) => lookup(VERDICT, value);
 export const trustLabel = (value) => lookup(TRUST, value);
+export const instrumentTypeLabel = (value) => lookup(INSTRUMENT_TYPE, value);
 export const authenticityLabel = (value) => lookup(AUTHENTICITY, value);
 export const versionStatusLabel = (value) => lookup(VERSION_STATUS, value);
 export const retrievalLabel = (value) => lookup(RETRIEVAL_METHOD, value);

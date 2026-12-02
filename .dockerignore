@@ -1,0 +1,20 @@
+# The worker image's build context is the repo root (docker-compose.yml), but the image
+# needs only the workspace files below: without this file every build sent the whole
+# checkout (4.1 GB, 3.9 GB of it the Tauri app's Rust build) to the builder.
+*
+!pyproject.toml
+!uv.lock
+!nomos-llm
+!Nomotheca-RAG/ingest
+!Nomoscope-agentic-workflow/pipeline
+!Nomokrisis-evaluation_pipeline
+!Nomergon-worker
+!mcp-server
+# ... and of those, nothing built or cached locally.
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/node_modules
+**/.env

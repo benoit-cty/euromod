@@ -4,6 +4,7 @@ import {
   authenticityLabel,
   countryName,
   humanize,
+  instrumentTypeLabel,
   jobStatusLabel,
   jobTypeLabel,
   relativeTime,
@@ -55,4 +56,10 @@ test('every vocabulary the pages show has its wording', () => {
   assert.equal(jobTypeLabel('translate-params').raw, 'translate-params');
   assert.equal(jobStatusLabel('succeeded').label, 'Done');
   assert.equal(jobStatusLabel('waiting').label, 'Waiting for the GPU');
+});
+
+test('instrumentTypeLabel: national term with an English hint, raw value kept', () => {
+  assert.equal(instrumentTypeLabel('arrete').label, 'Arrêté');
+  assert.equal(instrumentTypeLabel('arrete').raw, 'arrete');
+  assert.equal(instrumentTypeLabel('wet-BES').label, 'Wet-BES');
 });

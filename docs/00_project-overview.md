@@ -55,7 +55,8 @@ Build (with the JRC.B.2 IT team) a temporally-aware, multilingual RAG over fisca
 - `04_activity4_validation.md` — validation dataset & KPI plan
 - `05_activity5_technical-report.md` — report skeleton
 - `06_kickoff-questions.md` — consolidated question list for the kick-off meeting
-- `07_risks-and-decisions.md` — risk register and decision log template
+- `07_risks-and-decisions.md` — risk register and decision log
+- `roadmap.md` — the living plan: deliverable status, next steps, open decisions (kept current at each fortnightly call)
 
 ```mermaid
 flowchart TD

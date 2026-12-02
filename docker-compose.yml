@@ -38,17 +38,36 @@ x-worker: &worker
       condition: service_healthy
   env_file:
     - path: .env
-      required: false
+      required: false   # but the mount below needs the file: `make up-*` creates it
   environment:
-    WORKER_DATABASE_URL: postgresql://jrc:jrc@db:5432/legislation
+    # The local `db` service, unless .env names another server (JRC PostgreSQL DEV):
+    # WORKER_DATABASE_URL / PHOENIX_DATABASE_URL must then be reachable from inside
+    # a container — a server name, never localhost (that is the container itself).
+    WORKER_DATABASE_URL: ${WORKER_DATABASE_URL:-postgresql://jrc:jrc@db:5432/legislation}
     PHOENIX_COLLECTOR_ENDPOINT: http://phoenix:6006
-    PHOENIX_DATABASE_URL: postgresql://jrc:jrc@db:5432/phoenix
+    PHOENIX_DATABASE_URL: ${PHOENIX_DATABASE_URL:-postgresql://jrc:jrc@db:5432/phoenix}
+    # Podman hands every container the host's proxy variables (JRC: the corporate proxy),
+    # so http://phoenix:6006 went to the proxy and every trace export failed with 404.
+    # The stack's own services bypass it; the host's own exceptions are kept.
+    NO_PROXY: phoenix,db,searxng,${NO_PROXY:-localhost,127.0.0.1}
+    no_proxy: phoenix,db,searxng,${no_proxy:-localhost,127.0.0.1}
     # Local copy of the DILA KALI dumps (collective agreements, ADR 0006): ~1.8 GB,
     # kept current from the daily increments by `nomotheca_ingest.cli kali-sync`.
     NOMOTHECA_KALI_DIR: /kali
+    # PyTorch routes some operations (the outer product in Qwen3's rotary embedding) to
+    # Triton kernels it compiles on first use, which needs a C compiler the image does not
+    # have (and, on worker-direct, a libcuda.so in the ldconfig cache): Qwen3-Embedding
+    # failed with «Failed to find C compiler». Off, they run on PyTorch's own CUDA kernels.
+    TORCH_DISABLE_NATIVE_JIT: "1"
   volumes:
     - hf-cache:/models
     - kali-cache:/kali
+    # The same .env, read-only, at the repo root the worker knows (NOMOS_REPO_ROOT=/app): it
+    # re-reads it for every job and republishes its models when they change, so a new key
+    # or model needs no restart (Nomergon-worker/src/nomergon/settings.py). env_file above
+    # is still what the container starts with. An edit in place is seen; a tool that
+    # replaces the file (sed -i) leaves the mount on the old copy: `make worker-restart`.
+    - ./.env:/app/.env:ro,z
   restart: unless-stopped
 
 services:
@@ -112,7 +131,8 @@ services:
         condition: service_healthy
     environment:
       PHOENIX_WORKING_DIR: /mnt/data
-      PHOENIX_SQL_DATABASE_URL: postgresql://jrc:jrc@db:5432/phoenix
+      # Same rule as the worker: the local `db` service unless .env sets PHOENIX_DATABASE_URL.
+      PHOENIX_SQL_DATABASE_URL: ${PHOENIX_DATABASE_URL:-postgresql://jrc:jrc@db:5432/phoenix}
       # Since v21 Phoenix turns authentication on by default whenever it binds a
       # non-loopback address, and its image binds `::` — so a fresh `:latest`
       # answered 401 to every OTLP export (the clients send no API key). The dev
@@ -123,6 +143,26 @@ services:
       - "4317:4317"   # OTLP gRPC collector
     volumes:
       - phoenix-data:/mnt/data
+    restart: unless-stopped
+
+  # SearXNG — self-hosted metasearch for the worker's web search: the scout's
+  # `searxng` mode and the RAG chat's web_search (no key, no per-query cost). It
+  # forwards each query to public engines (Google, Bing, DuckDuckGo, …) and merges
+  # what they return; web text is never evidence, the scout only reads ids off the
+  # result URLs. The worker reaches it at http://searxng:8080 (SEARXNG_URL), the
+  # host at http://127.0.0.1:8888 for a test. Settings (JSON output on, limiter
+  # off): Nomergon-worker/searxng/settings.yml.
+  searxng:
+    image: docker.io/searxng/searxng:latest
+    container_name: nomos-searxng
+    environment:
+      SEARXNG_BASE_URL: http://searxng:8080/
+      # An internal instance: the secret signs its own cookies only. Set your own in .env.
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-nomos-internal-searxng}
+    ports:
+      - "127.0.0.1:8888:8080"
+    volumes:
+      - ./Nomergon-worker/searxng/settings.yml:/etc/searxng/settings.yml:ro,z
     restart: unless-stopped
 
   # Nomergon — the worker (ADR 0004): claims ops.jobs rows and runs every
@@ -163,6 +203,35 @@ services:
     devices:
       - nvidia.com/gpu=all
     # SELinux hosts (Fedora/RHEL) block GPU device access from a labelled container.
+    security_opt:
+      - label=disable
+
+  # The GPU worker WITHOUT the NVIDIA Container Toolkit, for a machine where installing it
+  # needs an admin (a JRC VDI): the GPU device files and the host's CUDA driver libraries
+  # handed over by hand — what CDI automates. Rootless Podman can do it because the
+  # /dev/nvidia* files are open to every user. `make up-gpu-direct`. The libraries come
+  # from the host, so they always match its driver; the paths are Debian/Ubuntu's.
+  # Prefer worker-cdi wherever the toolkit is installed.
+  worker-direct:
+    <<: *worker
+    container_name: nomergon-worker-direct
+    profiles: [gpu-direct]
+    devices:
+      - /dev/nvidia0
+      - /dev/nvidiactl
+      - /dev/nvidia-uvm
+      - /dev/nvidia-uvm-tools
+    volumes:
+      - hf-cache:/models
+      - kali-cache:/kali
+      - ./.env:/app/.env:ro,z
+      # Host system files: read-only and never `z` (that would relabel the host's copy).
+      - /usr/lib/x86_64-linux-gnu/libcuda.so.1:/usr/lib/x86_64-linux-gnu/libcuda.so.1:ro
+      - /usr/lib/x86_64-linux-gnu/libcuda.so:/usr/lib/x86_64-linux-gnu/libcuda.so:ro
+      - /usr/lib/x86_64-linux-gnu/libnvidia-ptxjitcompiler.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ptxjitcompiler.so.1:ro
+      - /usr/lib/x86_64-linux-gnu/libnvidia-nvvm.so.4:/usr/lib/x86_64-linux-gnu/libnvidia-nvvm.so.4:ro
+      - /usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1:ro
+      - /usr/bin/nvidia-smi:/usr/bin/nvidia-smi:ro
     security_opt:
       - label=disable
 

@@ -272,9 +272,10 @@ def test_tavily_432_latches_by_status_code(monkeypatch):
 
     monkeypatch.setattr(web, "_web_search_unavailable", None)
     monkeypatch.setattr(web, "_tavily_search", quota_spent)
+    cfg = WorkflowConfig(database_url="postgresql://u@h/db", scout="tavily", tavily_api_key="k")
     for _ in range(2):
         with pytest.raises(web.WebSearchUnavailable):
-            web.web_search("k", "q", [])
+            web.web_search(cfg, "q", [])
     assert calls == ["q"]  # latched: no second request
 
 

@@ -182,7 +182,7 @@ No batch running is not an error. The next `make batch` resumes where it stopped
 | variable | default | meaning |
 |---|---|---|
 | `WORKER_DATABASE_URL` | `WORKFLOW_DATABASE_URL`, else `postgresql://jrc:jrc@localhost:5434/legislation` | the one database (also exported to every child as `WORKFLOW_DATABASE_URL`, `EUROMOD_DATABASE_URL`, `EVAL_DATABASE_URL`) |
-| `WORKER_MODELS` | empty | comma-separated provider-prefixed LLMs to publish in `ops.worker_models`; the first is the default |
+| `WORKER_MODELS` | empty | comma-separated provider-prefixed LLMs to publish in `ops.worker_models`; the first is the default (the apps' LLM settings dialog may override it, with the model roles and endpoint addresses: `ops.llm_settings`) |
 | `WORKER_EMBEDDING_MODEL_PATH` | local `Nomotheca-RAG/ingest/models/bge-m3` if present, else `BAAI/bge-m3` | BGE-M3 for the encode lane and `embed` jobs |
 | `WORKER_POLL_SECONDS` | `1.0` | job-claim poll interval |
 | `WORKER_ENCODE_POLL_SECONDS` | `0.05` | encode-lane poll interval |
@@ -191,7 +191,7 @@ No batch running is not an error. The next `make batch` resumes where it stopped
 | `WORKER_EVENT_RETENTION_DAYS` | `30` | `ops.job_events` pruning window (daily, and `nomergon prune-events`) |
 | `WORKER_ID` | `<hostname>-<pid>` | the worker's identity in `ops.workers` / `ops.jobs.worker_id` |
 | `NOMOS_REPO_ROOT` | walk up from the package | where the four subprojects live (the container sets `/app`) |
-| provider keys | — | `ANTHROPIC_API_KEY`, `AZURE_OPENAI_*`, `OPENROUTER_API_KEY`, `JRC_LLM_BASE_URL`/`JRC_LLM_API_KEY`, `TAVILY_API_KEY`, … as documented in the repo-root `.env.example`; the worker is the only process that holds them |
+| provider keys | — | `ANTHROPIC_API_KEY`, `AZURE_OPENAI_*`, `OPENROUTER_API_KEY`, `JRC_LLM_BASE_URL`/`JRC_LLM_API_KEY`, `TAVILY_API_KEY` (or no key: `SEARXNG_URL` for the self-hosted `searxng` service), … as documented in the repo-root `.env.example`; the worker is the only process that holds them |
 
 Every child also gets `PYTHONUNBUFFERED=1`, `NOMOS_PYTHON=<the worker's
 interpreter>`, `WORKFLOW_ENCODER=db` and `WORKER_JOB_ID`, and runs from its

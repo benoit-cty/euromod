@@ -50,7 +50,7 @@ def build_embedding_cases(
     """
     from nomoscope_workflow.config import load_config as load_workflow_config
 
-    from .embedding_eval import cases_from_golden
+    from ..embedding_eval import cases_from_golden
 
     cfg = load_eval_config()
     wf_cfg = load_workflow_config()
@@ -83,7 +83,7 @@ def compare_embeddings(
 
     Only the cases every compared run scored are counted.
     """
-    from .embedding_eval import METHODS, compare_runs, latest_runs
+    from ..embedding_eval import METHODS, compare_runs, latest_runs
 
     if method not in METHODS:
         raise typer.BadParameter(f"method must be one of: {', '.join(METHODS)}")
@@ -144,7 +144,7 @@ def run_embeddings(
     rerank_pool: int = typer.Option(50, "--rerank-pool", help="Hybrid candidates handed to the reranker"),
 ) -> None:
     """Rank each case's ground-truth chunks under fts / vector / hybrid search (+ rerank)."""
-    from .embedding_eval import METHODS, run_embedding_eval, summarize_embedding
+    from ..embedding_eval import METHODS, run_embedding_eval, summarize_embedding
 
     cfg = load_eval_config()
     with evaldb.connect(cfg.database_url) as conn:

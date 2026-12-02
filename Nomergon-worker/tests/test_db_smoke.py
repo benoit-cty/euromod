@@ -16,6 +16,8 @@ import psycopg
 import pytest
 from nomergon import client, db, jobs, runner
 from nomergon.config import DEFAULT_DATABASE_URL, WorkerConfig
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 DATABASE_URL = os.environ.get("WORKER_DATABASE_URL") or os.environ.get("WORKFLOW_DATABASE_URL") or DEFAULT_DATABASE_URL
 
@@ -259,3 +261,82 @@ def test_singleton_types_run_one_at_a_time(conn) -> None:
     assert db.claim_job(conn, "pytest-worker", **kwargs)["id"] == second
     for job_id in (second, impact):
         db.finish_job(conn, job_id, "cancelled")
+
+
+# ---------------------------------------------------------- LLM settings ----
+
+#: Keys and values both sides must judge alike (ops.llm_setting_problem vs settings.override_problem).
+SETTING_CASES = [
+    ("WORKFLOW_MODEL", "jrc/gpt-6.1-sol"),
+    ("WORKFLOW_MODEL", "gpt-4"),
+    ("WORKFLOW_MODEL", None),
+    ("WORKFLOW_CRITIQUE_MODEL", "openrouter/vendor/model"),
+    ("WORKER_MODELS", "jrc/a, openrouter/x/y,"),
+    ("WORKER_MODELS", "jrc/a,not a model"),
+    ("EVAL_BUILDER_MODEL", "jrc/a\nANTHROPIC_API_KEY=x"),
+    ("LOCAL_GPU_LLM_BASE_URL", "http://gpu-box:8000/v1"),
+    ("LOCAL_LLM_BASE_URL", "http://user:pw@host/v1"),
+    ("LOCAL_LLM_BASE_URL", "ftp://host"),
+    ("LOCAL_LLM_MAX_RETRIES", "3"),
+    ("LOCAL_LLM_MAX_RETRIES", "ten"),
+    ("LOCAL_LLM_RESPONSES_MODELS", "^gpt-"),
+    ("JRC_LLM_API_KEY", "x"),
+    ("ANTHROPIC_API_KEY", "x"),
+    ("OPENAI_LLM_BASE_URL", "http://x"),
+    ("WORKER_CONCURRENCY", "9"),
+    ("PATH", "/tmp"),
+]
+
+
+@pytest.fixture
+def tx():
+    """A connection whose work is rolled back: the schema and the settings never persist,
+    so a running worker never sees them."""
+    connection = psycopg.connect(DATABASE_URL, row_factory=dict_row)
+    try:
+        connection.execute(db.SCHEMA_SQL.read_text(encoding="utf-8"))
+        connection.execute("DELETE FROM ops.llm_settings")
+        yield connection
+    finally:
+        connection.rollback()
+        connection.close()
+
+
+def test_the_database_and_the_worker_judge_llm_settings_alike(tx) -> None:
+    from nomergon.settings import override_problem
+
+    for key, value in SETTING_CASES:
+        sql = tx.execute("SELECT ops.llm_setting_problem(%s, %s) AS p", (key, value)).fetchone()["p"]
+        assert sql == override_problem(key, value), (key, value)
+
+
+def test_llm_settings_are_saved_together_audited_and_read_by_the_worker(tx) -> None:
+    saved = tx.execute(
+        "SELECT ops.set_llm_settings(%s) AS s",
+        (Jsonb({"WORKFLOW_MODEL": "mock/extractor", "LOCAL_LLM_BASE_URL": "http://h:1/v1"}),),
+    ).fetchone()["s"]
+    assert saved == {"WORKFLOW_MODEL": "mock/extractor", "LOCAL_LLM_BASE_URL": "http://h:1/v1"}
+    assert db.llm_overrides(tx) == saved
+    # null and '' go back to the .env; an unchanged value is not audited again
+    tx.execute(
+        "SELECT ops.set_llm_settings(%s)",
+        (Jsonb({"WORKFLOW_MODEL": None, "LOCAL_LLM_BASE_URL": "http://h:1/v1"}),),
+    )
+    assert db.llm_overrides(tx) == {"LOCAL_LLM_BASE_URL": "http://h:1/v1"}
+    changes = tx.execute(
+        "SELECT key, old_value, new_value FROM ops.llm_setting_changes"
+        " WHERE changed_at = now() ORDER BY id"  # now() = this transaction's
+    ).fetchall()
+    assert [(c["key"], c["old_value"], c["new_value"]) for c in changes] == [
+        ("WORKFLOW_MODEL", None, "mock/extractor"),
+        ("LOCAL_LLM_BASE_URL", None, "http://h:1/v1"),
+        ("WORKFLOW_MODEL", "mock/extractor", None),
+    ]
+
+
+def test_one_bad_llm_setting_refuses_the_whole_set(tx) -> None:
+    tx.execute("SAVEPOINT before")
+    with pytest.raises(psycopg.errors.RaiseException, match="JRC_LLM_API_KEY"):
+        tx.execute("SELECT ops.set_llm_settings(%s)", (Jsonb({"WORKFLOW_MODEL": "mock/x", "JRC_LLM_API_KEY": "k"}),))
+    tx.execute("ROLLBACK TO SAVEPOINT before")
+    assert db.llm_overrides(tx) == {}

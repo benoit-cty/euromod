@@ -8,11 +8,12 @@
 --                   server and a developer's read-only tooling may do
 --   <analyst>       one LOGIN role per analyst, IN ROLE nomos_reviewer
 --
--- The UI writes exactly four things: a human decision (through
+-- The UI writes exactly five things: a human decision (through
 -- params.decide_review_item, SECURITY DEFINER, so it needs no UPDATE on the
 -- queue), a parameter metadata edit (through params.edit_parameter, likewise:
--- no UPDATE on params.parameters, ADR 0005), a job request, and a golden-case
--- verdict. Everything else is a read.
+-- no UPDATE on params.parameters, ADR 0005), a job request, a golden-case
+-- verdict, and the LLM settings (through ops.set_llm_settings, likewise).
+-- Everything else is a read.
 
 DO $$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nomos_worker') THEN
@@ -55,6 +56,12 @@ GRANT USAGE, SELECT ON SEQUENCE ops.jobs_id_seq TO nomos_reviewer;
 
 -- a golden-case verdict
 GRANT UPDATE (verified, reviewed_by, reviewed_at, review_note, updated_at) ON eval.golden_cases TO nomos_reviewer;
+
+-- the LLM settings dialog: models and endpoint addresses, never a key, only
+-- through the function (validates every key and value, audits each change in
+-- ops.llm_setting_changes under session_user). Any analyst may change them;
+-- the change applies to every analyst's next job.
+GRANT EXECUTE ON FUNCTION ops.set_llm_settings(jsonb) TO nomos_reviewer;
 
 -- ------------------------------------------------------ row-level security ----
 ALTER TABLE ops.jobs ENABLE ROW LEVEL SECURITY;

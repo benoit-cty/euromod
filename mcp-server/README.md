@@ -80,3 +80,26 @@ Postgres at `localhost:5434` with `ops.jobs` is reachable; it inserts a real
 the vector back.
 
 The repository's `.vscode/mcp.json` also registers the stdio server for VS Code.
+
+## A one-file version to share with colleagues
+
+[`share/nomos_legislation_mcp.py`](share/nomos_legislation_mcp.py) is a self-contained
+server for people outside the project: one file, started with `uv run`, with its
+two dependencies declared inline. It calls the same `search_chunks()` and the same
+`encode` job as this package, adds `read_provision`, `find_acts` and
+`corpus_overview`, and falls back to keyword search with a warning when no worker
+is alive. Setup instructions for colleagues are in [`share/README.md`](share/README.md).
+
+Three ways to install it sit beside it: a VS Code extension that bundles the server
+([`share/vscode-extension/`](share/vscode-extension/), `npm run package` builds the
+`.vsix`), and [`share/install.sh`](share/install.sh) / [`share/install.ps1`](share/install.ps1),
+which set it up for Claude Code and OpenCode. The scripts keep the connection string
+in a `database-url` file beside the installed server, which the server reads when
+`NOMOS_DATABASE_URL` is not set; `--check` tests a setup from the command line.
+
+It is meant to run under a search-only login: the `nomos_search` group, created by
+[`Nomergon-worker/db/search_role_dba.sql`](../Nomergon-worker/db/search_role_dba.sql)
+(a DBA) and granted by
+[`Nomergon-worker/db/search_role_grants.sql`](../Nomergon-worker/db/search_role_grants.sql)
+(the database owner). That group can read the legislation tables and submit
+`encode` jobs, nothing else.

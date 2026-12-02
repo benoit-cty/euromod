@@ -36,6 +36,15 @@ sudo apt install podman podman-compose
 sudo dnf install podman podman-compose
 ```
 
+Ubuntu 24.04's apt package is podman-compose **1.0.6**, which has no `--profile`
+(`make up-cpu` fails with «invalid choice: 'cpu'»). Install a current one per user;
+`~/.local/bin` comes before `/usr/bin` on the PATH:
+
+```sh
+uv tool install podman-compose    # or: pipx install podman-compose
+podman-compose version            # ≥ 1.1
+```
+
 `podman compose` (with a space) is a wrapper that may run `docker-compose` if one
 is installed; the Makefile calls `podman-compose` directly. If you use the wrapper,
 set `PODMAN_COMPOSE_PROVIDER=podman-compose`.
@@ -56,6 +65,14 @@ podman run --rm --device nvidia.com/gpu=all --security-opt=label=disable \
 
 No `nvidia-container-runtime` configuration is needed for Podman. Without an
 NVIDIA GPU, use the CPU worker (`make up-cpu`).
+
+**No toolkit and no admin rights to install it** (a JRC VDI): `make up-gpu-direct`
+starts the `worker-direct` service instead, which is handed the `/dev/nvidia*` devices
+and the host's CUDA driver libraries (`libcuda`, `libnvidia-ptxjitcompiler`,
+`libnvidia-nvvm`, `libnvidia-ml`, `nvidia-smi`) as plain mounts — what CDI automates.
+It works rootless wherever the device files are open to every user
+(`ls -l /dev/nvidia*` shows `crw-rw-rw-`); the paths are Debian/Ubuntu's. Run
+`make down` first so the CPU worker is not left running beside it.
 
 ## Run
 

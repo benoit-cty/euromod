@@ -48,6 +48,17 @@ class LoadStats:
         return asdict(self)
 
 
+def unit_by_national_id(conn: Connection, instrument: UUID | None, national_id: str | None) -> UUID | None:
+    """The unit of `instrument` with this national id; None when either is not held."""
+    if instrument is None or not national_id:
+        return None
+    row = conn.execute(
+        "SELECT id FROM legal_units WHERE instrument_id = %s AND national_id = %s LIMIT 1",
+        (instrument, national_id),
+    ).fetchone()
+    return row[0] if row else None
+
+
 class LegislationLoader:
     """Load parsed legal instruments into the invariant legislation schema."""
 
@@ -91,7 +102,7 @@ class LegislationLoader:
             from_id = loaded.get(relation.from_ref) or self._instrument_id_by_national_id(
                 doc.ref.jurisdiction, relation.from_ref
             )
-            if from_id is None or not relation.to_ref:
+            if from_id is None or not (relation.to_ref or relation.to_title):
                 continue
             grouped.setdefault((from_id, relation.relation_type), []).append(relation)
 
@@ -112,21 +123,48 @@ class LegislationLoader:
         reviewer's statement survives until the statute is ingested.
         """
         to_id = self._instrument_id_by_national_id(jurisdiction, relation.to_ref)
+        to_national_id = relation.to_ref if to_id else None
+        if to_id is None and relation.to_title:
+            to_id, to_national_id = self._instrument_by_title(jurisdiction, relation.to_title)
+        unit = relation.to_unit or (
+            f"{to_national_id}/{relation.to_provision}" if to_national_id and relation.to_provision else None
+        )
+        unit_id = unit_by_national_id(self.conn, to_id, unit)
+        metadata = {**relation.metadata, **({"to_unit": unit} if unit else {})}
         with self.conn.cursor() as cur:
             cur.execute(
                 """
                 INSERT INTO instrument_relations
-                  (from_instrument_id, to_instrument_id, to_ref_text, relation_type, metadata)
-                VALUES (%s, %s, %s, %s, %s::jsonb)
+                  (from_instrument_id, to_instrument_id, to_unit_id, to_ref_text, relation_type,
+                   effective_date, metadata)
+                VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb)
                 """,
                 (
                     from_id,
                     to_id,
-                    None if to_id else relation.to_ref,
+                    unit_id,
+                    None if to_id else (relation.to_ref or relation.to_title),
                     relation.relation_type,
-                    Jsonb(relation.metadata),
+                    relation.effective_date,
+                    Jsonb(metadata),
                 ),
             )
+
+    def _instrument_by_title(self, jurisdiction: str, title: str) -> tuple[UUID | None, str | None]:
+        """The one instrument of a jurisdiction titled so (case, commas and full stops aside); none if two are."""
+        rows = self.conn.execute(
+            """
+            SELECT DISTINCT i.id, i.national_id FROM instruments i
+            JOIN jurisdictions j ON j.id = i.jurisdiction_id
+            CROSS JOIN LATERAL jsonb_each_text(i.title) t(lang, value)
+            WHERE j.code = %s
+              AND lower(regexp_replace(regexp_replace(t.value, '[,.]', '', 'g'), '[[:space:]]+', ' ', 'g'))
+                = lower(regexp_replace(regexp_replace(%s, '[,.]', '', 'g'), '[[:space:]]+', ' ', 'g'))
+            LIMIT 2
+            """,
+            (jurisdiction.upper(), title),
+        ).fetchall()
+        return (rows[0][0], rows[0][1]) if len(rows) == 1 else (None, None)
 
     def _instrument_id_by_national_id(self, jurisdiction: str, national_id: str | None) -> UUID | None:
         """Find an instrument in a jurisdiction by the id its portal knows it by."""
@@ -212,6 +250,14 @@ class LegislationLoader:
             if not unit.is_container:
                 existing = self._existing_unit_id(instrument_id, unit)
                 if existing is not None:
+                    # Same unit, perhaps named better: a parser that now cites an
+                    # S.I.'s provision in its own term («art. 90», not «reg. 90»,
+                    # ADR 0007) renames it; its id, national id and path stay.
+                    self.conn.execute(
+                        "UPDATE legal_units SET citation = %s, unit_type = %s "
+                        "WHERE id = %s AND (citation IS DISTINCT FROM %s OR unit_type IS DISTINCT FROM %s)",
+                        (unit.citation, unit.unit_type, existing, unit.citation, unit.unit_type),
+                    )
                     unit_ids[unit.path] = existing
                     stats.units += 1
                     continue
@@ -354,7 +400,9 @@ class LegislationLoader:
         Only ever shortens validity (to the fetched `valid_to` when it ends
         earlier than what is held, or when the held one is open-ended), so the
         no-overlap constraint cannot be violated; a non-in-force status
-        (repealed, suspended) replaces 'in_force'; the snapshot the text was
+        (repealed, suspended) replaces 'in_force'; the fetched amendment note
+        is merged over the held one, so the act that ended a version is
+        recorded with the end (BOE's «derogacion»); the snapshot the text was
         just loaded from becomes the version's provenance.
         """
         with self.conn.cursor() as cur:
@@ -369,6 +417,7 @@ class LegislationLoader:
                     version_status = CASE
                         WHEN %(status)s <> 'in_force' THEN %(status)s
                         ELSE version_status END,
+                    amendment_note = coalesce(amendment_note, '{}'::jsonb) || %(note)s::jsonb,
                     fetch_snapshot_id = %(snapshot)s
                 WHERE id = %(id)s
                 """,
@@ -376,6 +425,7 @@ class LegislationLoader:
                     "id": version_id,
                     "to": version.valid_to,
                     "status": version.status.value,
+                    "note": Jsonb(version.amendment_note),
                     "snapshot": version.fetch_snapshot_id,
                 },
             )

@@ -124,16 +124,17 @@ class SourceRef(BaseModel):
 #: model (a new adapter may need a new word) but listed here, in one place;
 #: `tests/test_ir_vocabulary.py` fails on a value used in code and missing here.
 SOURCE_TYPES: dict[str, str] = {
-    "instrument": "a whole act by its national id (FR JORFTEXT/KALITEXT, ES BOE-A-…, a resolved citation)",
-    "article": "one article version (FR LEGIARTI/JORFARTI/KALIARTI)",
+    "instrument": "a whole act by its national id (FR JORFTEXT/KALITEXT, ES BOE-A-…, EE globaalID, IT URN or ELI id, a resolved citation)",
+    "article": "one article version (FR LEGIARTI/JORFARTI/KALIARTI), or one article with every dated version (IT URN~art)",
     "section": "a section of a consolidated text, expanded into its articles (FR LEGISCTA)",
     "act": "an Irish act in the eISB (IE)",
     "act_index": "the eISB's list of a year's acts (IE)",
     "statutory_instrument": "an Irish statutory instrument as made, in the eISB (IE)",
+    "status_page": "a page of a register stating what later revoked or amended a source's acts (IE eISB Legislation Directory)",
     "toestand": "one consolidated state of a BWB regulation (NL)",
-    "version_index": "the BWB list of a regulation's states (NL)",
+    "version_index": "the list of an act's dated versions (NL BWB manifest, EE search by act)",
     "consolidation_index": "the TAR list of an act's consolidated versions (LT)",
-    "consolidation": "one consolidated version of a TAR act (LT)",
+    "consolidation": "one dated consolidated version of an act (LT TAR, EE redaktsioon)",
     "contributed_document": "a document a reviewer contributed (core.contributed)",
 }
 
@@ -225,13 +226,28 @@ class InstrumentIR(BaseModel):
 
 
 class InstrumentRelationIR(BaseModel):
-    """Amendment or citation edge discovered while parsing an instrument."""
+    """Amendment or citation edge discovered while parsing an instrument.
+
+    `to_ref` is the target instrument's national id; `to_title` its title when
+    the source names it by title only («… of the Social Welfare Consolidation
+    Act 2005,»), which the loader looks up among the instruments held. `to_unit`
+    is the national id of the provision the edge points at, when the source
+    names one (an S.I.'s parent Act section, the regulation a later S.I.
+    amends); `to_provision` the same provision as its id below the target's
+    (``section/290``), for a target known by title, composed once it is found.
+    `effective_date` is when the edge takes effect (ADR 0007): nothing is closed
+    or ranked by a relation without one.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     relation_type: str
     from_ref: str
     to_ref: str | None = None
+    to_title: str | None = None
+    to_unit: str | None = None
+    to_provision: str | None = None
+    effective_date: date | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 

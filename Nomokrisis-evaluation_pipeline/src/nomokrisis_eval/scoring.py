@@ -34,6 +34,14 @@ Pure functions only — no LLM judge in v1. KPI semantics follow
                     EUROMOD is then off the law, which is a finding the project
                     exists to make (AF 151.81 vs the law's 151.80, the barème's
                     11 496 vs 11 497), so it is reported as its own success.
+                    Two more kinds, any amount apart (both since 30 Nov 2026):
+                    'confirmed' — the proposal equals the law's value a
+                    reviewer recorded for that parameter and year in
+                    eval.law_findings (EUROMOD keeps the 2013 LPT schedule
+                    where the 2021 Act charges more); 'mid_year' — EUROMOD
+                    kept its value while the proposal takes effect after
+                    1 January of the system year: a change during the year,
+                    which EUROMOD is to take in from now on (decision D-019).
 
 Value comparison never string-matches raw EUROMOD strings. Either side may be a
 raw value ("11496#y", the FYA average "(1766.92*10+1801.80*2)/12#m", the
@@ -167,6 +175,7 @@ def score_item(
     case: GoldenCase,
     item: ReviewItem,
     constants: Mapping[str, object] | None = None,
+    law_findings: Mapping[tuple[str, int], object] | None = None,
 ) -> CaseResult:
     """Score one case. `constants` feeds $-reference resolution in values_equal
     (casefolded constant name -> value in force for the case's country).
@@ -202,7 +211,7 @@ def score_item(
     _score_value(result, expected, proposed, on_basis, constants)
     _score_date(result, expected, item, proposed)
     _score_evidence(result, expected, item, proposed)
-    _score_critique(result, expected, item, proposed, on_basis, constants)
+    _score_critique(result, expected, item, proposed, on_basis, constants, law_findings)
     return result
 
 
@@ -269,7 +278,9 @@ def _score_evidence(result: CaseResult, expected, item: ReviewItem, proposed) ->
         result.vector_leg = ranked != {"fts"}
 
 
-def _score_critique(result: CaseResult, expected, item: ReviewItem, proposed, on_basis, constants) -> None:
+def _score_critique(
+    result: CaseResult, expected, item: ReviewItem, proposed, on_basis, constants, law_findings=None
+) -> None:
     if proposed is not None:
         critique = item.critique
         # Mechanical only: `extract_offsets` is set by the verbatim check in
@@ -289,7 +300,11 @@ def _score_critique(result: CaseResult, expected, item: ReviewItem, proposed, on
         # credited on routing, value or date; the evidence legs above keep
         # scoring, since they describe the rejected proposal itself.
         if result.value_correct is False and verbatim and result.critique_pass and expected.value is not None:
-            result.euromod_discrepancy = law_vs_euromod(on_basis, expected.value, item, constants)
+            result.euromod_discrepancy = (
+                law_vs_euromod(on_basis, expected.value, item, constants)
+                or _confirmed_law_value(on_basis, item, law_findings, constants)
+                or _mid_year_change(expected, item, proposed)
+            )
         if critique is not None and critique.verdict == "fail":
             result.rejected = True
             result.routing_correct = False
@@ -302,6 +317,33 @@ def _score_critique(result: CaseResult, expected, item: ReviewItem, proposed, on
         # wrong answer. It still scores False on value/date/citation, so keep
         # the flag to tell "refused to guess" apart from "guessed wrong".
         result.abstained = item.routing == Routing.NOT_FOUND
+
+
+def _confirmed_law_value(on_basis, item: ReviewItem, law_findings, constants) -> str | None:
+    """'confirmed' when the proposal is the law's value a reviewer recorded (eval.law_findings)."""
+    if not law_findings or item.as_of is None:
+        return None
+    law_value = law_findings.get((item.model_target, item.as_of.year))
+    if law_value is None:
+        return None
+    if isinstance(law_value, list):
+        law_value = [Bracket.model_validate(b) for b in law_value]
+    return "confirmed" if values_equal(on_basis, law_value, constants) else None
+
+
+def _mid_year_change(expected, item: ReviewItem, proposed) -> str | None:
+    """'mid_year' when EUROMOD kept its value and the proposal takes effect during the year.
+
+    Decision D-019 (30 Nov 2026): a change entering into force after 1 January
+    of the system year is proposed with its date and EUROMOD is to take it in.
+    EUROMOD holding the value from before the change is then not the workflow's
+    error (Irish PRSI rates rise every 1 October: S.I. No. 534 of 2024, reg. 4).
+    """
+    if expected.routing != Routing.UNCHANGED or proposed is None or proposed.valid_from is None or item.as_of is None:
+        return None
+    year = item.as_of.year
+    starts = proposed.valid_from
+    return "mid_year" if starts.year == year and (starts.month, starts.day) != (1, 1) else None
 
 
 def _held_unit(value: float) -> float | None:

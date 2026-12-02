@@ -3,12 +3,12 @@
 import re
 from datetime import date
 
-from nomoscope_workflow.heldvalue import _figure_pattern, held_figures
+from nomoscope_workflow.heldvalue import figure_pattern, held_figures
 from nomoscope_workflow.schema import Bracket, ParameterValue
 
 
 def _states(number: float, text: str) -> bool:
-    return re.search(_figure_pattern(number), text) is not None
+    return re.search(figure_pattern(number), text) is not None
 
 
 def test_an_amount_is_found_however_it_is_grouped():
@@ -30,8 +30,8 @@ def test_decimals_are_written_with_a_dot_or_a_comma():
 
 
 def test_a_short_figure_is_not_searched():
-    assert _figure_pattern(20) is None and _figure_pattern(1.5) is None
-    assert _figure_pattern(0) is None and _figure_pattern(225) is not None
+    assert figure_pattern(20) is None and figure_pattern(1.5) is None
+    assert figure_pattern(0) is None and figure_pattern(225) is not None
 
 
 def test_a_rate_is_searched_in_percent_and_a_schedule_by_each_figure():

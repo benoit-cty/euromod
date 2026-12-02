@@ -51,7 +51,10 @@ INSERT INTO jurisdictions (code, name, official_langs, metadata) VALUES
   ('LT', 'Lithuania',   '{lt}',       '{}'),
   ('ES', 'Spain',       '{es}',       '{"regional_note": "comunidades autonomas are child jurisdictions (ISO 3166-2 codes, parent_id = ES); see the rows below and ADR 0003"}'),
   ('IE', 'Ireland',     '{en,ga}',    '{}'),
-  ('BE', 'Belgium',     '{fr,nl,de}', '{"authenticity_note": "federal law is authentic in fr and nl (de for some texts)"}');
+  ('BE', 'Belgium',     '{fr,nl,de}', '{"authenticity_note": "federal law is authentic in fr and nl (de for some texts)"}'),
+  ('EE', 'Estonia',     '{et}',       '{}'),
+  ('FI', 'Finland',     '{fi,sv}',    '{"authenticity_note": "statutes are authentic in Finnish and Swedish; the adapter reads the Finnish text"}'),
+  ('IT', 'Italy',       '{it}',       '{}');
 
 -- Spain's autonomous communities: child jurisdictions of ES, ISO 3166-2 codes.
 -- A regional act is ingested under its community, so evidence retrieval can
@@ -92,4 +95,7 @@ INSERT INTO sources (jurisdiction_id, code, name, base_url, id_system, supports_
   ((SELECT id FROM jurisdictions WHERE code = 'IE'), 'IE-EISB',   'electronic Irish Statute Book',            'https://www.irishstatutebook.ie','eisb',           true,  false, 'skills/ie-eisb',       '{"note": "as-enacted text only; no consolidation and no query API. LRC Revised Acts do not cover the Taxes Consolidation Act 1997 at all (verified 2026-08-04)"}'),
   ((SELECT id FROM jurisdictions WHERE code = 'IE'), 'IE-LRC',    'Law Reform Commission, Revised Acts',      'https://revisedacts.lawreform.ie','eisb',          true,  false, 'skills/ie-eisb',       '{"note": "administrative consolidation of about 580 acts, one HTML page per act, current state only; a section is dated by its latest F-note. Covers the Social Welfare Consolidation Act 2005, not the Taxes Consolidation Act 1997"}'),
   ((SELECT id FROM jurisdictions WHERE code = 'IE'), 'IE-OIREACHTAS', 'Houses of the Oireachtas Open Data API', 'https://api.oireachtas.ie',    'oireachtas',     true,  false, 'skills/ie-eisb',       '{"note": "resolver only: act year/title -> actNo + statutebookURI (the eISB ELI). Serves no legal text."}'),
-  ((SELECT id FROM jurisdictions WHERE code = 'BE'), 'BE-JUSTEL', 'Justel / Moniteur belge',                  'https://www.ejustice.just.fgov.be','justel_numac',   false, false, 'skills/be-justel',     '{"note": "numac identifiers; ELI partially deployed"}');
+  ((SELECT id FROM jurisdictions WHERE code = 'BE'), 'BE-JUSTEL', 'Justel / Moniteur belge',                  'https://www.ejustice.just.fgov.be','justel_numac',   false, false, 'skills/be-justel',     '{"note": "numac identifiers; ELI partially deployed"}'),
+  ((SELECT id FROM jurisdictions WHERE code = 'EE'), 'EE-RT',     'Riigi Teataja',                            'https://www.riigiteataja.ee',    'rt_globaal_id',  false, true,  'skills/ee-rt',         '{"note": "official gazette; one XML per dated version (terviktekst), each with its validity start and end; keyless"}'),
+  ((SELECT id FROM jurisdictions WHERE code = 'FI'), 'FI-FINLEX', 'Finlex open data (consolidated statutes)', 'https://opendata.finlex.fi',     'finlex_akn',     true,  true,  'skills/fi-finlex',     '{"note": "Akoma Ntoso XML, one file per consolidated version (fin@YYYYNNNN = last amending statute); keyless, a User-Agent header is required; informational consolidation"}'),
+  ((SELECT id FROM jurisdictions WHERE code = 'IT'), 'IT-NORMATTIVA', 'Normattiva (open data)',               'https://www.normattiva.it',      'urn_nir',        true,  true,  'skills/it-normattiva', '{"note": "Akoma Ntoso XML, the text in force on any date; keyless, CC BY 4.0"}');

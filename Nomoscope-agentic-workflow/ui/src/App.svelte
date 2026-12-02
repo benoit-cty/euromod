@@ -103,7 +103,8 @@
       icon: 'chart',
       label: 'Evaluation',
       expert: true,
-      intro: 'How well the assistant scores against the golden set, by model and language.',
+      intro:
+        'How well the assistant scores, by model and language: on the golden set, a country benchmark or the panel.',
     },
     {
       id: 'impact',
@@ -159,7 +160,15 @@
     try {
       config = await api.getEnvConfig();
       if (config.db_error) error = `The database cannot be reached: ${config.db_error}`;
-      else await refresh();
+      else {
+        // Older than this code (a colleague pulled new code): say so and how to fix it,
+        // but still load what works — most pages do not need the missing pieces.
+        await refresh();
+        if (config.db_behind?.length)
+          error =
+            `The database is older than this version of the app; some pages may fail. ` +
+            `Run \`make upgrade\` in the repository (it applies ${config.db_behind.join(', ')}), then restart the app.`;
+      }
     } catch (e) {
       error = String(e);
     }
@@ -233,6 +242,13 @@
   function go(id) {
     tab = id;
     if (id === 'audit') loadDecisions().catch((e) => (error = String(e)));
+  }
+
+  // The Overview's library list opens one text in the Legislation page's reader.
+  let readerInstrument = $state(null);
+  function openInstrument(id) {
+    readerInstrument = id;
+    go('database');
   }
 
   // Jump from the Parameters page to a freshly created review item.
@@ -324,6 +340,7 @@
   userHint="Your database login: every decision and job is recorded under it."
   bind:error
   status={pendingCount ? `${pendingCount} proposal(s) waiting for review` : 'Ready'}
+  llmSettings={{ load: api.llmSettings, save: api.setLlmSettings }}
 >
   {#snippet tabs()}
     {#each PAGES.filter((p) => !p.expert) as p (p.id)}{@render navItem(p)}{/each}
@@ -379,6 +396,7 @@
         reviewer={config.reviewer}
         onnavigate={go}
         onexport={exportChanges}
+        onopeninstrument={openInstrument}
       />
     </main>
     {#if visited.review}
@@ -412,7 +430,12 @@
     {/if}
     {#if visited.database}
       <main class="single" hidden={tab !== 'database'}>
-        <DatabaseTab bind:this={dbTab} dbUrl={config.db_url} onchangedb={changeDb} />
+        <DatabaseTab
+          bind:this={dbTab}
+          bind:instrumentId={readerInstrument}
+          dbUrl={config.db_url}
+          onchangedb={changeDb}
+        />
       </main>
     {/if}
     {#if visited.ingest}

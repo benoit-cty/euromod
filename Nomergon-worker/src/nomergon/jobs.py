@@ -11,7 +11,7 @@ import sys
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -306,10 +306,18 @@ class EmbedPayload(_Payload):
         return argv + ["--progress-json", "--database-url", cfg.database_url]
 
 
+#: A country code, or a region of one (ES-AR).
+JurisdictionCode = Annotated[str, Field(pattern=r"^[A-Za-z]{2}(-[A-Za-z0-9]{1,3})?$")]
+
+
 class TranslatePayload(_Payload):
     model: str
     target_lang: str = "en"
     limit: int | None = Field(default=None, ge=1)
+    #: Only these countries' texts (a country includes its regions); None = every country.
+    jurisdictions: list[JurisdictionCode] | None = None
+    #: Texts sent to the model at once (a translation is almost all LLM wait).
+    concurrency: int = Field(default=1, ge=1, le=32)
     request_timeout: float = Field(default=120, ge=0)
     dry_run: bool = False
 
@@ -327,6 +335,10 @@ class TranslatePayload(_Payload):
         ]
         if self.limit is not None:
             argv += ["--limit", str(self.limit)]
+        for code in self.jurisdictions or ():
+            argv += ["--jurisdiction", code.upper()]
+        if self.concurrency > 1:
+            argv += ["--concurrency", str(self.concurrency)]
         if self.dry_run:
             argv.append("--dry-run")
         return argv + ["--database-url", cfg.database_url]

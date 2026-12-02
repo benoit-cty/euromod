@@ -17,8 +17,8 @@ from nomos_llm.providers import (
     prompt_budget_chars,
     run_agent,
 )
-from pydantic_ai.exceptions import UserError
-from tenacity import retry, retry_if_not_exception_type, stop_after_attempt, wait_random_exponential
+from pydantic_ai.exceptions import ModelHTTPError, UserError
+from tenacity import retry, retry_if_not_exception_type, wait_random_exponential
 
 from . import prompts
 from .schema import CritiqueFindings, ParameterRecord, ProposalDraft, RetrievalHit
@@ -42,9 +42,35 @@ def _fitted(model: str, step: str, before: list[RetrievalHit], after: list[Retri
 #: provider, a missing key or base URL: `get_model` raises ValueError, and
 #: pydantic-ai a UserError) will not fix itself — until 16 Nov 2026 it was
 #: retried three times with back-off before failing (code audit 4).
+def _provider_overloaded(exc: BaseException | None) -> bool:
+    """A rate limit or a server error: the provider's state, not the request's.
+
+    OpenRouter's in-band errors (HTTP 200 with an error body) arrive here with the status
+    they state (`nomos_llm.openrouter`), so a rate limit sent that way counts as one, and a
+    tool call the host could not parse (400) does not: it gets the 3 attempts of any other
+    failure, not 6 full prompts.
+    """
+    return isinstance(exc, ModelHTTPError) and (exc.status_code == 429 or exc.status_code >= 500)
+
+
+#: Attempts for a provider that is overloaded, against the 3 any other failure gets.
+#: Waits up to a minute each, so a run outlasts a few minutes of a rate-limited pool.
+OVERLOADED_ATTEMPTS = 6
+
+
+def _stop(state) -> bool:
+    exc = state.outcome.exception() if state.outcome else None
+    return state.attempt_number >= (OVERLOADED_ATTEMPTS if _provider_overloaded(exc) else 3)
+
+
+def _wait(state) -> float:
+    exc = state.outcome.exception() if state.outcome else None
+    return wait_random_exponential(min=1, max=60 if _provider_overloaded(exc) else 30)(state)
+
+
 _TRANSIENT = dict(
-    wait=wait_random_exponential(min=1, max=30),
-    stop=stop_after_attempt(3),
+    wait=_wait,
+    stop=_stop,
     retry=retry_if_not_exception_type((ValueError, KeyError, TypeError, UserError)),
     reraise=True,
 )
@@ -57,16 +83,17 @@ def propose_with_llm(
     as_of: date,
     hits: list[RetrievalHit],
     feedback: str | None = None,
+    withheld: list[RetrievalHit] | None = None,
 ) -> ProposalDraft:
     """Proposal step: structured output straight into the ProposalDraft schema."""
     budget = prompt_budget_chars(model)
     if budget is not None:
-        fixed = len(prompts.PROPOSAL_SYSTEM) + len(prompts.build_proposal_user(record, as_of, [], feedback))
+        fixed = len(prompts.PROPOSAL_SYSTEM) + len(prompts.build_proposal_user(record, as_of, [], feedback, withheld))
         hits = _fitted(model, "propose", hits, prompts.fit_hits(hits, budget - fixed))
     return run_agent(
         model,
         prompts.PROPOSAL_SYSTEM,
-        prompts.build_proposal_user(record, as_of, hits, feedback),
+        prompts.build_proposal_user(record, as_of, hits, feedback, withheld),
         output_type=ProposalDraft,
     )
 

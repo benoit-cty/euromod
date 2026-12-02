@@ -13,7 +13,15 @@ centred «SCHEDULE n» opens a schedule.
 Source id ``2007/si/142``. The text is as made: an S.I. amended or revoked
 later is not marked so here (eISB publishes no consolidation, and the Law
 Reform Commission revises very few S.I.s), which the version's
-``amendment_note`` records.
+``amendment_note`` records; the Legislation Directory's relations say what
+changed it (`directory.py`).
+
+What the S.I. says about itself before its provisions is kept (ADR 0007,
+`enabling.py`): who made it and so its norm level, the parent Act sections it
+is made under — one `implements` relation per section, from the day it comes
+into operation —, and the term its provisions go by («article 90» in the 1996
+PRSI regulations, «reg. 4» in most Regulations, «r.» in Rules), which the
+citation uses. The unit's identity (``reg_<n>``) does not change with the term.
 """
 
 from __future__ import annotations
@@ -24,6 +32,7 @@ from html.parser import HTMLParser
 
 from nomotheca_ingest.core.ir import (
     InstrumentIR,
+    InstrumentRelationIR,
     ParsedDoc,
     Snapshot,
     SourceRef,
@@ -33,6 +42,7 @@ from nomotheca_ingest.core.ir import (
     VersionStatus,
 )
 from nomotheca_ingest.core.text import UniqueCitations, month_names, pipe_rows
+from nomotheca_ingest.countries.ie import enabling as enabling_clause
 
 EISB_BASE = "https://www.irishstatutebook.ie"
 
@@ -41,6 +51,7 @@ _MONTHS = month_names(["en"])
 _VOID = frozenset({"img", "br", "hr", "col", "meta", "link", "input"})
 
 _TITLE_RE = re.compile(r"S\.I\. No\. \d+/\d{4}\s*-\s*(.+)")
+_IN_EXERCISE_RE = re.compile(r"\bin exercise of\b", re.IGNORECASE)
 _ENACTING_RE = re.compile(r"\bhereby\b[^.]{0,80}\b(?:follow|as follows)", re.IGNORECASE)
 _NUMBERED_RE = re.compile(r"^(\d{1,3}[A-Z]?)\.\s*(?=\S)")
 _SCHEDULE_RE = re.compile(r"^(?:(FIRST|SECOND|THIRD|FOURTH|FIFTH|SIXTH) )?SCHEDULE(?: (\d+[A-Z]?))?$")
@@ -64,6 +75,30 @@ def si_url(source_id: str) -> str:
 
 def si_eli(source_id: str) -> str:
     return f"{EISB_BASE}/eli/{source_id}"
+
+
+#: A register's «Reg.», «Art.», «Rule», «Para.», «Cl.» name a numbered provision, «Sch.» a schedule.
+_PROVISION_KINDS = {"reg", "regulation", "art", "article", "rule", "r", "para", "paragraph", "cl", "clause"}
+_SCHEDULE_KINDS = {"sch", "schedule"}
+
+
+def unit_national_id(si_id: str, kind: str, which: str) -> str | None:
+    """The national id of the unit «Reg. 15(2)» or «Sch. 2» names in an S.I.; None for a Part or Chapter.
+
+    A provision is ``<si>/reg_<n>`` whatever the S.I. calls it, so a register's
+    «Art. 17» finds the 1996 regulations' article 17.
+    """
+    number = re.match(r"\s*(\d{1,4}[A-Z]{0,3})", which)
+    key = kind.lower().rstrip(".")
+    if key.endswith("s") and key[:-1] in _PROVISION_KINDS | _SCHEDULE_KINDS:
+        key = key[:-1]  # «Regs.», «Arts.», «Schs.»
+    if number is None:
+        return None
+    if key in _PROVISION_KINDS:
+        return f"{si_id}/reg_{number.group(1)}"
+    if key in _SCHEDULE_KINDS:
+        return f"{si_id}/sched_{number.group(1)}"
+    return None
 
 
 class _Blocks(HTMLParser):
@@ -155,11 +190,6 @@ def _date(match: re.Match | None) -> date | None:
         return None
 
 
-def _kind(title: str) -> str:
-    """How the instrument's own provisions are cited."""
-    return "reg." if re.search(r"\bRegulations\b", title) else "art."
-
-
 def parse_si(payload: bytes, ref: SourceRef, snapshot: Snapshot) -> ParsedDoc:
     """Cut one statutory instrument into its numbered provisions and schedules."""
     match = _SI_ID_RE.match(ref.source_id)
@@ -192,6 +222,11 @@ def parse_si(payload: bytes, ref: SourceRef, snapshot: Snapshot) -> ParsedDoc:
         (i + 1 for i, (kind, text, _) in enumerate(blocks) if kind == "p" and _ENACTING_RE.search(text)),
         0,
     )
+    # The enabling clause: from the paragraph saying «in exercise of the
+    # powers» (its own, or the enacting one) to the enacting words.
+    preamble = [text for kind, text, _ in blocks[:start] if kind == "p"]
+    first = next((i for i, text in enumerate(preamble) if _IN_EXERCISE_RE.search(text)), max(len(preamble) - 1, 0))
+    enacting = " ".join(preamble[first:])
     units: list[tuple[str, str, list[str]]] = []  # (unit_type, label, lines)
     expected = 1
     in_schedule = False
@@ -242,9 +277,14 @@ def parse_si(payload: bytes, ref: SourceRef, snapshot: Snapshot) -> ParsedDoc:
     if not units:
         units = [("regulation", "1", [text if kind == "p" else "\n".join(text) for kind, text, _ in blocks[start:]])]
 
+    provisions_text = "\n".join("\n".join(lines) for unit_type, _, lines in units if unit_type != "schedule")
+    term = enabling_clause.provision_term(provisions_text, title)
+    abbreviation = enabling_clause.PROVISION_ABBREVIATION[term]
+    made_by = enabling_clause.maker(enacting) if enacting else None
+    parents = enabling_clause.enabling(enacting) if enacting else []
+
     citations = UniqueCitations()
     paths: set[str] = set()
-    abbreviation = _kind(title)
     ir_units: list[UnitIR] = []
     for ordinal, (unit_type, label, lines) in enumerate(units, start=1):
         content = "\n".join(lines).strip()
@@ -262,7 +302,7 @@ def parse_si(payload: bytes, ref: SourceRef, snapshot: Snapshot) -> ParsedDoc:
         paths.add(path)
         ir_units.append(
             UnitIR(
-                unit_type="schedule" if unit_type == "schedule" else "article",
+                unit_type="schedule" if unit_type == "schedule" else term,
                 path=path,
                 citation=citation,
                 ordinal=ordinal,
@@ -296,6 +336,41 @@ def parse_si(payload: bytes, ref: SourceRef, snapshot: Snapshot) -> ParsedDoc:
         adoption_date=made,
         publication_date=made,
         units=ir_units,
-        metadata={"si_number": number, "si_year": str(year), "as_made": True},
+        metadata={
+            "si_number": number,
+            "si_year": str(year),
+            "as_made": True,
+            "made_by": made_by,
+            "norm_level": enabling_clause.norm_level(made_by).value,
+            "provision_term": term,
+            "enabling": [
+                {"act": parent.act, "national_id": parent.national_id, "provisions": parent.provisions}
+                for parent in parents
+            ],
+        },
     )
-    return ParsedDoc(ref=ref, instruments=[instrument], metadata={"provisions": len(ir_units), "as_made": True})
+    relations = [
+        InstrumentRelationIR(
+            relation_type="implements",
+            from_ref=ref.source_id,
+            to_ref=parent.national_id,
+            to_title=None if parent.national_id else parent.act,
+            to_unit=f"{parent.national_id}/section/{provision}" if parent.national_id and provision else None,
+            to_provision=f"section/{provision}" if provision and not parent.national_id else None,
+            effective_date=valid_from,
+            metadata={
+                "source": "enabling words",
+                "act": parent.act,
+                "provision": f"s. {provision}" if provision else None,
+                "made_by": made_by,
+            },
+        )
+        for parent in parents
+        for provision in (parent.provisions or [None])
+    ]
+    return ParsedDoc(
+        ref=ref,
+        instruments=[instrument],
+        relations=relations,
+        metadata={"provisions": len(ir_units), "as_made": True},
+    )

@@ -41,9 +41,18 @@ export const COUNTRY_SOURCES = {
   },
   LT: { lang: 'Lithuanian', portals: ['e-tar.lt (Teisės aktų registras)', 'e-seimas.lrs.lt'] },
   BE: { lang: 'French and Dutch', portals: ['ejustice.just.fgov.be (Moniteur belge / Belgisch Staatsblad)'] },
+  EE: { lang: 'Estonian', portals: ['riigiteataja.ee (Riigi Teataja: acts and regulations, consolidated texts)'] },
+  FI: { lang: 'Finnish', portals: ['finlex.fi (statutes and decrees, as enacted and consolidated)'] },
+  IT: {
+    lang: 'Italian',
+    portals: [
+      'normattiva.it (State acts as amended)',
+      'gazzettaufficiale.it (Gazzetta Ufficiale: ministerial decrees Normattiva does not hold)',
+    ],
+  },
 };
 
-const LAW_LANG = { FR: 'fr', ES: 'es', NL: 'nl', IE: 'en', LT: 'lt', BE: 'fr' };
+const LAW_LANG = { FR: 'fr', ES: 'es', NL: 'nl', IE: 'en', LT: 'lt', BE: 'fr', EE: 'et', FI: 'fi', IT: 'it' };
 
 const TEMPORAL_BASIS = {
   in_force: (year) =>
