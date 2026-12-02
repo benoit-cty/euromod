@@ -163,7 +163,7 @@ def test_propose_trims_hits_to_the_model_window(monkeypatch):
 
 def test_an_overloaded_provider_is_retried_longer_than_other_failures():
     # 1 Dec 2026 MiniMax panel: a third of the cases ended on OpenRouter's upstream rate
-    # limit, as a 429 or as a 200 with an error body and no choices.
+    # limit. A tool call the host could not parse arrives as a 400 and is not retried longer.
     from nomoscope_workflow import llm
     from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior
     from tenacity import retry
@@ -171,7 +171,7 @@ def test_an_overloaded_provider_is_retried_longer_than_other_failures():
     failures = {
         "rate limit": ModelHTTPError(429, "minimax/minimax-m2.7", {"code": 429}),
         "server error": ModelHTTPError(502, "minimax/minimax-m2.7", None),
-        "empty answer": UnexpectedModelBehavior("Invalid response from openrouter chat completions endpoint"),
+        "tool call not parsed": ModelHTTPError(400, "minimax/minimax-m2.7", {"message": "Failed to call a function"}),
         "output validation": UnexpectedModelBehavior("Exceeded maximum retries (1) for output validation"),
         "bad request": ModelHTTPError(400, "minimax/minimax-m2.7", None),
     }
@@ -189,7 +189,7 @@ def test_an_overloaded_provider_is_retried_longer_than_other_failures():
     assert calls == {
         "rate limit": patient,
         "server error": patient,
-        "empty answer": patient,
+        "tool call not parsed": 3,
         "output validation": 3,
         "bad request": 3,
     }

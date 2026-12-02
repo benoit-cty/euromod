@@ -17,7 +17,7 @@ from nomos_llm.providers import (
     prompt_budget_chars,
     run_agent,
 )
-from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior, UserError
+from pydantic_ai.exceptions import ModelHTTPError, UserError
 from tenacity import retry, retry_if_not_exception_type, wait_random_exponential
 
 from . import prompts
@@ -43,15 +43,14 @@ def _fitted(model: str, step: str, before: list[RetrievalHit], after: list[Retri
 #: pydantic-ai a UserError) will not fix itself — until 16 Nov 2026 it was
 #: retried three times with back-off before failing (code audit 4).
 def _provider_overloaded(exc: BaseException | None) -> bool:
-    """A rate limit, a server error or an empty answer: the provider's state, not the request's.
+    """A rate limit or a server error: the provider's state, not the request's.
 
-    OpenRouter also answers an upstream failure with HTTP 200 and an error body, which the
-    SDK cannot read as a completion and never retries («Invalid response … choices Input
-    should be a valid list»): 82 of 500 cases of the 1 Dec 2026 MiniMax panel ended on it.
+    OpenRouter's in-band errors (HTTP 200 with an error body) arrive here with the status
+    they state (`nomos_llm.openrouter`), so a rate limit sent that way counts as one, and a
+    tool call the host could not parse (400) does not: it gets the 3 attempts of any other
+    failure, not 6 full prompts.
     """
-    if isinstance(exc, ModelHTTPError):
-        return exc.status_code == 429 or exc.status_code >= 500
-    return isinstance(exc, UnexpectedModelBehavior) and str(exc).startswith("Invalid response from")
+    return isinstance(exc, ModelHTTPError) and (exc.status_code == 429 or exc.status_code >= 500)
 
 
 #: Attempts for a provider that is overloaded, against the 3 any other failure gets.

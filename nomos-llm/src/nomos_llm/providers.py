@@ -329,10 +329,15 @@ def get_model(model: str):
             return OpenAIResponsesModel(deployment, provider=AzureProvider())
         return OpenAIChatModel(deployment, provider=AzureProvider())
     if provider == "openrouter":
+        import httpx2
         from pydantic_ai.models.openai import OpenAIChatModel
         from pydantic_ai.providers.openrouter import OpenRouterProvider
 
-        routed = OpenRouterProvider()
+        from .openrouter import RecoveringTransport
+
+        # OpenAI's default timeouts, as pydantic-ai sets them for a client it builds.
+        http = httpx2.AsyncClient(timeout=httpx2.Timeout(600, connect=5), transport=RecoveringTransport())
+        routed = OpenRouterProvider(http_client=http)
         client = routed.client.with_options(max_retries=OPENROUTER_MAX_RETRIES)
         return OpenAIChatModel(name, provider=OpenRouterProvider(openai_client=client))
     if provider == "together":
