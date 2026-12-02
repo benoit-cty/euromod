@@ -124,6 +124,23 @@ def _split_word_pattern(extract: str) -> str:
     return r"\s+".join(parts)
 
 
+#: Where `closest_passage` tries a quote-sized window when the whole chunk aligns too
+#: widely: every 16 characters, so a chunk of a few thousand is a few hundred tries.
+_WINDOW_STEP = 16
+
+
+def _matched_span(text: str, extract: str, offset: int) -> tuple[int, int] | None:
+    """First to last stretch of 6+ characters `extract` shares with `text`, if dense enough."""
+    matcher = difflib.SequenceMatcher(None, text, extract, autojunk=False)
+    blocks = [b for b in matcher.get_matching_blocks() if b.size >= 6]
+    if sum(b.size for b in blocks) < len(extract) / 2:
+        return None
+    start, end = blocks[0].a, blocks[-1].a + blocks[-1].size
+    if end - start > 2 * len(extract) + 100:
+        return None
+    return offset + start, offset + end
+
+
 def closest_passage(content: str, extract: str) -> str | None:
     """The passage of a chunk that a non-verbatim extract was trying to quote.
 
@@ -136,13 +153,26 @@ def closest_passage(content: str, extract: str) -> str | None:
     """
     if not extract.strip():
         return None
-    matcher = difflib.SequenceMatcher(None, content, extract, autojunk=False)
-    blocks = [b for b in matcher.get_matching_blocks() if b.size >= 6]
-    if sum(b.size for b in blocks) < len(extract) / 2:
-        return None
-    start, end = blocks[0].a, blocks[-1].a + blocks[-1].size
-    if end - start > 2 * len(extract) + 100:
-        return None
+    span = _matched_span(content, extract, 0)
+    if span is None:
+        # A list whose items repeat the same words (LT Law on cash social assistance
+        # art. 14: «bendrai gyvenančių asmenų» in items 1) to 3)) aligns the quote
+        # across all of them, too wide to be a hint: the 1 Dec 2026 MiniMax panel got
+        # no hint for a one-letter misquote of item 3) and repeated it three times.
+        # Then align again within the quote-sized window that shares the most with
+        # it — not around the longest shared stretch, which is the wording every item
+        # repeats and pointed at item 2).
+        size = len(extract) + 50
+        best, offset = 0, 0
+        for at in range(0, max(1, len(content) - len(extract) + 1), _WINDOW_STEP):
+            window = difflib.SequenceMatcher(None, content[at : at + size], extract, autojunk=False)
+            shared = sum(b.size for b in window.get_matching_blocks() if b.size >= 6)
+            if shared > best:
+                best, offset = shared, at
+        span = _matched_span(content[offset : offset + size], extract, offset)
+        if span is None:
+            return None
+    start, end = span
     while start > 0 and not content[start - 1].isspace():
         start -= 1
     while end < len(content) and not content[end].isspace():

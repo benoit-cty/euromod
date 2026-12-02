@@ -38,6 +38,65 @@ def test_a_tidied_quote_is_answered_with_the_passage_it_tried_to_quote():
     assert hint.startswith("the cited chunk reads: «2° Sont assujetties à la contribution au taux")
 
 
+#: LT Law on cash social assistance art. 14, as stored in the chunk the 1 Dec 2026 run cited:
+#: items 1) to 3) of part 3 repeat the same words.
+LT_ITEMS = (
+    "9 straipsnis. Socialinės pašalpos dydis\n"
+    "1. Socialinės pašalpos dydis vienam gyvenančiam asmeniui, turinčiam teisę ją gauti, sudaro:\n"
+    "\n"
+    "1) skirtumą tarp 1,4 valstybės remiamų pajamų dydžio vienam gyvenančiam asmeniui ir vidutinių vieno "
+    "gyvenančio asmens pajamų per mėnesį – kai socialinė pašalpa mokama ne ilgiau kaip 6 mėnesius;\n"
+    "\n"
+    "2) skirtumą tarp 1,2 valstybės remiamų pajamų dydžio vienam gyvenančiam asmeniui ir vidutinių vieno "
+    "gyvenančio asmens pajamų per mėnesį – kai socialinė pašalpa mokama nuo 6 iki 12 mėnesių;\n"
+    "\n"
+    "3) skirtumą tarp 1,1 valstybės remiamų pajamų dydžio vienam gyvenančiam asmeniui ir vidutinių vieno "
+    "gyvenančio asmens pajamų per mėnesį – kai socialinė pašalpa mokama ilgiau kaip 12 mėnesių.\n"
+    "\n"
+    "2. Šio straipsnio 1 dalyje nustatyti socialinės pašalpos mokėjimo laikotarpiai skaičiuojami sudedant"
+    " visus laikotarpius, kuriais buvo mokama socialinė pašalpa. Jeigu dėl socialinės pašalpos asmuo krei"
+    "piasi praėjus ne mažiau kaip 6 mėnesiams nuo paskutinio jos gavimo laikotarpio, šio straipsnio 1 dal"
+    "yje numatyti socialinės pašalpos mokėjimo laikotarpiai pradedami skaičiuoti iš naujo nuo mėnesio, už"
+    " kurį mokama socialinė pašalpa, pirmos dienos.\n"
+    "\n"
+    "3. Socialinės pašalpos dydis bendrai gyvenantiems asmenims, turintiems teisę ją gauti, taip pat ir t"
+    "ais atvejais, kai socialinė pašalpa skiriama tik vaikui (įvaikiui) ar vaikams (įvaikiams), įskaitant"
+    " pilnamečius vaikus (įvaikius), kai jie mokosi pagal bendrojo ugdymo programą ir laikotarpiu nuo ben"
+    "drojo ugdymo programos baigimo dienos iki tų pačių metų rugsėjo 1 dienos, sudaro:\n"
+    "\n"
+    "1) pirmam bendrai gyvenančiam asmeniui – skirtumą tarp 1,1 valstybės remiamų pajamų dydžio vienam iš"
+    " bendrai gyvenančių asmenų ir vidutinių bendrai gyvenančių asmenų pajamų vienam iš bendrai gyvenanči"
+    "ų asmenų per mėnesį;\n"
+    "\n"
+    "2) antram bendrai gyvenančiam asmeniui – 90 procentų skirtumo tarp 1,1 valstybės remiamų pajamų dydž"
+    "io vienam iš bendrai gyvenančių asmenų ir vidutinių bendrai gyvenančių asmenų pajamų vienam iš bendr"
+    "ai gyvenančių asmenų per mėnesį;\n"
+    "\n"
+    "3) trečiam ir paskesniems bendrai gyvenantiems asmenims – 70 procentų skirtumo tarp 1,1\xa0valstybės re"
+    "miamų pajamų dydžio vienam iš bendrai gyvenančių asmenų ir vidutinių bendrai gyvenančių asmenų pajam"
+    "ų vienam iš bendrai gyvenančių asmenų per mėnesį. \n"
+    "\n"
+    "\xa0Straipsnio pakeitimai:\n"
+    "Nr. XII-329, 2013-05-16, Žin., 2013, Nr. 57-2861 (2013-06-01)\n"
+    "Straipsnio pakeitimai:\n"
+    "Nr. XIII-2883, 2020-05-07, paskelbta TAR 2020-05-20, i. k. 2020-10665"
+)
+
+
+def test_a_misquoted_list_item_is_answered_with_that_item_not_its_neighbour():
+    """1 Dec 2026 MiniMax panel, LT $bsa00_scale_coef3: «paskesniams» for «paskesniems»
+    got no hint, because the quote aligned across all three items, and was repeated
+    three times."""
+    misquote = (
+        "3) trečiam ir paskesniams bendrai gyvenantiems asmenims – 70 procentų skirtumo tarp 1,1 valstybės "
+        "remiamų pajamų dydžio vienam iš bendrai gyvenančių asmenų ir vidutinių bendrai gyvenančių asmenų "
+        "pajamų vienam iš bendrai gyvenančių asmenų per mėnesį."
+    )
+    passage = closest_passage(LT_ITEMS, misquote)
+    assert passage is not None
+    assert passage.startswith("3) trečiam ir paskesniems") and passage.endswith("per mėnesį.")
+
+
 def test_a_paraphrased_operand_gets_the_same_hint():
     hits = [_hit(chunk_id="akw", content=AKW_TEXT)]
     draft = _derived(
