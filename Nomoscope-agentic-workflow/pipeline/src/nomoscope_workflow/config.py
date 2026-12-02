@@ -62,6 +62,11 @@ class WorkflowConfig:
     #: can turn on (`focus.critique_hits`) instead of the whole retrieval:
     #: about a third of the text. An experiment like `first_pass_k`.
     critique_focus: bool = False
+    #: True (the default): a structured answer is read for what it says
+    #: (`schema.LenientOutput`: `"null"` is no value, an unknown key is dropped)
+    #: instead of being asked for again with the whole prompt. False restores the
+    #: strict reading of agent 0.9.x, for a comparison run.
+    lenient_output: bool = True
     phoenix_endpoint: str = ""
     phoenix_project: str = ""
     phoenix_database_url: str = ""  # phoenix DB in the same Postgres (impact reports)
@@ -91,6 +96,7 @@ RUN_SETTINGS = (
     "first_pass_k",
     "critic_on_refused",
     "critique_focus",
+    "lenient_output",
     "embedding_model_id",
     "scout",
     "scout_max_rounds",
@@ -129,6 +135,7 @@ def load_config() -> WorkflowConfig:
         first_pass_k=max(0, int(_env("WORKFLOW_FIRST_PASS_K", "0"))),
         critic_on_refused=_flag("WORKFLOW_CRITIC_ON_REFUSED"),
         critique_focus=_flag("WORKFLOW_CRITIQUE_FOCUS"),
+        lenient_output=_flag("WORKFLOW_LENIENT_OUTPUT", default=True),
         phoenix_endpoint=_env("PHOENIX_COLLECTOR_ENDPOINT", "http://localhost:6006"),
         phoenix_project=_env("PHOENIX_PROJECT_NAME", "nomoscope-agentic-workflow"),
         phoenix_database_url=_env("PHOENIX_DATABASE_URL", database_url.rsplit("/", 1)[0] + "/phoenix"),

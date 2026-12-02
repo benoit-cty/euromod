@@ -308,6 +308,16 @@ def _whole_date(text: str, end: bool) -> str:
     return date(year, month, day).isoformat()
 
 
+#: Whether `LenientOutput` reads leniently: `WorkflowConfig.lenient_output`, set
+#: for the process by `pipeline.step_context` (`WORKFLOW_LENIENT_OUTPUT=false`
+#: turns it off, so a comparison run can measure what it saves).
+_lenient = {"on": True}
+
+
+def set_lenient_output(on: bool) -> None:
+    _lenient["on"] = bool(on)
+
+
 class LenientOutput(BaseModel):
     """An LLM output read for what it says, not refused for how it spells "nothing".
 
@@ -334,7 +344,7 @@ class LenientOutput(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _read_leniently(cls, data):
-        if not isinstance(data, dict):
+        if not _lenient["on"] or not isinstance(data, dict):
             return data
         cleaned = {}
         for key, value in data.items():

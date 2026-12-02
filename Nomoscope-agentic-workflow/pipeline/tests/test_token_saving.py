@@ -209,3 +209,21 @@ def test_the_critic_reads_the_focused_extracts_only_when_the_setting_is_on(ctx, 
         assert "hits" not in out  # the state keeps every hit either way
     assert seen[0] == [h.chunk_id for h in hits]
     assert "cited" in seen[1] and "tail" not in seen[1] and "other" not in seen[1] and len(seen[1]) < len(hits)
+
+
+def test_the_strict_reading_of_agent_0_9_can_be_restored_for_a_comparison_run(monkeypatch):
+    from nomoscope_workflow import schema
+    from nomoscope_workflow.config import RUN_SETTINGS, load_config
+
+    monkeypatch.setenv("WORKFLOW_LENIENT_OUTPUT", "false")
+    cfg = load_config()
+    assert cfg.lenient_output is False and "lenient_output" in RUN_SETTINGS
+    pipeline.step_context(cfg, None)
+    try:
+        with pytest.raises(ValidationError):
+            ProposalDraft.model_validate({"found": True, "valid_from": "null"})
+        with pytest.raises(ValidationError):
+            ProposalDraft.model_validate({"found": True, "value": 1.0})
+    finally:
+        schema.set_lenient_output(True)
+    assert ProposalDraft.model_validate({"found": True, "valid_from": "null"}).valid_from is None

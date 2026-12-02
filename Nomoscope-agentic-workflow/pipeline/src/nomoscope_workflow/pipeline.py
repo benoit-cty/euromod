@@ -75,6 +75,7 @@ from .schema import (
     SourceType,
     TemporalBasis,
     income_year_for,
+    set_lenient_output,
 )
 from .temporal import (
     _consolidated_in_force,
@@ -238,6 +239,7 @@ class StepContext:
 
 def step_context(cfg: WorkflowConfig, tracer: Tracer) -> StepContext:
     """The production wiring: the LLM named by cfg, or the key-less mock."""
+    set_lenient_output(cfg.lenient_output)
     if cfg.model.startswith("mock"):
         return StepContext(
             cfg=cfg,
