@@ -49,6 +49,9 @@ INSTRUCTIONS = (
     "- get_research_prompt(model_target, year) returns the full brief for one parameter: read it before researching.\n"
     "- search_legislation finds the texts; pass as_of (YYYY-MM-DD) for the version in force that day, and search in "
     "the law's language as well as in English. Texts are a selection, not the whole statute book.\n"
+    "- When you cite a text, link it: [citation](source_url), with the source_url of the result. If it is null, give "
+    "the citation without a link; never write a URL yourself. The page may have changed since: content is what "
+    "Nómos holds, validity the period it applies to.\n"
     "- submit_finding records a value you found as a proposal under the user's name. Ask the user before calling it. "
     "It needs a chunk_id from search_legislation and a quote copied exactly from that chunk's content; a human "
     "reviewer still accepts or rejects the proposal in the review application.\n"
@@ -121,7 +124,8 @@ def search_legislation(
     retrieved. Omit languages to search every stored language; pass ["en"] to
     search English translations only, or a country's official language for
     authoritative text. A result's ``chunk_id`` and ``content`` are what
-    ``submit_finding`` cites.
+    ``submit_finding`` cites; ``source_url`` is the text's public page, to
+    link when you name it (null when there is none).
     """
     login = _login(ctx)
     with login.connect(read_only=True) as conn:
@@ -157,7 +161,8 @@ def search_legislation(
 def get_legislation_chunk(chunk_id: str, ctx: Context | None = None) -> dict:
     """Get an exact citable chunk and its provenance by its database UUID.
 
-    Use it to copy a quote exactly before ``submit_finding``.
+    Use it to copy a quote exactly before ``submit_finding``. ``source_url``
+    is the text's public page, or null.
     """
     with _login(ctx).connect(read_only=True) as conn:
         hit = fetch_chunk(conn, chunk_id)

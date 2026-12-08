@@ -117,6 +117,11 @@ starts with `group:`, for example `group:FR:tinkt_fr:tin_schedule`;
 
 > Search the Nómos library for the amount of the RSA in force on 1 July 2025.
 
+Claude links each text it cites to its page on the official portal (Légifrance,
+BOE, the Irish Statute Book, e-TAR, wetten.nl …), so you can check it in your
+browser. A document that was uploaded as a file has no link. Some portals show
+only the current text: compare the dates when the page and the quote differ.
+
 **Submit what it found.**
 
 > Submit it.

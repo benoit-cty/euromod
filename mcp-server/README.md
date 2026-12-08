@@ -18,6 +18,8 @@ How it fits into Nómos and what it may write: [ARCHITECTURE.md](ARCHITECTURE.md
 - `search_legislation`: bounded search over citable chunks, with country,
   point-in-time and language filters. `hybrid` is the default mode.
 - `get_legislation_chunk`: one chunk by UUID.
+  Both give `source_url`, the text's page on the official portal, in the version
+  quoted where the portal serves past versions (`links.py`); null for an uploaded file.
 - `list_parameters`: parameters of a country for a system year; `review` narrows
   to `not_found`, `provisional`, `never_run`, `to_review`, `reviewed` or a routing.
 - `get_research_prompt`: the brief for one `euromod://…` or `group:<id>` target.

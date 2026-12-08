@@ -5,10 +5,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 
 from psycopg import Connection
 from psycopg.rows import dict_row
+
+from .links import TEXT_IDS_SQL, TextIds, public_url
 
 SearchMode = Literal["hybrid", "full_text", "vector"]
 
@@ -26,6 +28,7 @@ class SearchHit:
     validity: str
     version_status: str
     source_trust_class: str
+    source_url: str | None
     context_header: str
     content: str
     score: float
@@ -43,11 +46,12 @@ DEFAULT_MODEL_SQL = "SELECT id FROM embedding_models WHERE is_default ORDER BY i
 # hybrid search the workflow, the eval and the review UI use too: live version
 # on as_of, Country Reports (trust class 'context') excluded, OR-of-terms FTS,
 # RRF plus the vector top-3 slot, vector leg ranked over the filtered set.
-_SEARCH_SQL = """
+_SEARCH_SQL = f"""
 SELECT ch.id::text AS chunk_id, t.version_id::text AS version_id, ch.seq AS sequence,
        j.code AS country, u.citation, i.title, t.lang AS language,
        t.authenticity, v.validity::text, v.version_status, i.source_trust_class,
        ch.context_header, ch.content,
+       {TEXT_IDS_SQL} AS text_ids,
        s.score,
        s.fts_rank AS full_text_rank,
        s.fts_score AS full_text_score,
@@ -67,6 +71,12 @@ JOIN instruments i         ON i.id = u.instrument_id
 JOIN jurisdictions j       ON j.id = i.jurisdiction_id
 ORDER BY s.score DESC, s.chunk_id
 """
+
+
+def _hit(row: dict[str, Any]) -> SearchHit:
+    """A result row, with the ids of its text turned into the page a reader can open."""
+    ids = TextIds(**row.pop("text_ids"))
+    return SearchHit(**row, source_url=public_url(ids))
 
 
 def default_model_id(conn: Connection) -> int:
@@ -115,7 +125,7 @@ def search(
     }
     with conn.cursor(row_factory=dict_row) as cursor:
         cursor.execute(_SEARCH_SQL, params)
-        hits = [SearchHit(**row) for row in cursor.fetchall()]
+        hits = [_hit(row) for row in cursor.fetchall()]
 
     deduplicated: list[SearchHit] = []
     seen_versions: set[tuple[str, int]] = set()
@@ -132,11 +142,12 @@ def search(
 
 def get_chunk(conn: Connection, chunk_id: str) -> SearchHit | None:
     """Fetch one citable chunk and its provenance without running a search."""
-    query = """
+    query = f"""
         SELECT c.id::text AS chunk_id, t.version_id::text AS version_id,
                c.seq AS sequence, j.code AS country, u.citation, i.title,
                t.lang AS language, t.authenticity, v.validity::text,
                v.version_status, i.source_trust_class, c.context_header, c.content,
+               {TEXT_IDS_SQL} AS text_ids,
                0.0::float8 AS score, NULL::bigint AS full_text_rank,
                NULL::float8 AS full_text_score, 0.0::float8 AS full_text_contribution,
                NULL::bigint AS vector_rank, NULL::float8 AS vector_distance,
@@ -152,4 +163,4 @@ def get_chunk(conn: Connection, chunk_id: str) -> SearchHit | None:
     with conn.cursor(row_factory=dict_row) as cursor:
         cursor.execute(query, {"chunk_id": chunk_id})
         row = cursor.fetchone()
-        return SearchHit(**row) if row else None
+        return _hit(row) if row else None
