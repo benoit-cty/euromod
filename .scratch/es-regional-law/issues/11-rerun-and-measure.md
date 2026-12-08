@@ -29,6 +29,6 @@ Then compare:
 ## 3. Clean-up
 
 - Delete agents' `MISTAKE` rows, and the Balearic Ley 1/2014 (`BOE-A-2014-3754`, assistance dogs). There is no delete command; it needs SQL by the owner, cascading from the instrument to its units, versions, texts, chunks and embeddings. Write it carefully and run it in a transaction.
-- Close `.scratch/es-autonomous-communities/issues/06` if the BOE daily-gazette fallback is confirmed to work.
+- The regional golden cases that expect `not_found` are decided in issue 12, not here.
 
 ## Answer

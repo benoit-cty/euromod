@@ -7,13 +7,10 @@ what a locked-down workstation or a RHEL server allows.
 
 ## What differs from Docker
 
-| | Docker | Podman |
-|---|---|---|
-| Compose tool | `docker compose` | `podman-compose` |
-| GPU worker | service `worker`, profile `gpu` (device reservation) | service `worker-cdi`, profile `gpu-cdi` (CDI device `nvidia.com/gpu=all`) |
-| Worker container | `nomergon-worker` | `nomergon-worker-cdi` |
-| CPU worker | `worker-cpu`, profile `cpu` | the same |
-| Restart after reboot | the Docker daemon | `podman-restart.service` (see below) |
+The compose tool, the GPU worker's service, profile and container name, and how
+containers come back after a reboot. The table is in [docker.md](docker.md); on
+Podman the GPU worker is the service `worker-cdi` (profile `gpu-cdi`, container
+`nomergon-worker-cdi`).
 
 The compose file already carries what Podman needs and Docker ignores: fully
 qualified image names (`docker.io/pgvector/pgvector:pg17`, so no short-name prompt),
@@ -22,7 +19,7 @@ GPU worker.
 
 Podman keeps its own images, containers and volumes: a database created under
 Docker is **not** visible to Podman. To move one, back it up under Docker and
-restore it under Podman (README, *Backup and restore*).
+restore it under Podman ([backup.md](backup.md)).
 
 ## Install
 
@@ -83,32 +80,27 @@ The Makefile picks Podman when it is installed, else Docker; force one with
 cp .env.example .env          # the worker's keys, as with Docker
 make up-gpu                   # = podman-compose --profile gpu-cdi up -d --build
 make up-cpu                   # = podman-compose --profile cpu up -d --build
-make init-db                  # once: params and eval schemas
+                              # both also bring the database up to the checkout (make upgrade)
 make update COUNTRY=FR YEAR=2025
 make status / make jobs / make logs / make down
 ```
 
-Do not run the two stacks at
-once: they publish the same ports (5434, 5050, 6006, 4317).
+Do not run the two stacks at once: they publish the same ports (5434, 5050, 6006,
+4317, and SearXNG on 127.0.0.1:8888).
+
+Editing `.env` needs no restart: the worker re-reads the file for every job. Only
+the `WORKER_*` settings (except `WORKER_MODELS`) and the database URLs need
+`make worker-restart`; a code change needs `make worker-update`. Both recreate the
+worker alone (`--no-deps`): a plain `up -d` of the worker may restart Postgres and
+kill a running job.
 
 The desktop apps (`make ui`, `make rag-ui`), pgAdmin (http://localhost:5050) and
 Phoenix (http://localhost:6006) work unchanged: they only talk to
 `localhost:5434` and `localhost:6006`.
 
-## Docker commands, translated
+## Docker commands
 
-| Docker (older notes, [docker.md](docker.md)) | Podman |
-|---|---|
-| `docker compose --profile gpu up -d` | `podman-compose --profile gpu-cdi up -d` |
-| `docker compose exec worker nomergon …` | `podman exec nomergon-worker-cdi /app/.venv/bin/nomergon …` (or `make` targets) |
-| `docker compose --profile gpu up -d --no-deps worker` (after editing `.env`) | `podman-compose --profile gpu-cdi up -d --no-deps --force-recreate worker-cdi` |
-| `docker exec -i nomotheca-legislation-db psql -U jrc -d legislation` | `podman exec -i nomotheca-legislation-db psql -U jrc -d legislation` |
-| `docker compose logs -f worker` | `podman logs -f nomergon-worker-cdi` |
-| `docker volume ls \| grep pgdata` | `podman volume ls \| grep pgdata` (same `euromod_pgdata` name) |
-| `docker compose down -v` | `podman-compose down -v` — same warning: it deletes the database |
-
-As with Docker, recreate only the worker after editing `.env` (`--no-deps`): a plain
-`up -d` of the worker may restart Postgres and kill a running job.
+The Podman ↔ Docker translation table is in [docker.md](docker.md).
 
 ## Restart after a reboot
 
@@ -120,16 +112,9 @@ systemctl --user enable --now podman-restart.service
 loginctl enable-linger "$USER"     # start them at boot, before you log in
 ```
 
-## Restore backup
+## Backup and restore
 
-```sh
-podman exec -i nomotheca-legislation-db pg_restore -U jrc -d legislation --clean --if-exists < ../backups/legislation_$(date +%Y%m%d).dump
-podman stop nomoscope-phoenix
-podman exec -i nomotheca-legislation-db psql -U jrc -d postgres -c "DROP DATABASE IF EXISTS phoenix;"
-podman exec -i nomotheca-legislation-db psql -U jrc -d postgres -c "CREATE DATABASE phoenix OWNER jrc;"
-podman exec -i nomotheca-legislation-db pg_restore -U jrc -d phoenix < ../backups/phoenix_$(date +%Y%m%d).dump
-podman start nomoscope-phoenix
-```
+See [backup.md](backup.md).
 
 ## Troubleshooting
 

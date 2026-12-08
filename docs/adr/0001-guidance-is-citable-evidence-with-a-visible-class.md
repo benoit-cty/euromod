@@ -34,3 +34,7 @@ Accept is not blocked by that finding.
   guidance). "Other" deliberately never grants evidence-level trust.
 - The evaluation pipeline can count guidance-only acceptances per language and model, which is
   the data on which the equal-ranking choice should be revisited.
+
+*Amended 3 Nov 2026:* the evidence class was extended by
+[ADR 0006](0006-collective-agreements-are-evidence.md): a collective agreement that sets a
+rate is evidence, like the law.

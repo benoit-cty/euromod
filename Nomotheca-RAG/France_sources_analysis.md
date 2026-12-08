@@ -1,6 +1,6 @@
-# Harvesting Legislation — Source Strategy (FR pilot, LF2025 / LF2026)
+# France — legislation sources
 
-*Companion to [`11_database-model.md`](11_database-model.md). Question: where does the fetch skill get legal text from? Scope for the pilot: the French fiscal law relevant to the previous year (LF2025) and the current year (LF2026), designed so the same pattern extends to the other pilot countries. All findings below were verified hands-on on 2026-07-08.*
+*Companion to [`11_database-model.md`](11_database-model.md). Sections 1 and 2 are the source study of 8 July 2026, kept because they explain why the adapter reads what it reads. Section 3 says what the adapter does today; where the two differ, section 3 is right.*
 
 ---
 
@@ -17,7 +17,7 @@ The two anchor texts:
 
 **A loi de finances is mostly an *amending* text.** Its articles rewrite articles of the CGI, CSS, etc. What EUROMOD parameters cite — and what point-in-time retrieval must serve — is the **consolidated code article** (e.g. CGI art. 197 *version in force on 2025-06-01*), not the LF article that produced it. So the crawler has two targets, mapping onto two DILA fonds:
 
-1. **JORF** — the LF as published (authentic, frozen). Ingested as an `instrument` whose units answer *"what did the budget law change this year?"* and provide the `instrument_relations` (amends) edges.
+1. **JORF** — the LF as published (authentic, frozen). Ingested as an `instrument` whose units answer *"what did the budget law change this year?"*.
 2. **LEGI** — the consolidated, dated versions of the code articles the LF touches. These become `legal_unit_versions` with `daterange` validity; this is where the citation fast path and point-in-time queries land.
 
 Concrete proof of why versions matter — CGI art. 197 §1 first-bracket threshold across the three consolidations:
@@ -40,77 +40,55 @@ Community project ([tricoteuses.fr](https://tricoteuses.fr/)) that converts the 
 
 **Two traps found by probing:**
 
-1. **Anti-bot protection (Anubis).** Browser-like user agents get a challenge page; plain `curl`, the git protocol and the Gitea API pass *today*. Any fetch skill must treat access as fragile and be polite (low volume, cache-everything — which the lazy design does anyway).
+1. **Anti-bot protection (Anubis).** Browser-like user agents get a challenge page; plain `curl`, the git protocol and the Gitea API pass *today*. The fetcher treats access as fragile: low volume, every response archived.
 2. **Stale navigation metadata.** The new version files are present (both LF2025 and LF2026 versions of art. 197 exist as files), **but** the CGI structure files and superseded article files are not consistently rewritten: the section file still lists the 2024-01-01 version as `VIGUEUR`/`fin 2999-01-01`, and the CGI `TEXT` file claims `DERNIERE_MODIFICATION: 2024-11-21`. A naive tree walk therefore returns the **wrong "in force" version** (it served us the 11 294 € barème as current). Direct fetches by known `LEGIARTI` id are fine; *discovering* the right id from the mirror's tree is not reliable.
 
-### B. Cloning the repo(s) locally
+### B. Other sources looked at
 
-`git clone` works (no Anubis on the git endpoint). Gives offline access plus **git history as a reproducibility mechanism** — a commit SHA is a perfect `fetch_runs.frozen_label`. But: ~6.3 GB (JSON) or ~29 GB (Markdown repo, see E) for *all* of LEGI+JORF when we need a few dozen articles — the opposite of the lazy, agent-populated design. Sparse checkout doesn't help much because target ids are not known in advance. Verdict: **not for the pilot**; reconsider only if we move to bulk pre-ingestion.
+| Source | Finding | Used? |
+|---|---|---|
+| Cloning the Tricoteuses repos | Works, and a commit SHA would be a good freeze label, but it is 6 GB (JSON) to 29 GB (Markdown) for a few hundred articles | No |
+| Tricoteuses MCP server "Moulineuse" (`mcp.code4code.eu`) | A PostgreSQL copy of the DILA data without the stale-metadata problem: one SQL query resolves (code, article number, date) to a `LEGIARTI` id. Community-run, no SLA | No (see §3) |
+| Tricoteuses Markdown repo (`textes_juridiques`) | Clean text with the ancestry breadcrumb, but months behind the JSON repo | No |
+| legifrance.gouv.fr HTML | The canonical human URLs, behind DataDome. Recorded as the citation URL; never scraped for text | Redirects only (§3) |
+| DILA open data (`echanges.dila.gouv.fr`) | Full and daily incremental dumps of LEGI/JORF/KALI as XML. Authoritative, no key, but consuming LEGI/JORF means rebuilding what Tricoteuses already runs | For KALI only (§3) |
+| Légifrance API on PISTE | Official JSON API, point-in-time capable, OAuth2 with account approval. The defensible long-term source for an institutional deployment | No; the adapter boundary allows the swap |
 
-### C. Tricoteuses MCP server — `https://mcp.code4code.eu/mcp` ✔ freshest
+## 3. As built
 
-MCP server "Moulineuse" over the Tricoteuses PostgreSQL database (legal + parliamentary data). Tools verified live: `search_recipes`/`get_recipe`, `search_legal_texts` (Typesense FTS), `list_tables`/`describe_table`/`query_sql` (schemas: `legifrance`, `assemblee`, `senat`, `annuaire`, `droits_et_demarches`), `get_pastilled_article`, `run_script`, real-time Assemblée events. The `legifrance` schema holds `article`, `texte_version`, `section_ta`, `article_lien`, … with the raw DILA JSON in a `data jsonb` column, indexed by `(texte cid, num)`.
+Adapter: `ingest/src/nomotheca_ingest/countries/fr/`.
 
-**Freshness verified**: `query_sql` for CGI art. 197 returns the 2026-02-21 version as `VIGUEUR` and correctly marks 2024/2025 ones `MODIFIE` — i.e. the database *does not have* the stale-metadata problem of the git mirror's file tree. One SQL query resolves *(code, article number, date)* → exact `LEGIARTI` id. This is precisely the **resolve** step the retrieval pipeline needs.
+**Fetch.** A document is fetched by its DILA id, never by walking the mirror's tree (trap 2 above): `fetcher.dila_json_url` builds the Tricoteuses path from the id, and the JSON is archived as fetched. Ids accepted: `JORFTEXT…`, `LEGIARTI…` (source `FR-LEGI`), `KALITEXT…`, `KALIARTI…` (source `FR-KALI`). A whole code (`LEGITEXT…`) or a whole convention (`KALICONT…`) is refused with a hint. An id the mirror answers 404 fails as such.
 
-Caveats: community-run, no SLA, no authentication story, and for JRC provenance the *content* we archive should still be traceable to an official identifier (ELI / Légifrance URL), not just to a third-party DB.
+**Collective agreements (KALI, ADR 0006).** The Tricoteuses mirror carries JORF and LEGI only, and DILA publishes KALI as dumps. `kali.py` keeps a local copy of the dump tree under `NOMOTHECA_KALI_DIR` (about 1.8 GB; the worker mounts the volume `kali-cache`), brought up to date by `cli kali-sync`, and on its own by an ingest when the copy is more than 12 hours old. Each document is archived as JSON in the Tricoteuses shape, so the LEGI parser and `reparse` apply unchanged.
 
-### D. Local PostgreSQL dump — `/home/ben/legi.sql.gz` (3.8 GB)
+**Resolve.** There is no free-text citation resolver: the Moulineuse SQL resolver, the local dump and the MCP fallback studied in §2 were not built. `FrResolver` resolves what a reviewer or the scout actually holds:
 
-Same Moulineuse schema as C (`public.article`, `texte_version`, `section_ta`, `last_update`, …; needs `ltree` + `pg_trgm`). Its `last_update` table pins the source git commits; the LEGI commit dates to **2025-12-09** → the dump **contains LF2025 consolidations but predates LF2026** (promulgated 2026-02-19). Usable as a zero-latency local resolver for LF2025 work, but needs a refresh (or the MCP fallback) for anything the LF2026 changed. Same JSON payloads as A, so the extraction code is shared.
+1. a DILA id, used as it is;
+2. a Légifrance ELI URL or a bare NOR (`/eli/arrete/2020/12/28/CCPD2036946A/jo/texte`), which carries no DILA id. `resolve_legifrance_url` tries, in order, our own database (the act may be ingested with its ELI stored), an HTTP request that follows Légifrance's redirect to `/jorf/id/JORFTEXT…`, and a headless browser on a DataDome 403 when the optional `browser` extra is installed. Only the redirect target is read; no page content is parsed or stored (ADR 0002).
 
-### E. Tricoteuses Markdown repo — `git.tricoteuses.fr/dila/textes_juridiques`
+Which article to ingest is found upstream: by the scout (web search on the official portals, `scout_sources.py`) and by following the cross-references of the articles already held.
 
-Same layout as A but every text/section/article rendered as **Markdown with YAML frontmatter** (état, validity dates, id) and — very usefully — the **full ancestry breadcrumb** (`Code général des impôts › Livre premier › … › Section V`) at the top. That is our `chunks.context_header` pre-computed, and clean text for embedding with zero HTML scrubbing. Verified: the LF2025 version of art. 197 exists (`LEGI/ARTI/00/00/51/21/29/LEGIARTI000051212954.md`, 11 497 €), **but the LF2026 id range is absent** — the Markdown rendition lags the JSON repo by months. Use as a *formatting* source when it has the id, never as the discovery/freshness source.
+**Parse.** `parser.py` reads the DILA JSON: `DATE_DEBUT`/`DATE_FIN` become the version's validity, `CONTEXTE` the ancestry, `BLOC_TEXTUEL.CONTENU` the text. The `LIENS` are not loaded as relations (only the Irish parsers emit relations today). Légifrance's NOTA application note («applicables à l'imposition des revenus de l'année 2025») is kept as a trailing `NOTA :` paragraph: it is where a consolidated article says which income year it applies to.
 
-### F. Official channels — Légifrance / DILA
+**Canary.** `resolver.canary_facts` asserts that the latest version of CGI art. 197 starts on or after 16 February 2025 (the 2025 finance act). `cli canary fr` checks it against the database.
 
-- **legifrance.gouv.fr HTML** (`/loda/id/JORFTEXT…`, `/codes/article_lc/LEGIARTI…`): the canonical *human* URLs, protected by Datadome; scraping is fragile and inappropriate. Use only as the citation URL recorded in provenance, and as a manual spot-check (it's how the staleness in A was confirmed).
-- **DILA open data** (`echanges.dila.gouv.fr`): full + daily incremental tar.gz of LEGI/JORF **XML**. Authoritative, no auth — but consuming it means rebuilding exactly the stock+delta pipeline Tricoteuses already runs. Wrong effort/value for a pilot.
-- **Légifrance API on PISTE** (AIFE platform, OAuth2, free registration with approval): official JSON API (`/consult/getArticle`, `/consult/legiPart`, `/consult/lawDecree`…), point-in-time capable. For an institutional JRC deployment this is the defensible long-term fetch source. Costs: account approval latency, rate limits, and a heavier client. **Decision: pilot on Tricoteuses, keep the adapter interface API-shaped so PISTE can be swapped in without touching the DB or the pipeline.**
+**Guidance.** BOFiP, Cnav and Unédic documents are not acts. They enter as contributed documents of class `guidance`, by a reviewer or by the scout from the publishers listed in `scout_sources.GUIDANCE_PUBLISHERS` (see [CLAUDE.md](CLAUDE.md), "Contributed documents").
 
-## 3. Recommended design: split *resolve* from *fetch*
+**Administrative sources** worth knowing when a value is in no act: BOFiP-Impôts (tax doctrine), the annual décrets and arrêtés in JORF for the SMIC and the social security ceiling (PASS), and the OpenFisca-France parameters as a secondary source that corroborates but is never evidence.
 
-The country skill contract has two operations; each source above is good at exactly one of them.
+### History
 
-**Resolve** — citation or query → exact version id at a date:
-```sql
--- Moulineuse schema (local Postgres now, MCP query_sql as freshness fallback)
-SELECT id FROM legifrance.article
-WHERE data->'CONTEXTE'->'TEXTE'->>'@cid' = 'LEGITEXT000006069577'   -- CGI
-  AND num = '197'
-  AND daterange((data->'META'->'META_SPEC'->'META_ARTICLE'->>'DATE_DEBUT')::date,
-                (data->'META'->'META_SPEC'->'META_ARTICLE'->>'DATE_FIN')::date) @> :as_of::date;
-```
+- 8 Jul 2026: source study; Tricoteuses chosen for the pilot.
+- Early November 2026: KALI added as source `FR-KALI` (migration 0003, ADR 0006).
+- 5 Nov 2026: an empty text gets no chunk; a 404 from the mirror fails as a 404. Before, the scout's ingests of loi 84-53 and of several KALI conventions failed on a (0, 0) chunk or a JSONDecodeError.
+- A closed version now ends where a later loaded version begins: a KALI 2019–2023 text over a 2022 amendment, or a LEGI version «jusqu'au 1er janvier 2027» over one in force since 31 Oct 2026, used to break the no-overlap constraint and fail the act.
 
-**Fetch** — version id → archived authentic content:
-- GET the JSON file from the git mirror **by direct id path** (never by tree walk — trap A.2);
-- store the HTTP response verbatim in `fetch_snapshots` (URL, sha256, timestamp), the parsed result in `legal_unit_versions` / `unit_texts`;
-- record the official ELI + Légifrance URL from `META_COMMUN` as the canonical citation;
-- if the Markdown repo has the same id, prefer its body + breadcrumb for `chunks` (`context_header` = breadcrumb); otherwise strip the JSON's `BLOC_TEXTUEL` HTML.
+## 4. What carries over to other countries
 
-**Freshness canary.** Before trusting any resolver for a given tax year, assert a known fact: *latest version of CGI art. 197 must have `DATE_DEBUT` ≥ the LF's effective date* (2025-02-16 for LF2025, 2026-02-21 for LF2026). The local dump currently fails the LF2026 canary → route those resolves to the MCP until the dump is refreshed. This check is one SQL/MCP call and would have caught every staleness issue found today.
+Every country has the same triangle — official portal (for people), official bulk data or API (authoritative, heavy), community mirror (convenient, unguaranteed) — and the same two operations, resolve and fetch. Two rules carry over:
 
-**Ingestion plan for the pilot corpus:**
-1. Fetch the two JORF texts (skeleton + `SCTA` tree + every `JORFARTI`) → ~2 instruments, a few hundred units. LF2025 verified end-to-end today (structure at `JORF/TEXT/00/00/51/16/80/`, articles as `JORFARTI…` with HTML `BLOC_TEXTUEL`).
-2. From each LF article's `LIENS` (and the `references_donnees_juridiques` repo, which materializes reverse references), collect the set of modified `LEGIARTI` cids → `instrument_relations`.
-3. For each touched code article, fetch the versions in force in 2025 and 2026 (+ the immediately preceding one, for diffing) → `legal_unit_versions` with proper `daterange`, superseded rows' ranges closed in the same transaction.
-4. Chunk per article with breadcrumb header; embed lazily (lexical leg is live immediately — DB doc §4).
+1. Never trust a mirror's navigation metadata without a freshness canary anchored to a fact known to have changed.
+2. Archive the official identifier (ELI or national id) with every snapshot, so a convenience source can be swapped for the official one without re-citing anything.
 
-At this scale (two laws + a few hundred consolidated articles) volume is trivial: politeness toward the community mirror and PISTE rate limits are non-issues.
-
-## 4. Generalizing to the other pilot countries
-
-The FR investigation generalizes as a *pattern*, not as code: every country has the same triangle — **official portal (human), official bulk/API (authoritative, heavy), community/derived mirror (convenient, unguaranteed)** — and the same two-operation contract (*resolve*, *fetch*) absorbs whichever corner is best locally. What varies is only the adapter internals, which is exactly where the country-skill architecture puts them.
-
-Two invariants to carry over from the FR findings: **(1) never trust a mirror's navigation metadata without a freshness canary** anchored to a fact you know changed (each country has its own "art. 197"); **(2) archive the official identifier (ELI or national) with every snapshot**, so the convenience source can be swapped for the official one without re-citing anything.
-
-See [RAG\fscal_law_sources.md](RAG\fscal_law_sources.md) for the data source for each countries.
-
-## 5. Open points
-
-1. Register for a PISTE/Légifrance API account now (approval latency), even if the pilot runs on Tricoteuses.
-2. Refresh path for the local `legi.sql.gz`: re-download vs. rebuild from the daily git increments — and whether the JRC deployment hosts its own Moulineuse instance instead.
-3. Whether to add the Tricoteuses MCP as a configured MCP server for the fetch skill (`{"transport":"http","url":"https://mcp.code4code.eu/mcp"}`) or to call its SQL via a thin HTTP client — MCP is the natural fit for the *agentic* fetch step in the retrieval pipeline (§5.3 of the DB doc).
-4. Ask Tricoteuses (tricoteuses@tricoteuses.fr) about the stale `ETAT`/section metadata in `donnees_juridiques` — bug or known limitation of the stock+delta fusion?
-5. LF2026 Markdown rendition missing — monitor whether `textes_juridiques` catches up; until then FR chunking needs the HTML-strip path.
+The other countries' sources are in their own `<Country>_sources_analysis.md`, and in [EU_sources_survey.md](EU_sources_survey.md) for the member states without an adapter.

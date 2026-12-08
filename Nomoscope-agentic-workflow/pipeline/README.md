@@ -7,13 +7,16 @@ diff/route → human review queue. Traced to Arize Phoenix via OpenTelemetry.
 See [../README.md](../README.md) for the architecture document.
 
 ```bash
-docker compose up -d               # repo root: legislation DB + Phoenix
+make up-gpu                # repo root: Postgres + Phoenix + the worker (make up-cpu without a GPU)
 cd Nomoscope-agentic-workflow/pipeline
 uv sync --all-packages     # the workspace (repo-root uv.lock), one .venv for every package
-uv run nomoscope-workflow run-targets group:FR:tinkt_fr:tin_schedule 'euromod://FR/tin_fr/def_const/$tinrt_cdhr' --year 2025   # mock model, no API key needed
-uv run nomoscope-workflow run-country FR --year 2025 --limit 20   # every FR parameter in the params DB (then its bracket-schedule groups)
+uv run nomoscope-workflow run-targets group:FR:tinkt_fr:tin_schedule 'euromod://FR/tin_fr/def_const/$tinrt_cdhr' --year 2025 --model mock/extractor   # mock model, no API key needed; without --model the run uses WORKFLOW_MODEL (billed)
+uv run nomoscope-workflow run-country FR --year 2025 --limit 20 --model mock/extractor   # every FR parameter in the params DB (then its bracket-schedule groups)
+                                                                 # both run commands skip parameters EUROMOD holds as n/a that year; --include-na runs them
 uv run nomoscope-workflow queue --country FR --status pending
 uv run nomoscope-workflow export --out-dir export                # the change set: one <CC>_changes.json per country
+uv run nomoscope-workflow impact                                 # energy/CO2eq estimate of the traced LLM calls (--json for the UI)
+# `nomoscope-workflow chat` answers one RAG chat turn; the worker runs it for a `chat` job (see ../rag-ui/README.md)
 
 # Parameter store (params schema in the legislation DB — db/params_schema.sql)
 uv run nomoscope-workflow init-param-db
@@ -92,7 +95,7 @@ re-derives the expected value from each parameter's `temporal_basis` rather than
 trusting the link's own year alignment.
 
 Configuration: the repo-root `.env`, see [../../.env.example](../../.env.example). Set `WORKFLOW_MODEL`
-(e.g. `anthropic/claude-sonnet-5`) to use a real LLM. Traces land in Phoenix
+(e.g. `anthropic/claude-sonnet-5-5`) to use a real LLM. Traces land in Phoenix
 at http://localhost:6006 (project `nomoscope-agentic-workflow`).
 
 Every run also writes a `params.extraction_runs` row (plus `params.proposals`

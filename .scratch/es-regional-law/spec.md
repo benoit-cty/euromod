@@ -2,7 +2,7 @@
 
 Status: ready-for-agent (issues 01–02 first; region issues 03–10 after them; 11 is for a human)
 Created: 2026-11-26
-Follows: `.scratch/es-autonomous-communities/` (jurisdictions, region-scoped retrieval, ADR 0003) and `.scratch/corpus-gaps-20261126/` (the not-found list this effort works from)
+Follows: the closed effort on jurisdictions and region-scoped retrieval (ADR 0003; its BOE coverage measurement is `boe-regional-coverage.md` here) and `.scratch/corpus-gaps-20261126/` (the not-found list this effort works from)
 Glossary: CONTEXT.md. Decisions: docs/adr/0001 (source-trust class), 0003 (regional acts are child jurisdictions), 0004 (the worker executes everything).
 
 ## Goal
@@ -33,10 +33,10 @@ EUROMOD's `tin_rg21_*` (País Vasco) and `tin_rg22_*` (Navarra) values are the *
 
 ### Setup
 
-Agents run as Claude Code sessions **on the VDI that runs the worker**, at the repo root, with:
+Agents run as Claude Code sessions **on the machine that runs the worker**, at the repo root, with:
 
 - the repo `.env` (database access as the owner login);
-- `podman exec` access to the worker container `nomergon-worker-direct`;
+- `podman exec` access to the worker container. The commands below write `nomergon-worker-direct`, the container on a JRC VDI; on the dev box it is `nomergon-worker-cdi` (`podman ps` shows which one runs);
 - web search and page fetch.
 
 A colleague's machine with only the search-only login (`nomos_search`) cannot ingest. Run **at most three agents at once**: the worker has three job slots and one GPU.
@@ -136,6 +136,7 @@ Contributed editions of the same document are chained by `contributed/series.py`
 | 09 | Madrid, Región de Murcia and Aragón | agent | 01, 02 |
 | 10 | Andalucía, Galicia, Extremadura, La Rioja, Asturias, Ceuta, Melilla | agent | 01, 02 |
 | 11 | Re-run the parameters and measure; open questions | human | 03–10 |
+| 12 | Budget acts from the daily gazette: what remains, and the regional golden cases | human, then agent | — |
 
 Issues 03–10 are independent: run any three at a time.
 
@@ -148,4 +149,4 @@ Issues 03–10 are independent: run any three at a time.
 ## Housekeeping found while writing this
 
 - **Delete the Balearic Ley 1/2014** (`BOE-A-2014-3754`, assistance dogs), ingested by mistake on 26 November 2026.
-- **`.scratch/es-autonomous-communities/issues/06`** (BOE daily-gazette fallback) is still marked `ready-for-agent`, but `countries/es/diario.py` and the fallback in `countries/es/fetcher.py` exist. Confirm and close it.
+- **The BOE daily-gazette fallback is built** (`countries/es/diario.py`, the 404 fallback in `countries/es/fetcher.py`). What it left open is issue 12.

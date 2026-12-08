@@ -1,18 +1,18 @@
-# Harvesting Legislation — Source Strategy (NL pilot)
+# Netherlands — legislation sources
 
-*Companion to [`11_database-model.md`](11_database-model.md), [`France_sources_analysis.md`](France_sources_analysis.md) (the original pattern) and [`Lithuania_sources_analysis.md`](Lithuania_sources_analysis.md) (the adapter this most closely follows). Question: where does the NL fetch skill get legal text from? Every finding below was verified hands-on on 2026-09-01 against the live services; the exact queries are reproduced so they can be re-run.*
+*Companion to [`11_database-model.md`](11_database-model.md), [`France_sources_analysis.md`](France_sources_analysis.md) (the original pattern) and [`Lithuania_sources_analysis.md`](Lithuania_sources_analysis.md) (the adapter this most closely follows). Sections 1 to 6 are the source study of 1 September 2026, verified against the live services, with the queries reproduced so they can be re-run. Section 7 says what the adapter does today; it differs from the study on sampling (1 January and 1 July), on the Staatscourant (now a source) and on annexes.*
 
 ---
 
 ## 1. Framing: what we actually need to ingest
 
-The Netherlands is, on paper, the best-instrumented of the six pilot countries — and it is the only one where the *fetch* problem is trivially solved and the *selection* problem is the hard part. Fiscal parameters move through three channels:
+The Netherlands is, on paper, the best-instrumented of the pilot countries — and it is the only one where the *fetch* problem is trivially solved and the *selection* problem is the hard part. Fiscal parameters move through three channels:
 
 1. **The annual Belastingplan**, which amends the substantive acts (Wet IB 2001, Wet LB 1964) directly — the tariff table lives *in* Wet IB 2001 art. 2.10, not in a separate schedule;
 2. **Bijstellingsregelingen** — ministerial indexation regulations published each December in the Staatscourant, which rewrite the amounts inside the acts. Note the canary below: art. 2.10's 2025 version has `bron="Stcrt.2024-38492"`, i.e. the operative source of the 2025 brackets is an indexation *regulation*, not the Belastingplan;
 3. **Automatic indexation of benefit amounts** (toeslagen, bijstandsnormen), where the applied values land in AMvBs and ministerial regulations rather than in the framework act.
 
-What EUROMOD parameters cite — and what point-in-time retrieval must serve — is the **dated consolidated version** of an act, which the Dutch call a **`toestand`** ("state"). The Basiswettenbestand (BWB) maintains these natively, retains every one ever published, and — uniquely among the six — models them **bitemporally** (see §2C, the single most important finding in this document).
+What EUROMOD parameters cite — and what point-in-time retrieval must serve — is the **dated consolidated version** of an act, which the Dutch call a **`toestand`** ("state"). The Basiswettenbestand (BWB) maintains these natively, retains every one ever published, and — uniquely among the pilots — models them **bitemporally** (see §2C, the single most important finding in this document).
 
 The anchor acts, resolved to their BWB identifiers and live-verified in force at 2025-06-30 (all fourteen resolved successfully on 2026-09-01):
 
@@ -39,7 +39,7 @@ The anchor acts, resolved to their BWB identifiers and live-verified in force at
 
 ### A. wetten.overheid.nl portal (HTML) ✘ not the fetch source
 
-The human-facing portal. Serves the same consolidations behind Juriconnect URLs carrying both temporal axes — `https://wetten.overheid.nl/jci1.3:c:BWBR0011353&artikel=2.10&z=2025-01-01&g=2025-01-01`. The Triangulator project scraped it in July 2026 and had to reach for **`curl_cffi` browser impersonation to avoid HTTP 429** (`08 - EUROMOD Triangulator/.claude/skills/law-scraper/scripts/scrape_NL.py` (on the `archive/triangulator` branch)), and resolved law titles by scraping *Yahoo* because the portal has no usable search API. That is exactly the fragile scraping the archive-first design exists to avoid.
+The human-facing portal. Serves the same consolidations behind Juriconnect URLs carrying both temporal axes — `https://wetten.overheid.nl/jci1.3:c:BWBR0011353&artikel=2.10&z=2025-01-01&g=2025-01-01`. The earlier Triangulator work (kept on the `archive/triangulator` branch) scraped it in July 2026 and needed browser impersonation to avoid HTTP 429, and resolved law titles through a web search engine because the portal has no usable search API. That is exactly the fragile scraping the archive-first design exists to avoid.
 
 **Use wetten.overheid.nl URLs only as the canonical human-readable citation recorded in provenance, never as the fetch source.** The Juriconnect reference is worth constructing and storing precisely because it is the citation a Dutch lawyer recognises.
 
@@ -150,7 +150,7 @@ This solves the problem that would otherwise sink NL ingestion — see §3.
 - **Rijksoverheid.nl / Toeslagen** — published benefit amounts.
 - **SVB** (AKW, AOW, Anw) and **UWV** (WW, Wazo) — applied amounts.
 
-These are cross-checks. Because Dutch indexation is done by *bijstellingsregeling* and those regulations are themselves in BWB, the repository already serves the operative text; the administrative sites do not need to be scraped.
+These are cross-checks. Dutch indexation is done by *bijstellingsregeling*, and BWB prints the indexed amount as an editors' note on the article. What a Minister only announces (the half-yearly «Mededeling … gewijzigde bedragen») is not in BWB at all: it is read from the Staatscourant (§7).
 
 ## 3. Recommended design: manifest as index, toestand as content
 
@@ -171,7 +171,7 @@ The naive approach fails badly. Wet IB 2001 has 733 toestanden; each is the **wh
 
 Two mechanisms cut this down:
 
-1. **Sample, don't sweep.** Fetch one toestand per EUROMOD policy date (1 January of each year in the window, plus current knowledge) rather than every published state — ~6 fetches per act. Because each article carries its own `inwerking`, the validity we record is still the *true* legal start date, not the sampling date. The tradeoff is honest and bounded: an article version that both began and ended strictly between two sampled dates is not captured. For a system that asks "what was the law on 1 January of system year Y", that is the right thing to miss; it is recorded as open point §6.1.
+1. **Sample, don't sweep.** Fetch one toestand per EUROMOD policy date rather than every published state. The study sampled 1 January of each year; the adapter now samples 1 January and 1 July (`POLICY_DATES`, §7). Because each article carries its own `inwerking`, the validity we record is still the *true* legal start date, not the sampling date. The tradeoff is honest and bounded: an article version that both began and ended strictly between two sampled dates is not captured. For a system that asks "what was the law on 1 January of system year Y", that is the right thing to miss; see open point §6.1.
 2. **Dedupe on `versie-id`.** Emitting `source_version_id = versie-id` makes `LegislationLoader._upsert_version` a no-op for every article that did not change between two sampled toestanden — it looks up `(legal_unit_id, source_version_id)` before inserting. The 498 articles of the second and later fetches collapse to just the ones that actually moved.
 
 Versions are emitted **open-ended** (`valid_to=None`) and the loader's `_chain_versions` closes the predecessor where the successor begins — the FR-style chain, which is correct here precisely because `inwerking` is a start date with no matching per-article end date. (LT's already-closed contiguous ranges are the other case.)
@@ -189,7 +189,7 @@ Versions are emitted **open-ended** (`valid_to=None`) and the loader's `_chain_v
 **Ingestion plan for the pilot corpus:**
 1. For each anchor act, fetch `manifest.xml` and select the toestand for each EUROMOD policy date at current knowledge.
 2. Fetch each selected toestand; split into `<artikel>` units under their `<hoofdstuk>`/`<afdeling>` containers; emit `unit_texts` with `lang='nl'`, `authenticity='authentic'`.
-3. Chunk per article with breadcrumb header (`{citeertitel} > {Artikel N} (vig. {date})`); machine-translate to EN via `translate run`; embed with BGE-M3 (Dutch is well covered).
+3. Chunk per article with breadcrumb header (`{citeertitel} > {Artikel N} (vig. {date})`); machine-translate to EN with a `translate` job; embed with BGE-M3 through an `embed` job (Dutch is well covered).
 4. Ingest the Country Report as context (`instrument_type='country_report'`).
 
 Scale check: 14 acts × ~6 toestanden × ~1.5 MB ≈ 125 MB of static XML — comparable to the LT sweep, and against infrastructure explicitly built for the Belastingdienst to bulk-consume.
@@ -199,7 +199,7 @@ cd Nomotheca-RAG/ingest
 export EUROMOD_DATABASE_URL=postgresql://jrc:jrc@localhost:5434/legislation
 
 # Ingest the Country Report (context, never evidence)
-uv run python -m nomotheca_ingest.cli country-report nl "../../Nomotheca-RAG/country_reports/Y16/NL_Y16.md"
+uv run python -m nomotheca_ingest.cli country-report nl ../country_reports/Y16/NL_Y16.md
 
 # Ingest the legislation
 for id in BWBR0011353 BWBR0002471 BWBR0018472 BWBR0018451 BWBR0008659 BWBR0022751 \
@@ -208,6 +208,9 @@ for id in BWBR0011353 BWBR0002471 BWBR0018472 BWBR0018451 BWBR0008659 BWBR002275
   echo "=== $id ==="
   uv run python -m nomotheca_ingest.cli instrument nl "$id" 2>&1 | tail -3
 done
+uv run python -m nomotheca_ingest.cli instrument nl stcrt-2024-39288   # a Staatscourant notice
+
+make -C ../.. embed translate   # the worker embeds, then translates to English
 ```
 
 ## 4. What transposes from the FR/LT findings
@@ -220,22 +223,55 @@ done
 
 ## 5. Seed rows
 
-`db/seed.sql` and `db/schema.sql` already carry everything NL needs — the `jurisdictions` row (`NL`, `{nl}`), the `sources` row **`NL-BWB`** (`id_system='bwb_juriconnect'`, `supports_point_in_time=true`, `supports_eli=false`), the `fts_nl` text-search configuration and its `lang_fts_config` row. The `sources.base_url` deliberately stays `https://wetten.overheid.nl` — the citation base — while the fetcher targets the repository host.
+`db/seed.sql` and `db/schema.sql` carry everything NL needs — the `jurisdictions` row (`NL`, `{nl}`), the `sources` rows `NL-STCRT` (migration 0010) and **`NL-BWB`** (`id_system='bwb_juriconnect'`, `supports_point_in_time=true`, `supports_eli=false`), the `fts_nl` text-search configuration and its `lang_fts_config` row. The `sources.base_url` deliberately stays `https://wetten.overheid.nl` — the citation base — while the fetcher targets the repository host.
 
 `supports_eli=false` is correct and was re-verified: the BWB XML contains no ELI attributes anywhere. The Netherlands uses Juriconnect (`jci1.3:c:BWBR0011353&artikel=2.10&z=…&g=…`) as its citation scheme, and the two Juriconnect parameters `z` and `g` are precisely the zicht/geldigheid pair of §2C.
 
 ## 6. Open points
 
-1. **Sampling granularity.** One toestand per policy date misses article versions that lived entirely between two sampled dates. Raising the sampling to every distinct `datum_inwerkingtreding` in the window is a one-line change to the date list at ~13× the bytes; do it if a parameter is ever traced to a mid-year change the corpus cannot see.
-2. **Toeslagen amounts are in AMvBs, not the acts.** The Wet op de zorgtoeslag sets the *formula*; the standard premium is fixed by a separate `besluit`. These are BWB documents too (same adapter, different ids) — they need enumerating per benefit, or routing via `national_team_source`.
-3. **The 8,17% vs 35,82% basis question** (§3) needs a decision recorded in the NL curation file before any NL tax-schedule parameter is run, not after.
-4. **Combined-rate parameters may be genuinely uncitable from legislation alone** where EUROMOD models tax and premium as one rate: no single article states 35,82%. Candidate for `source_type: national_team`.
-5. **Bulk seed.** `rechtsgebied=Belastingrecht` (12,126 records) plus the KOOP full-set request (~160 GB, 14 GB zipped, via wetten@overheid.nl) is the path to corpus-wide coverage if targeted ingestion proves too narrow.
-6. **Rate limits / ToS.** No limits observed and `robots.txt` is empty, but no published quota was found either. Confirm with servicedesk@koop.overheid.nl before a full-corpus sweep; the targeted plan in §3 is well inside any plausible limit.
+1. **Sampling granularity.** Two toestanden a year (1 January, 1 July) miss an article version that lived entirely between two sampled dates. Sampling every distinct `datum_inwerkingtreding` in the window is a change to the date list at several times the bytes; do it if a parameter is traced to a change the corpus cannot see.
+2. **Toeslagen amounts are in AMvBs and ministerial regulations, not the acts.** The Wet op de zorgtoeslag sets the *formula*; the standard premium is fixed by a separate `besluit`. These are BWB or Staatscourant documents (same adapter, different ids); the scout ingests them on demand, and they are not enumerated per benefit.
+3. **The 8,17% vs 35,82% basis question** (§3) is settled: `NL.curation.yaml` records that `$tin_br1` holds the tax component only and that no EUROMOD NL parameter holds the Country Report's combined 35,82%, so no combined-rate constant needs a `national_team` flag.
+4. **Bulk seed.** `rechtsgebied=Belastingrecht` (12,126 records) plus the KOOP full-set request (about 160 GB, 14 GB zipped, via wetten@overheid.nl) is the path to corpus-wide coverage if targeted ingestion proves too narrow.
+5. **Rate limits / ToS.** No limits observed and `robots.txt` is empty, but no published quota was found. Confirm with servicedesk@koop.overheid.nl before a full-corpus sweep.
+6. **Formulas published as images** (Participatiewet art. 22a) have no text; the parser leaves a marker.
+7. **A later Staatscourant notice does not close an older one**: both stay open, each with its own «met ingang van» date.
 
-## 7. Status (2026-09-01)
+## 7. As built
 
-All fourteen anchor acts are ingested end-to-end via `countries/nl/`, plus the Country Report as a separate corpus class:
+Adapter: `ingest/src/nomotheca_ingest/countries/nl/`. Sources: `NL-BWB` (the BWB repository) and `NL-STCRT` (the Staatscourant as published). Ids accepted: `BWBR…` and `stcrt-<year>-<number>`.
+
+**BWB** (`fetcher.py`, `parser.py`, `resolver.py`): §3 as designed — manifest as index, `select_toestanden` for the current-knowledge toestand of each policy date, `versie-id` as `source_version_id`, CALS tables as pipe-delimited rows. On top of that:
+
+- **1 January and 1 July are sampled** (`POLICY_DATES`). The minimum wage and every amount coupled to it (Participatiewet norms, AKW, AOW, Anw) are indexed on both dates. EUROMOD NL holds the January amount, so those parameters are curated `start_of_year` in `NL.curation.yaml`.
+- **Editors' notes are kept.** BWB keeps the base figure an act was written with and prints the amount an indexation regeling put in force as an editors' note. The parser keeps it as `[Red: per 1 januari 2025: € 14,06]`.
+- **Annexes are units.** Each `<bijlage>` is loaded («Besluit kinderopvangtoeslag, bijlage I», the toeslag table). Annexes over 120 000 characters are registers and are skipped.
+- **Formulas as images** (Participatiewet art. 22a) are rendered as `[formule als afbeelding: …]`.
+- **Withdrawn toestanden are skipped.** BWB withdraws a toestand by marking its item `_deleted="true"` in the manifest while serving the URL as a 301 to itself.
+
+**Staatscourant** (`staatscourant.py`, migration 0010):
+
+- the half-yearly «Mededeling … gewijzigde bedragen» is cut into its lettered sections («Stcrt. 2024, 39288, C Algemene Ouderdomswet»: the gross AOW pension, € 1.580,92), each repeating the notice's «met ingang van 1 januari 2025» sentence;
+- a regulation is cut into its articles and annexes;
+- the «Toelichting» is filed as a second instrument `<id>/toelichting` of class `guidance` (the maximum daily wage, «oftewel 290,67 euro», is stated only there);
+- only `<regeling>` and `<circulaire>` bodies are read.
+
+**Scout.** `scout_sources.COUNTRY_SOURCES["NL"]` and `ID_HINTS["NL"]` accept `BWBR\d{7}` ids from wetten.overheid.nl and `stcrt-…` ids from officielebekendmakingen.nl.
+
+**Parameters and curation.** `extracted_parameters/enriched/NL.enriched.json` and `Nomoscope-agentic-workflow/pipeline/curation/NL.curation.yaml` exist; the curation carries the `start_of_year` parameters and the `national_team` routings.
+
+**Canary.** `resolver.canary_facts` (Wet IB 2001 art. 2.10); `cli canary nl` checks it.
+
+### History and counts
+
+- 1 Sep 2026: the fourteen anchor acts ingested, plus the Country Report as context (125 units): 2 039 units, 2 855 dated versions, 2 866 chunks, from 84 fetched toestanden (about 14 minutes, no rate limiting). Verified after loading:
+  - the canary: `validity @> '2025-06-30'` on Wet IB 2001 art. 2.10 returns the three-band table (`€ 38.441 | 8,17%`, `€ 76.817 | 37,48%`, `49,50%`), and the same query at `'2024-06-30'` returns the 2024 schedule (`€ 38.098 | € 75.518 | € 3.550 | 36,97%`);
+  - zero overlapping validity ranges across all versions;
+  - the `versie-id` dedupe: six toestanden × 512 units would be 3 072 version rows for Wet IB 2001; the load produced 807, with 366 articles carrying a single version.
+- Until 23 Nov 2026 `select_toestanden` picked a withdrawn `2025-01-01_0` over its live `_1` regeneration, and the scout's ingest of the Regeling zorgverzekering failed on TooManyRedirects.
+- Until 24 Nov 2026 editors' notes were dropped, and the minimum wage was proposed at its 2020 base. The same day: annexes, the 1 July sampling and the Staatscourant source.
+
+Per-act counts of the first load:
 
 | Act | BWB id | Units | Dated versions |
 |---|---|---|---|
@@ -253,20 +289,3 @@ All fourteen anchor acts are ingested end-to-end via `countries/nl/`, plus the C
 | AKW | BWBR0002368 | 77 | 95 |
 | WKB | BWBR0022751 | 13 | 27 |
 | Wet op de zorgtoeslag | BWBR0018451 | 10 | 22 |
-
-Total: **2 039 units, 2 855 dated versions, 2 866 chunks**, from 84 fetched toestanden (~14 minutes wall clock, no rate limiting encountered).
-
-Verified after loading:
-
-- **The canary passes.** `validity @> '2025-06-30'` on Wet IB 2001 art. 2.10 returns the three-band table with `| – | € 38.441 | – | 8,17% |`, `| € 38.441 | € 76.817 | € 3.140 | 37,48% |`, `| € 76.817 | – | € 17.523 | 49,50% |`. The same query at `'2024-06-30'` returns the 2024 schedule (`€ 38.098 | € 75.518 | € 3.550 | 36,97%`) — point-in-time retrieval genuinely discriminates, it is not returning the latest text for every date.
-- **Zero overlapping validity ranges** across all 2 855 versions: the open-ended emit plus the loader's `_chain_versions` produces a clean chain (art. 2.10: 2022→2023→2024→2025→2026, each closed by its successor).
-- **The `versie-id` dedupe works as designed.** Six toestanden × 512 units would be 3 072 version rows for Wet IB 2001; the load produced **807**, with 366 articles carrying a single version because they did not change anywhere in the window.
-- **Reconciliation onto the seed row works.** `db/seed.sql` already carried art. 2.10 under the flat path `art_2_10`; the real ingest, whose path is the nested `hoofdstuk2.afdeling2_3.artikel2_10`, matched it on `national_id` (`BWBR0011353-2.10`) and updated it rather than inserting a duplicate, exactly as `_existing_unit_id` intends.
-- **Chunk breadcrumbs read correctly** (`Algemene Ouderdomswet > AOW, artikel 12 (vig. 2015-01-01)`), and 9 articles land as `not_yet_in_force`.
-- The Country Report is loaded as `instrument_type='country_report'` (125 units), the separate corpus class Nomoscope's evidence retrieval excludes.
-
-Registered with the Nomoscope scout (`COUNTRY_SOURCES["NL"]` + `ID_HINTS["NL"]`): domain `wetten.overheid.nl`, id pattern `BWBR\d{7}` (matching both the plain and Juriconnect URL forms while excluding `BWBV…` treaty ids), no `ingest_suffix` and no `known_key` — a bare BWB id is what `NlResolver` returns and what `instruments.national_id` stores.
-
-**Not done, and blocked rather than skipped:** the curation file `Nomoscope-agentic-workflow/pipeline/curation/NL.curation.yaml`. Authoring the `source_type: national_team` flags requires the EUROMOD parameter export, and `extracted_parameters/enriched/NL.enriched.json` has not been delivered (only FR, IE and LT are present). Writing it now would mean inventing parameter names. The candidates to flag once the export arrives are named in §6.2 and §6.4 — toeslagen amounts fixed by AMvB rather than by the framework act, and any parameter carrying a *combined* tax-plus-premium rate, which no single article states.
-
-Next: `translate run` and `embeddings build` over the NL corpus.

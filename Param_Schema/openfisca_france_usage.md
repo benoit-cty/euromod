@@ -1,6 +1,6 @@
 # Using OpenFisca Parameter Corpora in the Assisted-Update Pipeline
 
-*Reflection note — companion to [08_schema-proposal-for-validation.md](08_schema-proposal-for-validation.md).*
+*Reflection note — companion to [parameter_report.md](parameter_report.md), which includes it as a chapter.*
 
 ## 1. What OpenFisca-France offers
 
@@ -51,7 +51,7 @@ parameters, 19,391 value points, 16,788 references at commit-pinned state):
   `(external_parameter_id, valid_from)`, with scalar and bracket forms.
 - `external_references` — per-date `{title, href, national_id, official_journal_date}`,
   with the `LEGIARTI`/`JORFTEXT` id parsed out of the href at ingest time.
-- `parameter_links` — the EUROMOD mapping, **initially empty**:
+- `parameter_links` — the EUROMOD mapping, empty until `match-openfisca` suggests rows (§7):
   `(parameter_id → params.parameters, external_parameter_id, match_method,
   score, validated_by, validated_at)`.
 
@@ -98,6 +98,9 @@ and that is acceptable.
 
 ## 4. What a validated link buys the pipeline
 
+*Status: points 1 and 2 below are not built. The workflow does not read `parameter_links`;
+only the evaluation pipeline does, to draft golden cases (§7, step 4).*
+
 1. **Retrieval hints — the biggest win.** Today `frame` derives citations from
    previous `values[].references`, which are empty in the whole FR export. A
    linked parameter contributes the OpenFisca reference titles and parsed
@@ -136,7 +139,7 @@ The fix, implemented in the workflow package:
   Received Stage A jsonb fields stay untouched — translations are Stage B
   enrichment, marked as such.
 - `nomoscope-workflow translate-params` machine-translates the English texts
-  into the law language (batched, provider-agnostic via the shared `llm.py`).
+  into the law language (batched, provider-agnostic via `nomoscope_workflow.llm`, which re-exports the shared `nomos-llm` package).
 - `frame` prefers the law-language text when present for the retrieval query,
   keeping the received text as a secondary signal. No translation, no DB —
   behaviour is unchanged.
@@ -173,4 +176,4 @@ replace the machine translation (`origin='openfisca'` wins over
    values re-derived from each parameter's `temporal_basis`, citations resolved
    against the legislation DB, reviewed in the validation UI's *Golden set* tab.
    See Nomokrisis-evaluation_pipeline/README.md.
-5. Citation hints in `frame` from validated links; critique cross-check.
+5. Citation hints in `frame` from validated links; critique cross-check — not built.

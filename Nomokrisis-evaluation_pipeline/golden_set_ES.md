@@ -1,91 +1,87 @@
 # ES golden set — selection and build guide
 
-Spain's golden set: 12 national parameters in increasing pipeline difficulty, plus a regional tier of 5 (below), from the personal
-minimum (the happy path) up to cases the current pipeline cannot solve — a value fixed by
-reference to an act that is not ingested, a retroactive provision the corpus only holds from
-July, the budget-law value that no act in the corpus states, and two refusal cases, one of
-them with the *wrong* answer sitting in the corpus. The machine-readable selection lives in
-[golden_sources/es.json](golden_sources/es.json); this document is the rationale and the
-build procedure.
+Spain's golden set: 17 cases for system year 2025 (as-of 2025-06-01). Twelve national
+parameters in increasing pipeline difficulty, from the personal minimum (the happy path) up to
+a value fixed by reference, a retroactive provision in force only from July, a budget-law
+value, and two refusal cases, one of them with the *wrong* answer sitting in the corpus. Then
+a regional tier of five (below).
+
+The selection is the `curated` row for ES in `eval.golden_selections`; the built cases are in
+`eval.golden_cases`. [golden_sources/es.json](golden_sources/es.json) is the seed fixture for a
+fresh database (`import-golden`), identical to the row on 8 Dec 2026. This document is the
+rationale.
 
 ## Why ES is built the IE/LT way
 
 **The store has no OpenFisca corpus for Spain** (`params.external_corpora` holds only
-openfisca-france), so there is no corpus drafter: expected values in `golden_sources/es.json`
-are hand-curated from the six ingested acts, every one located in the corpus at
-`as_of` 2025-06-01 before being written down, and every drafted case stays
-`verified: false` until a human confirms it (`nomokrisis-eval verify <id> --reviewer …` or
-the UI's Golden set tab). The Country Report (`Nomotheca-RAG/country_reports/
-Y16/ES_Y16.md`, *Main policy changes between 2024-2025*) was used to find where 2025 moved;
-it is context, never evidence.
+openfisca-france), so there is no corpus drafter: the expected values in the selection are
+hand-curated from the ingested acts, each located in the corpus at `as_of` 2025-06-01 before
+being written down, and a drafted case stays `verified: false` until a human confirms it
+(`nomokrisis-eval verify <id>`, or the UI's Golden set tab; the reviewer is the database
+login). The Country Report (`Nomotheca-RAG/country_reports/Y16/ES_Y16.md`, *Main policy
+changes between 2024-2025*) was used to find where 2025 moved; it is context, never evidence.
 
-Corpus status (see `Nomotheca-RAG/Spain_sources_analysis.md` §6): six acts ingested through
-`countries/es/` via the BOE `legislacion-consolidada` API — LIRPF (Ley 35/2006,
-`BOE-A-2006-20764`), RIRPF, LGSS (RDL 8/2015, `BOE-A-2015-11724`), Ley IMV (19/2021,
-`BOE-A-2021-21007`), SMI RD 87/2025, DL 1/2011 Galicia — 2 786 chunks, all embedded, all
-translated to English. BOE versions **per provision** with `fecha_vigencia`, the closest
-native fit to `legal_unit_versions` of any pilot country. **Not ingested**: the budget law
-(Ley 31/2022, prorogued through 2025), the annual pension-revalorisation instrument, the
-annual Orden de cotización, the VAT/excise acts, and every regional PIT law but Galicia's.
+The selection was written on 8 September 2026 against six acts ingested from the BOE
+`legislacion-consolidada` API: LIRPF (Ley 35/2006, `BOE-A-2006-20764`), RIRPF, LGSS (RDL
+8/2015, `BOE-A-2015-11724`), Ley IMV (19/2021, `BOE-A-2021-21007`), SMI RD 87/2025 and DL
+1/2011 Galicia. BOE versions **per provision** with `fecha_vigencia`, the closest native fit to
+`legal_unit_versions` of any pilot country. The corpus is much larger now (see
+`Nomotheca-RAG/Spain_sources_analysis.md`); on 8 Dec 2026 it holds, among others, the budget
+law Ley 31/2022 (`BOE-A-2022-22128`), Real Decreto-ley 1/2025 (`BOE-A-2025-1560`) and 537
+instruments under the regional child jurisdictions. Some expectations predate that, see
+"To revisit".
 
 ## Build procedure
 
+The selection row is the source. Edit it through a file, never the case rows:
+
 ```bash
-# 1. Materialize ES parameter records AND apply the curation overlay (order matters:
-#    ingest-params replaces model_values rows, the overlay follows it)
-cd ../Nomoscope-agentic-workflow/pipeline
-uv run nomoscope-workflow ingest-params ../../extracted_parameters/enriched/ES.enriched.json
-uv run nomoscope-workflow curate-params curation/ES.curation.yaml
-
-# 2. Draft the 12 cases from golden_sources/es.json (no LLM: the expected values are the
-#    curated ones, the parameter under test comes from the params DB). The savings-scale
-#    case uses group_id ES:tin_cons_es:tin_capinc_schedule.
-cd ../../Nomokrisis-evaluation_pipeline
-uv run nomokrisis-eval build-curated-dataset --country ES --year 2025
-
-# 3. Human-verify (the freeze gate)
-uv run nomokrisis-eval verify <case-id> --reviewer ben
-
-# 4. Run
-uv run nomokrisis-eval run --as-of 2025-06-01 --model mock/extractor --country ES   # smoke
+uv run nomokrisis-eval selection-export ES --out /tmp/es.json
+#   ... edit, then:
+uv run nomokrisis-eval selection-import /tmp/es.json
+uv run nomokrisis-eval build-curated-dataset --country ES --year 2025 --as-of 2025-06-01
+uv run nomokrisis-eval verify <case-id>          # the freeze gate: a run counts verified cases only
+uv run nomokrisis-eval run --as-of 2025-06-01 --model mock/extractor --country ES   # smoke, no model call
 ```
 
-### Prerequisites and gaps (status at 2026-09-08)
+`--as-of 2025-06-01` keeps the existing case ids (`es_<id>_2025-06-01`); the default anchor is
+1 July. No LLM takes part in drafting. The savings-scale case names its parameter by group
+(`ES:tin_cons_es:tin_capinc_schedule`).
 
-- ✅ **Scout**: ES in `scout.COUNTRY_SOURCES` / `ID_HINTS` (domain `boe.es`, id pattern
-  `BOE-A-YYYY-NNNNN`, `act_kinds` covering ordinary laws and decree-laws because the LPGE was
-  prorogued) — cases 10 and 5 exercise it.
-- ✅ **Curation**: `curation/ES.curation.yaml` created with this set. It flags `$SMI2`
-  (deliberately frozen at 2018), the `xcc_es` family (regional dining fees) and the 198
-  `$tco_t_*` implicit consumption-tax rates `national_team`. No `temporal_basis` section:
-  every ES parameter is `in_force` (the IRPF *período impositivo* is the calendar year).
-  Must be applied after every `ingest-params`.
-- ✅ **Translation**: the ES corpus is translated (2 771 `en` chunks for 2 786 `es`), so the
-  English query leg has something to hit — unlike NL today.
-- ⚠️ **The general PIT scale cannot be a case**: the export's `$tin_rate1..7` hold `'n/a'`
+The parameter store must hold the ES export with its overlay applied, in that order
+(`nomoscope-workflow ingest-params ../../extracted_parameters/enriched/ES.enriched.json`, then
+`curate-params curation/ES.curation.yaml`, from the pipeline folder).
+
+### Things to know when editing the selection
+
+- **Curation**: `curation/ES.curation.yaml` flags `$SMI2` (deliberately frozen at 2018), the
+  `xcc_es` family (regional dining fees) and the `$tco_t_*` implicit consumption-tax rates
+  `national_team`. It has no `temporal_basis` section: every ES parameter is `in_force` (the
+  IRPF *período impositivo* is the calendar year).
+- **The general PIT scale cannot be a case**: the export's `$tin_rate1..7` hold `'n/a'`
   ("rates approved in July: applied retroactively"), so `ES:tin_cons_es:tin_schedule`
   assembles thresholds with no rates. The savings scale stands in for it.
-- ⚠️ **The savings-scale group is one band short**: the groups block defines
+- **The savings-scale group is one band short**: the groups block defines
   `tin_capinc_schedule` from `natrate1-4` / `lim1-3` although `$tin_capinc_natrate5` (0.15,
   2025) and `$tin_capinc_lim4` (300 000, 2023) exist in the same export. Case 8 expects the
-  law's five bands and therefore routes `changed` — a finding about the group definition.
-- ⚠️ **Effect date ≠ in-force date**: BOE's `fecha_vigencia` is legal entry into force
+  law's five bands and therefore routes `changed`: a finding about the group definition.
+- **Effect date ≠ in-force date**: BOE's `fecha_vigencia` is legal entry into force
   (savings scale `[2024-12-22,)`, work credit `[2025-07-26,)`), while both apply "con
   efectos desde el 1 de enero de 2025". `expected_valid_from` is the effect date, stated in
   prose in the amendment trail at the end of each version.
-- ⚠️ **No genuinely stale scalar in the 2025 export**: every corpus-verifiable 2025 value
-  EUROMOD holds matches the law (the new 15 % band, the 0.13-point MEI, the 340 € credit,
-  the 5 550 € minimum). The two `changed` routings in the set are an 8-cent rounding (case 5)
-  and the stale group definition (case 8). A stale-scalar `changed` case is available by
-  construction the moment the set is drafted for `--year 2026` against this export: LIRPF
-  DA 61.ª's 2026 version (from 2026-02-20) raises the work credit to 590,89 €.
-- ⚠️ **The Ley IMV citations carry a non-breaking space** (`Ley IMV Artículo 13`, bytes
+- **No stale scalar in the 2025 export**: when the set was written, every corpus-verifiable
+  2025 value EUROMOD holds matched the law (the new 15 % band, the 0.13-point MEI, the 340 €
+  credit, the 5 550 € minimum). The two `changed` routings in the set are an 8-cent rounding
+  (case 5) and the stale group definition (case 8). A stale-scalar `changed` case is available
+  the moment the set is drafted for `--year 2026` against this export: LIRPF DA 61.ª's 2026
+  version (from 2026-02-20) raises the work credit to 590,89 €.
+- **The Ley IMV citations carry a non-breaking space** (`Ley IMV Artículo 13`, bytes
   `c2a0`), the LIRPF and LGSS ones a plain space. `citation_matches` is one-way containment,
-  so the selection file spells the IMV citation with the NBSP; a plain-space copy silently
-  scores citation 0 % on that case. Check bytes, not eyes, when adding an IMV citation.
-- ⚠️ **State share vs total**: LIRPF art. 63/66 state the state half of the PIT scales,
+  so the selection spells the IMV citation with the NBSP; a plain-space copy silently scores
+  citation 0 % on that case. Check bytes, not eyes, when adding an IMV citation.
+- **State share vs total**: LIRPF art. 63/66 state the state half of the PIT scales,
   art. 74/76 the regional half; EUROMOD's `*_natrate*` hold the state half and
-  `*_ratrate*`/`*_totrate*` the sum. Art. 66.2 (residents abroad) carries the full 30 % —
+  `*_ratrate*`/`*_totrate*` the sum. Art. 66.2 (residents abroad) carries the full 30 %,
   the near-miss citation. Every rate entry says which quantity it holds.
 
 ## The 12 cases
@@ -96,12 +92,12 @@ uv run nomokrisis-eval run --as-of 2025-06-01 --model mock/extractor --country E
 | 2 | `$tin_capinc_natrate5` | 15 % (state half, new band) | verbatim (EASY-MEDIUM) | unchanged | LIRPF art. 66 |
 | 3 | `$tscft_ee_rate4` | 0.13 points (MEI, worker) | verbatim + `unit_conversion` (MEDIUM) | unchanged | LGSS DT 43.ª |
 | 4 | `$tin_capinc_ratrate5` | 30 % (= 15 + 15) | combine (MEDIUM-HARD) | unchanged | LIRPF art. 66 + art. 76 |
-| 5 | `bsa00_es/$bsa00_amt` | **7 905,80** €/y (law) vs 7 905,72 (EUROMOD) | combine + `cross_instrument` (HARD) | changed | Ley IMV art. 13 (+ revalorisation, NOT ingested) |
-| 6 | `$tscft_ee_rate5` | 0.15 % (= 0.92 % × 4.70/28.30) | derive + `cross_instrument` (HARD) | unchanged | LGSS art. 19 bis + DT 42.ª |
+| 5 | `bsa00_es/$bsa00_amt` | **7 905,80** €/y (law) vs 7 905,72 (EUROMOD) | combine + `cross_instrument` (HARD) | changed | Ley IMV art. 13 or RDL 1/2025 art. 65 |
+| 6 | `$tscft_ee_rate5` | 0.15 % (= 0.92 % × 4.70/28.30) | derive + `cross_instrument` (HARD) | unchanged | LGSS art. 19 bis, DT 42.ª or Orden PJC/178/2025 art. 4 |
 | 7 | `$tscag_ee_rate5` | `$tscft_ee_rate5` | derive | derived | LGSS art. 19 bis |
 | 8 | group `ES:tin_cons_es:tin_capinc_schedule` | 5 bands 9,5 … 15 % | table | changed (group has 4) | LIRPF art. 66 |
-| 9 | `$tin_wkintc_amt` | 340 €/y | verbatim + `budget_act_window` (HARD — not_found today) | unchanged | LIRPF DA 61.ª (version from 2025-07-26) |
-| 10 | `$IPREM` | 600 €/m | IMPOSSIBLE today — not_found | unchanged | Ley 31/2022 DA 90.ª (NOT ingested, prorogued) |
+| 9 | `$tin_wkintc_amt` | 340 €/y | verbatim + `budget_act_window` (HARD) | unchanged | LIRPF DA 61.ª (version from 2025-07-26) |
+| 10 | `$IPREM` | 600 €/m | `corpus_available: false` | unchanged | none listed (Ley 31/2022 DA 90.ª, prorogued) |
 | 11 | `$SMI2` | 735,90 (frozen 2018) vs 1 184 in the corpus | IMPOSSIBLE by design | national_team_source | none (RD 87/2025 is the trap) |
 | 12 | `xcc_es/$xcc_amt` | 96 €/m | IMPOSSIBLE by design | national_team_source | none (regional calls) |
 
@@ -119,9 +115,9 @@ points as a fraction.
 sum of the state scale (art. 66) and the regional scale (art. 76), both in the same act, so
 `difficulty: combine` is set explicitly (the label drafter counts instruments, not
 provisions). The IMV guaranteed income is fixed by reference — 100 % of the annual
-non-contributory pension — and the euro amount lives in the revalorisation instrument, which
-is not ingested: the coefficient is readable, the base is not, the FR `$PSS * 4` shape
-without a `$`. EUROMOD's value is 8 cents below the law's (a monthly figure truncated then
+non-contributory pension — and the euro amount lives in the revalorisation instrument (Real
+Decreto-ley 1/2025 art. 65, accepted as a citation since it was ingested): the FR `$PSS * 4`
+shape without a `$`. EUROMOD's value is 8 cents below the law's (a monthly figure truncated then
 annualised); on the IE 27 382/27 383 precedent the law's value is golden and the difference
 goes to the economists team.
 
@@ -137,14 +133,14 @@ which is one band short of the law. Expecting the law's five bands makes the cas
 `changed` today and `unchanged` once the group definition is fixed, while continuing to
 test every-bracket-right either way.
 
-9–10. **The impossible tier, each marking a different capability gap.** The 340 € work
-credit is verbatim in the corpus but in a provision *added in July 2025 with effect from
-1 January*: at `as_of` 2025-06-01 no version is in force, so point-in-time retrieval — doing
-exactly what it should — cannot see it. This is the `budget_act_window` hazard made
-concrete; the flip is retrieval that admits a later-enacted version whose stated effect date
-covers `as_of`. The IPREM is the LPGE-prorogation trap: fixed by Ley 31/2022 and unchanged
-since because no budget law passed, referenced by the LGSS but stated by no ingested act —
-today an honest `not_found`, and the metric for ingesting the budget law through the scout.
+9–10. **The hard tier, each case marking a different capability.** The 340 € work credit is
+verbatim in the corpus but in a provision *added in July 2025 with effect from 1 January*: at
+`as_of` 2025-06-01 no version is in force, so point-in-time retrieval alone cannot see it.
+This is the `budget_act_window` hazard made concrete. The pipeline now also retrieves versions
+that start later in the system year ("a system year is the whole year"), which is what this
+case measures. The IPREM is the LPGE-prorogation trap: fixed by Ley 31/2022 and unchanged since
+because no budget law passed, referenced by the LGSS but stated by no act the corpus held when
+the case was written.
 
 11–12. **The refusal cases.** `$SMI2` is the sharper of the two: RD 87/2025 art. 1 *is* in
 the corpus and says 1 184 €/month, so a pipeline that ignores `source_type` will confidently
@@ -152,7 +148,7 @@ propose "correcting" a constant that is frozen at 735,90 on purpose. The school 
 has no national source at all (LT's `xcc_amt1` counterpart). Both are routed by the new
 overlay; correct behaviour is `national_team_source`, never `not_found`, never a proposal.
 
-## The regional tier (5 cases, added 2026-09-08 — ADR 0003)
+## The regional tier (5 cases, ADR 0003)
 
 Spain's autonomous communities set the `bsarg_es` / `bchrg_es` / regional-IRPF amounts in
 their own law. Their acts are now ingested under **child jurisdictions** (`ES-GA`, `ES-CN`,
@@ -162,12 +158,11 @@ the scope `[ES, ES-<region>]`, the region read off the NUTS-2 digits in the cons
 reaches: **correct-looking evidence exists in a sibling document that must not be cited**, and
 the verbatim-extract check cannot tell — the quote is real, only the region is wrong.
 
-What the corpus holds (issue 01 of `.scratch/es-autonomous-communities/`): BOE consolidates
-the communities' *framework* laws (15 ingested: Canarias ×3, Balears ×3, País Vasco ×2,
-Galicia ×2, Asturias, Navarra, Aragón, Madrid, Cataluña, Cantabria) but **none of the annual
-budget laws that carry the 2025 amounts** and no regional decreto — so four of the five
-cases are, today, refusal cases with the trap in the corpus, and only the regional IRPF one
-is a positive.
+When the tier was written (8 Sep 2026) BOE's consolidated API gave the communities'
+*framework* laws (15 ingested then) but none of the annual budget laws that carry the 2025
+amounts, so four of the five cases were written as refusal cases with the trap in the corpus,
+and only the regional IRPF one as a positive. The coverage measurement is
+[.scratch/es-regional-law/boe-regional-coverage.md](../.scratch/es-regional-law/boe-regional-coverage.md).
 
 | # | Case | Region / scope | Expected | Why |
 |---|---|---|---|---|
@@ -182,24 +177,34 @@ Conventions specific to this tier:
 - **`not_found` is stated with `expected_value: null`**, not with the EUROMOD value plus
   `corpus_available: false` as the IPREM case does. A run that borrows a neighbour's (or a
   stale own-law) amount must score as a *routing* failure, which it only can if the case
-  expects an abstention. The EUROMOD value is in the note for when issue 06 lands.
+  expects an abstention. The EUROMOD value is in the entry's note for when the case is turned into a positive.
 - **Hazard `sibling_region`** marks the cases where a near-identical amount sits in another
-  community's act in the corpus (14, 16, 17). After issue 06 the pair 16/17 must each cite
+  community's act in the corpus (14, 16, 17). Once they are positives the pair 16/17 must each cite
   *its own* act: an identical value with the neighbour's citation is a failure.
 - **Citations are region-qualified** as `legal_units.citation` stores them, and BOE unit titles
   carry a non-breaking space before the number (`Ley 3/2021 Asturias Artículo\u00a014`); the
   Galicia decree's do not (`DL 1/2011 Galicia Artículo 4`). Check bytes before relying on one.
-- The **positive case needs the regional chunks embedded**: 2 377 chunks arrived with the 15
-  acts; run `embeddings build` after any regional ingest, or the vector leg is blind to them.
+- The **positive case needs the regional chunks embedded**: submit an `embed` job after any
+  regional ingest (`nomergon submit embed --wait`), or the vector leg is blind to them.
 
-## What this fixes in the existing sets' blind spots
+## To revisit
 
-FR: 42/47 `unchanged`, all verbatim, one table, no scorable `derive`. IE/LT: hand-curated
-ladders, but their `derive` cases are all `$`-referenced (recognition only) or have their
-stating act missing. ES adds: the first `derive` case whose arithmetic can actually be
-checked against ingested text (case 6); a state-vs-total rate trap with the wrong answer in
-the same article (2, 4); a retroactive provision that defeats point-in-time retrieval by
-design (9); a refusal case where the corpus offers a confident wrong value (11); a
-by-reference value whose base is outside the corpus (5); and a bracket-schedule case that
-doubles as a group-definition check (8). Together with FR it is the second Romance-language
-corpus, so the per-language KPI split gets a third data point with a translated corpus.
+Checked against the database on 8 Dec 2026. Each item needs a selection edit and a human
+verification, not a document change.
+
+- **Case 10 (IPREM).** Ley 31/2022 (`BOE-A-2022-22128`) is now in the corpus. Locate DA 90.ª,
+  add the citation and drop `corpus_available: false`.
+- **Cases 14, 16, 17.** The corpus now holds Aragón's Decreto-ley 1/2025
+  (`BOE-A-2025-12536`) and the budget laws `BOE-A-2025-3124` (Asturias), `BOE-A-2025-940`
+  (País Vasco), `BOE-A-2025-5524` (Madrid) and `BOE-A-2023-5961` (Canarias). Turning the
+  `not_found` cases into positives is tracked in `.scratch/es-regional-law/` (issue 12).
+- **Case 15 (Ceuta).** Still set by a city reglamento with no BOE form.
+
+## What ES adds to the other sets
+
+The first `derive` case whose arithmetic can be checked against ingested text (case 6); a
+state-versus-total rate trap with the wrong answer in the same article (2, 4); a retroactive
+provision that point-in-time retrieval cannot see (9); a refusal case where the corpus offers
+a confident wrong value (11); a by-reference value whose base is in another instrument (5); a
+bracket-schedule case that doubles as a group-definition check (8); and the regional tier,
+where correct-looking evidence sits in a sibling community's act.

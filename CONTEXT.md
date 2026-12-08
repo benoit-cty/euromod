@@ -3,7 +3,7 @@
 Assisted update of EUROMOD fiscal parameters from legislation: a legislation store (Nomotheca),
 an agentic proposal workflow with a human validation UI (Nomoscope), an evaluation pipeline
 (Nomokrisis) and the worker that executes every model-bound job (Nomergon), all sharing one database. This file is the opinionated glossary; the wider reference
-with pointers into the code is [vocabulary.md](vocabulary.md).
+with pointers into the code is [vocabulary.md](docs/vocabulary.md).
 
 ## Language
 

@@ -13,7 +13,7 @@ Three tiers, in order, stopping at the first that answers:
 1. our own database — the act may already be ingested with its ELI stored;
 2. an HTTP request with browser-like headers, following the redirect;
 3. a headless browser, only on a DataDome 403, and only when the optional
-   ``legifrance`` extra is installed.
+   ``browser`` extra is installed.
 """
 
 from __future__ import annotations

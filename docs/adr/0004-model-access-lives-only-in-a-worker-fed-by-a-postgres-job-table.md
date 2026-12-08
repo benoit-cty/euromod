@@ -88,3 +88,17 @@ file the workstation ever writes is the EUROMOD export, one file per country.
   no credential: each request carries the analyst's own Postgres login and the session is
   opened with it, so rights and `session_user` are the analyst's, as in the UI. The server
   still loads no model and holds no key. See `mcp-server/ARCHITECTURE.md`.
+  The same day it gained the UI's *Add sources* as well (`check_source`, `add_source`,
+  `ingest_status`): these write nothing themselves, they submit `route`, `ingest` and `embed`
+  jobs, and a document that is not an official portal's act is always filed as guidance.
+- *Amended 8 Dec 2026, on "There is no HTTP API":* the rejected option was an HTTP job API in
+  front of the worker, a second way to reach the worker and a place for a service credential.
+  The MCP server over HTTP is neither: it executes nothing, holds no credential, and is one
+  more client of the same tables, limited by the caller's own role. It is still a network
+  surface that carries Postgres passwords, so it needs TLS off localhost, and it is optional:
+  the applications do not use it.
+- *Corrections recorded elsewhere:* the reviewer is stamped from `session_user`, not
+  `current_user` (ADR 0005: inside a `SECURITY DEFINER` function `current_user` is the
+  owner). A reviewer may now also edit a parameter's metadata (ADR 0005), submit an external
+  finding and change the LLM settings (the two amendments above); the list of grants is
+  `Nomergon-worker/db/roles.sql`. Podman is the default engine; Docker stays supported.

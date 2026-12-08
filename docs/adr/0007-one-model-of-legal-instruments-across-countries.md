@@ -95,30 +95,14 @@ We decided on one model with six separate concepts. Each country maps onto it in
 
 ## Consequences
 
-- **Done for Ireland (30 Nov 2026).** The S.I. parser (`countries/ie/enabling.py`) now records:
-  - the maker and the level: 449 of the 459 S.I.s held are ministerial orders, 1 a
-    government regulation, 9 unread;
-  - the provision term, read from the instrument's own text («In this article», «Regulation 3 of
-    these Regulations», a bare «in article 5» counting less, quoted inserted text not at all) and
-    falling back on its title. The social welfare regulations number articles, amending ones
-    included (S.I. No. 534 of 2024 says «In this article» of its own article 4): 314 S.I.s cite
-    «art.», 124 «reg.», 20 «para.», 1 «r.». A held unit is renamed in place on reparse; its id,
-    national id (`<si>/reg_<n>`) and path stay;
-  - the enabling words, as one `implements` relation per parent section, dated from the S.I.'s
-    commencement: 1 135 relations from 453 S.I.s; 872 reach a held section, 82 a held Act whose
-    section was inserted later (the revised Act holds it), 181 an Act we do not hold (Student
-    Support Act 2011, National Minimum Wage Act 2000), kept as text. An Act named by its title
-    alone («… of the Social Welfare Consolidation Act 2005 ,», 43 relations) is looked up by title
-    when loaded (`InstrumentRelationIR.to_title`, `to_provision`).
-
-  A Law Reform Commission revised Act records `codifies` to the Act it restates, so a hit on «…
-  Act 2005 (Revised), s. 290» counts as s. 290. Retrieval follows the relations for any country
-  whose parser emits them (`nomoscope_workflow.delegated`, at most 2 chunks per instrument and 6
-  in all, nearest to the query; prompt 0.19.0 marks them «MADE UNDER A RETRIEVED PROVISION»). On
-  the 33 Irish re-run cases it brings the HAP regulations, the 2020 LPT order, the 2024
-  pay-related benefit regulations and art. 83 of the 1996 PRSI regulations. The Legislation
-  Directory's repeals and amendments were recorded the same day, now pointing at the provision by
-  its national id (`to_unit`), whatever term the S.I. uses.
+- **Done for Ireland (30 Nov 2026).** The S.I. parser (`countries/ie/enabling.py`) records the
+  maker and the level, the provision term read from the instrument's own text, and the
+  enabling words as one dated `implements` relation per parent section. A Law Reform
+  Commission revised Act records `codifies` to the Act it restates. Retrieval follows the
+  relations for any country whose parser emits them (`nomoscope_workflow.delegated`; since
+  prompt 0.19.0 the hits are marked «MADE UNDER A RETRIEVED PROVISION»). The Legislation
+  Directory's repeals and amendments point at the provision by its national id (`to_unit`).
+  The counts and the cases of that first run are in this file's git history.
 - **To do for the other countries,** one adapter at a time: read the enabling clause listed
   above and the maker. Their consolidated sources already give dated versions.
 - **The country-neutral parts stay country-neutral:** the relation types, the date rule, the

@@ -166,8 +166,8 @@ services:
     restart: unless-stopped
 
   # Nomergon — the worker (ADR 0004): claims ops.jobs rows and runs every
-  # LLM call, embedding build, translation and ingestion. One job at a time,
-  # plus an in-process BGE-M3 lane for the UI's query vectors.
+  # LLM call, embedding build, translation and ingestion, in WORKER_CONCURRENCY
+  # parallel slots (default 3), plus an in-process BGE-M3 lane for the UI's query vectors.
   worker:
     <<: *worker
     container_name: nomergon-worker

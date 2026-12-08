@@ -1,6 +1,6 @@
 # 01 — Run part 2 (grants) on the shared server and verify as the shared login
 
-Status: ready-for-human
+Status: ready-for-human (steps 1–3 done on 27 Nov 2026, see the Answer; steps 4–5 remain and need the shared login's password)
 Blocked by: — (part 1 was found done on 27 Nov 2026: both roles exist with the right limits)
 
 ## Why a human
@@ -22,7 +22,7 @@ It changes permissions on the shared database and turns on row-level security on
    It is one transaction and safe to run again.
 3. **Check the worker and apps still work.** Submit one search from the RAG chat or review UI, or run:
    ```bash
-   podman exec nomergon-worker-direct /app/.venv/bin/nomergon jobs
+   podman exec <worker container> /app/.venv/bin/nomergon jobs   # `podman ps` names it
    ```
    They connect as the owner, so nothing should change.
 4. **Verify as `nomos_search_shared`** with the four checks at the bottom of `search_role_grants.sql`. Expected:

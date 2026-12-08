@@ -1,12 +1,12 @@
-# Harvesting Legislation — Source Strategy (IE pilot)
+# Ireland — legislation sources
 
-*Companion to [`11_database-model.md`](11_database-model.md), [`France_sources_analysis.md`](France_sources_analysis.md) and [`Lithuania_sources_analysis.md`](Lithuania_sources_analysis.md). Question: where does the IE fetch skill get legal text from? All findings below were verified hands-on on 2026-08-04 against the live sites and APIs.*
+*Companion to [`11_database-model.md`](11_database-model.md), [`France_sources_analysis.md`](France_sources_analysis.md) and [`Lithuania_sources_analysis.md`](Lithuania_sources_analysis.md). Sections 1 to 5 are the source study of 4 August 2026, verified against the live sites and APIs. Section 6 says what the adapter does today: the Revised Acts, the statutory instruments and the Legislation Directory, which the study left for later, are built.*
 
 ---
 
-## 1. Framing: Ireland is the "no consolidation" case
+## 1. Framing: acts as enacted, and little consolidation
 
-France ships dated consolidations (LEGI). Lithuania ships dated consolidations (TAR `Suvestinė`). **Ireland ships neither.** This is the single fact that shapes the whole adapter, and it is the reason the IE row in [`fiscal_law_sources.md`](fiscal_law_sources.md) is marked ★★ rather than ★★★.
+France ships dated consolidations (LEGI). Lithuania ships dated consolidations (TAR `Suvestinė`). **Ireland ships no dated consolidation**: eISB publishes acts as enacted, and the Law Reform Commission publishes the current state of some acts only (§C). This is the fact that shapes the adapter.
 
 What Ireland does have is a compensating property that turns out to be *better* for EUROMOD than a consolidation would be: fiscal parameters are set by an **annual pair of acts** whose sections state their own effective date and quote the new value verbatim.
 
@@ -94,7 +94,7 @@ Note 2023 and 2025: the fiscal act is **not** always titled plainly "Finance Act
 `https://revisedacts.lawreform.ie` — the Law Reform Commission's administrative consolidations. Reachable by plain HTTP (200), ELI-patterned:
 `/eli/{year}/act/{no}/revised/en/html` (whole act), `/eli/{year}/act/{no}/section/{n}/revised/en/html` (one section), `/front/revised/en/html`, and PDF with/without annotations.
 
-**Two findings that correct [`fiscal_law_sources.md`](fiscal_law_sources.md), which claims the Revised Acts include "the two acts that matter most here":**
+**Two findings on coverage:**
 
 1. The chronological list (`/revacts/chron`) covers **599 acts** in 3 009 rows. The **Taxes Consolidation Act 1997 is not among them** — the string "Taxes" does not occur on the page at all. There is no free consolidated TCA 1997.
 2. The **Social Welfare Consolidation Act 2005 *is*** there (`2005/act/26`, "updated 21 Jan 2026") — but with a **single** row, i.e. the current consolidation only. Acts that do have revision history expose it as extra hidden rows pointing at versioned S3 PDFs (`rev-acts.s3.eu-west-1.amazonaws.com/{year}/{no}/act.pdf?versionId=…`, up to 54 for one act); SWCA 2005 has none. So even where a Revised Act exists, **point-in-time is not offered for the acts we need**.
@@ -103,21 +103,21 @@ What the Revised Acts *do* offer, and what makes them the right v2 target, is a 
 
 > F845 Substituted (**1.01.2020**) by Social Welfare (No. 2) Act 2019 (48/2019), s. 8(1)(c)(i), commenced as per subs. (2).
 
-That is machine-extractable provenance per amended fragment. It cannot reconstruct a past text (you cannot un-apply an amendment), but it can date the *current* consolidation honestly and attribute every changed fragment. Deferred to v2 (§7).
+That is machine-extractable provenance per amended fragment. It cannot reconstruct a past text (you cannot un-apply an amendment), but it can date the *current* consolidation honestly and attribute every changed fragment. Built as source `IE-LRC` (§6).
 
-### D. eISB Legislation Directory ⚠ the amendment index — real, but expensive to parse
+### D. eISB Legislation Directory ⚠ the amendment index
 
-`/eli/isbc/1997_39.html` gives, for an act: per-section commencement ("Ss. 1 - 125 — 30 November 1997 — Commenced on enactment", "S. 284(3A) — 4 September 1998 — S.I. No. 321 of 1998, art. 2") and an "Amendments and other effects" table. It is authoritative and current ("Updated to 27 July 2026"). It is also 4.9 MB of deeply abbreviated citation shorthand (`44/2012, ss. 1(2), 26(12), 51(2)`) with no stable markup contract. Parsing it is a project in itself; it is the principled upgrade path for closing as-enacted validity ranges (§3), not pilot work.
+`/eli/isbc/1997_39.html` gives, for an act: per-section commencement ("Ss. 1 - 125 — 30 November 1997 — Commenced on enactment", "S. 284(3A) — 4 September 1998 — S.I. No. 321 of 1998, art. 2") and an "Amendments and other effects" table. It is authoritative and current ("Updated to 27 July 2026"). It is also 4.9 MB of deeply abbreviated citation shorthand (`44/2012, ss. 1(2), 26(12), 51(2)`) with no stable markup contract. The directory pages for statutory instruments are parsed (§6); the per-act pages (the TCA's) are not, so the `BASELINE_ACTS` device of §3 still applies to the TCA 1997.
 
 ### E. Revenue and DSP — parameter values, cross-check only
 
 - **Revenue Notes for Guidance to the TCA 1997** (`revenue.ie/en/tax-professionals/legislation/notes-for-guidance/taxes-consolidation-act-tca.aspx`) — per-Part PDFs, republished annually "as amended up to and including Finance Act 2025". This is the closest thing to a consolidated TCA that exists publicly, but it is **guidance, not authentic text**. Same hazard class as EUROMOD Country Reports: usable as context, never as the cited evidence for a parameter value.
 - **Revenue** rates/credits/bands pages, **DSP SW19** rates booklet, **budget.gov.ie** — fast authoritative statements of applied values, useful as canary cross-checks. `revenue.ie` serves plain clients (200).
-- The Triangulator's prior art (`08 - EUROMOD Triangulator/legislation/IE/PENDING.md` (on the `archive/triangulator` branch)) records what actually blocks: `welfare.ie` 503s, `tara.tcd.ie` 403s, several `cso.ie` URLs 404. **Neither irishstatutebook.ie nor revisedacts.lawreform.ie appears in the IE blocked list** — Ireland has no Anubis/Datadome problem. `scrape_IE.py` never touched the Statute Book at all; it scraped `citizensinformation.ie` for benefit descriptions.
+- The earlier Triangulator work (kept on the `archive/triangulator` branch) recorded what blocks: `welfare.ie` 503s, `tara.tcd.ie` 403s, several `cso.ie` URLs 404. **Neither irishstatutebook.ie nor revisedacts.lawreform.ie is blocked** — Ireland has no Anubis/Datadome problem.
 
 ### F. Internal asset — Hannes's Ireland JSON DB prototype
 
-Per `fiscal_law_sources.md`, treat as the structured national-team source: the legislative corpus **validates against it**, it does not replace it. Nothing in this adapter consumes it; parameters it covers route through `national_team_source` as usual.
+Treat it as the structured national-team source: the legislative corpus **validates against it**, it does not replace it. Nothing in this adapter consumes it; parameters it covers route through `national_team_source` as usual.
 
 ## 3. Recommended design: resolve on the API, fetch on eISB
 
@@ -158,7 +158,7 @@ Because no source tells us when each TCA section was last amended (§C, §D), th
 
 > Acts listed as **`BASELINE_ACTS`** (the principal consolidation acts — TCA 1997, SWCA 2005) are loaded with `version_status = 'unknown'` and validity **closed at the EUROMOD window start, `[commencement, 2022-01-01)`**.
 
-They stay searchable for structure, definitions and cross-references — a proposal can still see what section 15 *is* — but they can never answer a point-in-time query inside the window, and `version_status` says plainly that we are not claiming currency. Everything the window actually needs comes from the annual acts, which do carry in-force statements. When the Legislation Directory parser lands (§7), those closed ranges get replaced by real per-section amendment dates and the flag disappears.
+They stay searchable for structure, definitions and cross-references — a proposal can still see what section 15 *is* — but they can never answer a point-in-time query inside the window, and `version_status` says plainly that we are not claiming currency. Everything the window actually needs comes from the annual acts, which do carry in-force statements. For the SWCA 2005 the Revised Act (source `IE-LRC`, §6) now gives the in-force text. For the TCA 1997 no revised text exists, so the device stays.
 
 **Freshness canary.** *The latest Finance Act ingested for system year 2025 must contain the substitution of "€44,000" in section 15 and "€2,000" in section 461(c)* — Finance Act 2024 s. 3, cross-checked against IE_Y16 §2.2 "Budget 2025". A corpus that answers the 2025 standard-rate-band question with €42,000 is a stale corpus. Per-year canaries:
 
@@ -168,10 +168,9 @@ They stay searchable for structure, definitions and cross-references — a propo
 | 2024 | standard rate band (single) €42,000; personal/employee credit €1,875; USC 2 % ceiling €25,760 | F(No. 2)A 2023, Budget 2024 |
 | 2025 | standard rate band (single) €44,000; personal/employee credit €2,000; USC 2 % ceiling €27,382, middle rate 4 % → 3.5 % | FA 2024 ss. 2–3, Budget 2025 |
 
-**Ingestion plan for the pilot corpus:**
+**Ingestion commands** (from `Nomotheca-RAG/ingest`; embedding is a worker job):
 
 ```sh
-cd Nomotheca-RAG/ingest
 export EUROMOD_DATABASE_URL=postgresql://jrc:jrc@localhost:5434/legislation
 
 # One command per system year: resolves the year's fiscal acts on the Oireachtas
@@ -180,19 +179,14 @@ for y in 2022 2023 2024 2025; do
   uv run python -m nomotheca_ingest.cli citation ie "$y" "$y-06-01"
 done
 
-# The as-enacted baselines (structure + definitions, window-closed, see above)
-uv run python -m nomotheca_ingest.cli instrument ie 1997/act/39   # TCA 1997
-uv run python -m nomotheca_ingest.cli instrument ie 2005/act/26   # SWCA 2005
+uv run python -m nomotheca_ingest.cli instrument ie 1997/act/39           # TCA 1997, as enacted (baseline)
+uv run python -m nomotheca_ingest.cli instrument ie 2005/act/26           # SWCA 2005, as enacted (baseline)
+uv run python -m nomotheca_ingest.cli instrument ie 2005/act/26/revised   # SWCA 2005, Revised Act (IE-LRC)
+uv run python -m nomotheca_ingest.cli instrument ie 2007/si/142           # one statutory instrument
+uv run python -m nomotheca_ingest.cli status ie                           # apply the Legislation Directory
 
-# Country Report as context (never evidence)
-uv run python -m nomotheca_ingest.cli country-report ie "../../Nomotheca-RAG/country_reports/Y16/IE_Y16.md"
-
-# Derived rows
-uv run --extra embeddings python -m nomotheca_ingest.cli embeddings build \
-  --model-path models/bge-m3-openvino --backend openvino --model-id 1 --batch-size 16
-
-# Euromod Params
-uv  run  nomoscope-workflow  ingest-params  ../../extracted_parameters/enriched/IE.enriched.json
+uv run python -m nomotheca_ingest.cli country-report ie ../country_reports/Y16/IE_Y16.md   # context, never evidence
+make -C ../.. embed                                                       # the worker embeds
 ```
 
 No `translate` step: Ireland's authentic fiscal text is English, so the MT-EN leg is a no-op. Irish-language versions exist on eISB for some acts and are equally authentic constitutionally; they are out of scope for the pilot and would enter as a second `TextIR` with `lang='ga'` (the `fts_ga` config already exists in the schema).
@@ -219,33 +213,27 @@ France and Lithuania give one *consolidated* text per point in time, so `validit
 
 All three statements are true — FA 2022 s. 10 really is still on the statute book. Closing the older ones would assert a repeal that never happened, so the adapter does not. **Consumers must take the row with the greatest `lower(validity)` that is `<= as_of`, not merely the rows matching `validity @> as_of`.** For Ireland that ordering *is* the consolidation step, and it is also a useful property: the two superseded rows are exactly the diff context a proposal needs to justify a change.
 
-## 6. Status (2026-08-04)
+## 6. As built
 
-The adapter (`countries/ie/`) implements §3 in full: `IeResolver` over the Oireachtas API with a curated alias table, `fetch_ie` against the ELI-pattern URLs of both hosts, and a pure `parse_ie` handling both `<sect>` dialects, Part/Chapter nesting, backmatter schedules, and the full self-closing-entity inventory. `IE-OIREACHTAS` is seeded alongside the existing `IE-EISB` row.
+Adapter: `ingest/src/nomotheca_ingest/countries/ie/`. Sources: `IE-EISB` (acts as enacted, statutory instruments, the Legislation Directory), `IE-LRC` (Revised Acts), `IE-OIREACHTAS` (the act index). Ids accepted: `{year}/act/{no}`, `{year}/act/{no}/revised`, `{year}/si/{no}`.
 
-Ingested and verified end-to-end against the local stack — 15 acts, 2 121 units, 2 122 dated versions, 2 611 chunks:
+**Acts as enacted** (`resolver.py`, `fetcher.py`, `parser.py`): §3 in full. `IeResolver` over the Oireachtas API with a curated alias table, the fetch against the ELI-pattern URLs, and a pure parser handling both `<sect>` dialects, Part/Chapter nesting, backmatter schedules and the self-closing entities. `BASELINE_ACTS` and `EUROMOD_WINDOW_START` still close the as-enacted TCA 1997 and SWCA 2005 at the window start.
 
-| Act | National id | Units | Chunks |
-|---|---|---|---|
-| Taxes Consolidation Act 1997 *(baseline)* | `1997/act/39` | 1 136 | 1 358 |
-| Social Welfare Consolidation Act 2005 *(baseline)* | `2005/act/26` | 371 | 426 |
-| Finance Act 2022 | `2022/act/44` | 107 | 167 |
-| Social Welfare Act 2022 | `2022/act/43` | 20 | 22 |
-| Finance Act 2023 | `2023/act/11` | 8 | 8 |
-| Finance (No. 2) Act 2023 | `2023/act/39` | 103 | 178 |
-| Social Welfare (Child Benefit) Act 2023 | `2023/act/13` | 2 | 2 |
-| Social Welfare (Miscellaneous Provisions) Act 2023 | `2023/act/37` | 55 | 59 |
-| Finance Act 2024 | `2024/act/43` | 120 | 159 |
-| Social Welfare Act 2024 | `2024/act/36` | 21 | 23 |
-| Social Welfare (Miscellaneous Provisions) Act 2024 | `2024/act/24` | 18 | 23 |
-| Social Welfare and Civil Law (Misc. Provisions) Act 2024 | `2024/act/6` | 11 | 11 |
-| Finance Act 2025 | `2025/act/18` | 108 | 131 |
-| Social Welfare and Automatic Enrolment … Act 2025 | `2025/act/19` | 20 | 22 |
-| Social Welfare (Bereaved Partner's Pension …) Act 2025 | `2025/act/8` | 21 | 22 |
+**Revised Acts** (`revised.py`, source `IE-LRC`, migration 0009). One HTML page per act, current state only, filed as its own instrument «Social Welfare Consolidation Act 2005 (Revised)», with a `codifies` relation to the Act it restates. Each section starts at its latest commenced F-note date («Substituted (31.12.2025 to 7.01.2026)» → 7 January 2026), so a 2026 rate table is never offered as the 2025 one. The Taxes Consolidation Act 1997 is not published there. A new revision needs a refetch.
 
-Plus the IE_Y16 Country Report as context (`instrument_type='country_report'`, 109 units, excluded from evidence retrieval by construction).
+**Statutory instruments** (`si.py`, `instrument_type='statutory_instrument'`). Read as made from eISB's print page. There is no XML and no structure markup: the text is cut after the enacting words on the regulations' own numbering 1., 2., 3. … and on a centred «SCHEDULE n»; the explanatory note and signature are left out. The amounts an Act leaves «as may be prescribed» (qualified-adult income limits, HAP rent limits) live there.
 
-Verified in SQL: no duplicate units, no overlapping versions on any unit, and the 2025 canary answered correctly (`€44,000` band and `€27,382` USC ceiling, both from Finance Act 2024 starting 2025-01-01) while the TCA's as-enacted s. 15 stays outside the window.
+**Maker, provision term, enabling words** (`enabling.py`, ADR 0007). What an S.I. says before its provisions is kept:
+
+- its maker (`metadata.made_by`) and hence its level (`metadata.norm_level`): a Minister's or the Revenue Commissioners' S.I. is a ministerial order, the Government's a government regulation;
+- the term its provisions go by, read from its own words («In this article», «Regulation 3 of these Regulations»; quoted inserted text does not count), falling back on its title. The social welfare regulations number articles, the USC regulations regulations. The citation uses the term («…, art. 90») while the identity stays `<si>/reg_<n>`;
+- its enabling words, one `implements` relation per parent section, dated from the S.I.'s commencement. An Act named by title alone is looked up by title when loaded.
+
+**Legislation Directory** (`directory.py`, `core/status.py`). A later amendment or revocation is not marked on the older S.I. The directory states both: one page per 50 S.I.s of a year (`isbc/si2011_651-700`), archived like any snapshot and parsed to `repeals`/`amends`/`inserts` relations only. `core/status.py` applies them by date: a repeal ends every version still running on the day it takes effect and never without a date; an amendment is recorded as a relation to the article it names. `cli status ie` applies the directory to every held S.I., and each S.I. ingest reads its own page.
+
+**Canary.** `resolver.canary_facts`; `cli canary ie` checks it.
+
+**Curation.** `Nomoscope-agentic-workflow/pipeline/curation/IE.curation.yaml`.
 
 Quirks found on the full sweep, all handled in `countries/ie/parser.py`:
 
@@ -254,13 +242,19 @@ Quirks found on the full sweep, all handled in `countries/ie/parser.py`:
 - **Schedule numbering is inconsistent.** The TCA gives `<schedule id="SCHED1">`; the Finance Acts emit a bare `<schedule>` whose only number is the "SCHEDULE 1" heading. Falling back to a running count silently produced "Schedule 120".
 - **The TCA writes headings in `<pc>`, not `<p>`** — treated as inline, "SCHEDULE 2" runs into the schedule title.
 - **Commencement is often staggered.** Social Welfare Act 2024 s. 16 commences on 26 December 2024 for jobseeker's benefit and on three later dates for other benefits; the section starts at the earliest and every stated date is kept in `amendment_note.commencement_dates`.
-- **Seed collision.** `db/seed.sql`'s IE demo row identified the TCA as `1997/39`, so a real ingest inserted a second instrument and tripped the unique `eli` constraint instead of reconciling. The demo row now uses the adapter's `{year}/act/{no}` identifiers, and its demo version starts at the window boundary so it cannot overlap the as-enacted baseline.
+- **Demo row.** The opt-in demo corpus (`db/demo.sql`) uses the adapter's `{year}/act/{no}` identifiers, so a real ingest reconciles with it instead of inserting a second instrument.
+
+### History and counts
+
+- 4 Aug 2026: first corpus, 15 acts (the TCA 1997 and SWCA 2005 baselines, the Finance and Social Welfare Acts of 2022 to 2025), 2 121 units, 2 122 dated versions, 2 611 chunks, plus the IE_Y16 Country Report as context (109 units). Verified in SQL: no duplicate units, no overlapping versions, and the 2025 canary answered from Finance Act 2024 (`€44,000` band, `€27,382` USC ceiling).
+- 19 Nov 2026: statutory instruments.
+- 30 Nov 2026: maker, provision term and enabling words. Of the 459 S.I.s held, 449 are ministerial orders, 1 a government regulation, 9 unread; 314 cite «art.», 124 «reg.», 20 «para.», 1 «r.». 1 135 `implements` relations from 453 S.I.s: 872 reach a held section, 82 a held Act whose section was inserted later (the revised Act holds it), 181 an Act not held (Student Support Act 2011, National Minimum Wage Act 2000), kept as text.
+- 30 Nov 2026: the Legislation Directory. 14 revoked S.I.s closed and 1 455 amendment relations recorded. The LPT Local Adjustment Factor Regulations 2022, revoked by S.I. No. 198 of 2026, still answer for 2025 because the repeal is applied from its date.
 
 ## 7. Open points
 
-1. **LRC Revised Acts as a second fetch source (`IE-LRC`).** SWCA 2005's revised HTML is a genuine current consolidation with a dated, parseable amendment trail (§C). Ingesting it would replace the window-closed as-enacted SWCA baseline with a real in-force text — the single highest-value follow-up. Blocked on nothing but parser work.
-2. **eISB Legislation Directory parser (§D).** Would give real per-section commencement and amendment dates for TCA 1997, removing the `BASELINE_ACTS` window-closing device entirely.
-3. **Statutory Instruments.** Several IE parameters (rent limits, some disregards) move by S.I. rather than by act. eISB serves them at `/eli/{year}/si/{no}/made/en/html`; the same fetcher pattern extends, but the Oireachtas API does not index S.I.s — discovery would need the eISB S.I. year lists.
-4. **Irish-language texts.** Constitutionally the Irish text prevails on conflict. Ingesting `ga` alongside `en` is cheap (`fts_ga` exists) and would make IE a second dual-authentic case next to BE.
-5. **Revenue Notes for Guidance.** Worth ingesting as a Country-Report-class context corpus (`instrument_type` outside the evidence set) rather than as legislation? It is the only per-section consolidated view of the TCA in existence publicly.
-6. **Finance Act naming.** The `Finance (No. 2) Act 2023` case shows the fiscal act of a budget cycle is not identifiable by title alone. A more robust rule would read `longTitleEn` for the charging language, or cross-check `dateSigned` against the budget calendar.
+1. **The Taxes Consolidation Act 1997 has no current text.** The Law Reform Commission does not publish it, and the per-act Legislation Directory page (4.9 MB of citation shorthand) is not parsed. The annual Finance Acts carry the values; the as-enacted TCA stays closed at the window start.
+2. **Irish-language texts.** Constitutionally the Irish text prevails on conflict. Ingesting `ga` alongside `en` is cheap (`fts_ga` exists). Not done.
+3. **Revenue Notes for Guidance.** The only per-section consolidated view of the TCA that exists publicly. It could enter as guidance through the contributed-documents path. Not done.
+4. **Finance Act naming.** The `Finance (No. 2) Act 2023` case shows the fiscal act of a budget cycle is not identifiable by title alone. A more robust rule would read `longTitleEn` for the charging language, or cross-check `dateSigned` against the budget calendar.
+5. **A new Revised Act revision needs a refetch**; nothing schedules it.

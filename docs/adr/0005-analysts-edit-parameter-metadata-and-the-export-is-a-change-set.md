@@ -29,7 +29,7 @@ Unchanged fields, the value history and accepted `unchanged` confirmations are l
 
 ## Consequences
 
-- The UI now writes four things: a decision, a metadata edit, a job and a golden verdict (`Nomergon-worker/db/roles.sql`).
+- The UI now writes four things: a decision, a metadata edit, a job and a golden verdict (`Nomergon-worker/db/roles.sql`). *Amended 8 Dec 2026:* since 26 Nov it also writes the LLM settings (`ops.set_llm_settings`, ADR 0004), and a reviewer's assistant can submit a pending proposal through the MCP server (`params.submit_external_finding`).
 - **`from` is the parameter store's value before the first edit**, which is not necessarily what EUROMOD holds. A field that the curation YAML already corrected reports the curated value as `from`. The YAML corrections themselves are not part of the change set.
 - A UI edit outranks the YAML even when the YAML is changed afterwards. To hand a field back to the YAML, edit it to the YAML's value. The edit stays in force, but its net change then drops out of the change set.
 - A `unit` or `source_type` edit changes pipeline behaviour on the next run. `unit` drives the proposer's percent normalisation and the critique's range check, and `national_team` routes the parameter around the pipeline. Queue items already produced are not re-run.

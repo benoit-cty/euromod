@@ -1,5 +1,7 @@
 # Activity 3 — Agentic Workflow + Validation UI (80 units, deadline 15 Dec 2026)
 
+> **Original plan (kick-off, July 2026), kept as the outline of the Activity 3 document (§4).** What was decided since is in [07_risks-and-decisions.md](07_risks-and-decisions.md) (D-003, D-005, D-017) and what was built is in [Nomoscope-agentic-workflow/README.md](../Nomoscope-agentic-workflow/README.md). Where this page and the code differ, the code is right: a run is per (country, parameter, system year), the orchestrator is PydanticAI, and prompts, runs and reviews are database rows.
+
 **Deliverable:** documentation of the agentic-workflow architecture. The UI is built *together with the IT team*; the expert documents the architecture and defines the workflow.
 
 ---

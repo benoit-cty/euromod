@@ -24,25 +24,24 @@ rejects it there as usual.
 
 ## Connect Claude Code
 
-1. Encode your login. In a terminal, replace `login` and `password` with yours:
+1. Add the server. In a terminal, replace `<server>` with the address you were
+   given, and `login` and `password` with yours:
 
    ```bash
-claude mcp add --transport http --scope user nomos http://127.0.0.1:8765/mcp \
-    --header "Authorization: Basic $(printf '%s' 'login:password' | base64)"
+   claude mcp add --transport http --scope user nomos https://<server>:8765/mcp \
+       --header "Authorization: Basic $(printf '%s' 'login:password' | base64)"
    ```
 
-
-On development plateform just run:
+   The part after `Basic` is your login and password, base64-encoded. On the
+   development machine the address is `http://127.0.0.1:8765/mcp` and the login
+   is `jrc:jrc`.
+   So just run:
 
 ```bash
 claude mcp add --transport http --scope user nomos http://127.0.0.1:8765/mcp \
     --header "Authorization: Basic $(printf '%s' 'jrc:jrc' | base64)"
 ```
-
-
-   ```
-
-3. Start Claude Code and type `/mcp`. `nomos` must be listed as connected. Then
+2. Start Claude Code and type `/mcp`. `nomos` must be listed as connected. Then
    ask: *"Check the Nómos connection."* Claude calls `connection_status` and
    reports your login, what it may do, and whether search by meaning is
    available.
@@ -69,8 +68,9 @@ password. The file refers to an environment variable that each person sets:
 }
 ```
 
-Set `NOMOS_MCP_AUTH` to the line from step 1 before starting Claude Code, for
-example in your shell profile. Never write the value itself in a file that is
+Set `NOMOS_MCP_AUTH` before starting Claude Code, for example in your shell
+profile, to the base64 value of your login and password
+(`printf '%s' 'login:password' | base64`). Never write the value itself in a file that is
 committed.
 
 ## If it does not connect

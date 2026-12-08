@@ -2,7 +2,9 @@
 
 This is the whole mapping from "what the UI described" to "what the worker
 executes", kept as pure functions so it can be tested without a database or
-a subprocess. The table it implements is `.scratch/nomergon-worker/contracts.md`.
+a subprocess. The generated list of types and payload fields is
+`Nomergon-worker/job_types.json` (`nomergon job-types --write`); the README
+describes each type.
 """
 
 from __future__ import annotations

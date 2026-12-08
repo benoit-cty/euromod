@@ -1,51 +1,31 @@
-# 01 — Measure how much regional social law BOE actually consolidates
+# How much regional social law BOE consolidates
 
-Status: resolved
-Blocks: 02, 03, 04
+Reference for this folder: the measurement of 8 September 2026 that decided the jurisdiction model (ADR 0003) and
+showed where the 2025 regional amounts are. It was issue 01 of the closed effort `es-autonomous-communities`.
 
-## Question
+It covers the acts the Country Report (`Nomotheca-RAG/country_reports/Y16/ES_Y16.md`) names as legal sources for the
+14 regions of `bsarg_es` (minimum income) and `bchrg_es` (child benefits). "Not consolidated" means BOE's
+`legislacion-consolidada` API does not serve the act; it says nothing about the daily gazette.
 
-Feasibility is proven for exactly one regional act (Galicia's Decreto
-Legislativo 1/2011, fetches 200). Before designing anything, find out how many
-of the 14 regions in `bsarg_es`/`bchrg_es` have their minimum-income and child-
-benefit legislation in BOE's *consolidated* database, as opposed to only in
-their own diario oficial.
+Two things changed after the measurement:
+
+- BOE's open-data search works again (see `spec.md`, "Find the text on the web").
+- Since 18 November 2026 the adapter also accepts the regional-gazette ids BOE gives to a community's act it
+  consolidates without having published it (`BOA-d-…`, `BOCM-m-…`; `countries/es/adapter.py`). The table below was
+  probed by ELI only, so an act marked "not consolidated" may still exist under such an id: check before contributing it.
 
 ## Method
 
-1. Extract the `**Legal sources**` block from each region's subsection of the
-   Country Report (`Nomotheca-RAG/country_reports/Y16/ES_Y16.md`,
-   `bsarg_es` starts line 9191, `bchrg_es` line 6497). These name the acts.
-2. For each named act, find its BOE id. The open-data `query=` endpoint is
-   dead (HTTP 500), so use the boe.es web search over legislación consolidada
-   and record the id; note where no consolidated entry exists at all.
-3. Verify each candidate id fetches:
-   `curl -H 'Accept: application/xml' https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/<ID>`
-4. Record `ambito`, `ambito_codigo` and `departamento` from the payload
-   metadata for each — these are what issue 02 keys the region off.
-
-## Deliverable
-
-A table, one row per (region, act): CCAA, NUTS-2 code, act name from the CR,
-BOE id or "not consolidated", HTTP status, `departamento` string. Attach it to
-this issue under `## Answer`. It decides whether this effort covers 14 regions,
-3, or none — and issue 02's design depends on the answer.
-
-## Notes
-
-Do not ingest anything yet. Issue 03 decides the jurisdiction model first, and
-ingesting under the wrong one means re-ingesting.
-
-## Answer (2026-09-08)
-
-Method actually used: BOE's search API is dead, but **BOE resolves ELI URLs for
+BOE's search API answered HTTP 500 that day, but **BOE resolves ELI URLs for
 autonomous-community acts** — `https://www.boe.es/eli/es-cn/l/2022/12/19/5/con`
 returns the consolidated act as HTML with the BOE id in `<title>` (an unknown
 ELI returns an HTTP 200 "Error 404" page, so the title is the signal). The
 `/con` form resolves only when BOE *consolidates* the act; the plain form
 resolves when BOE merely *published* it. Every act below was probed both ways
 and every id then fetched from `legislacion-consolidada/id/<ID>` with
-`Accept: application/xml` (script: scratchpad `probe_boe.py`).
+`Accept: application/xml`.
+
+## The table
 
 | Family | Region (NUTS-2, code) | Act as the Country Report names it | BOE id | Consolidated API | `departamento` |
 |---|---|---|---|---|---|
@@ -119,11 +99,13 @@ consolidated.
    acts that carry the **2025 amounts**. They are reachable through a different
    endpoint, `https://www.boe.es/diario_boe/xml.php?id=<ID>` (verified: 200,
    `<documento><metadatos>…<texto>` with `<p class="articulo">` headings and
-   tables, one version) — a second fetch/parse path, tracked as issue 06.
+   tables, one version) — a second fetch/parse path, built since
+   (`countries/es/diario.py`; what remains is `issues/12-budget-acts-and-regional-golden-cases.md`).
 3. **No regional decreto, orden, resolución or acuerdo is in BOE** — which is
    every `bchrg_es` source and the amount-setting instruments of Navarra
    (Orden Foral), Castilla-La Mancha (Resolución), Galicia (Orden), Madrid's
-   reglamento. Those need the regional diario, a separate source per region.
+   reglamento. Those need the regional diario, a separate source per region
+   (issues 03–10 of this folder).
 4. The consolidated framework laws almost never state the EUROMOD amounts
    (grep of all 14 payloads for the 2025 values: none; Ley 5/2016 Balears states
    2016 amounts, Ley 15/2001 Madrid 2002 amounts in pesetas, Ley 1/2007 Canarias

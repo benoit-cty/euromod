@@ -1,6 +1,6 @@
 # Shared legislation MCP server: handover
 
-Status: in-progress. Server built and tested; database role half set up; not yet given to colleagues.
+Status: ready-for-human (server, installers and extension are on `main`; the grants were run on the shared server on 27 November 2026; the check as the shared login and the hand-over to colleagues remain, issues 01–03)
 Created: 2026-11-27
 Decisions: docs/adr/0004 (the worker is the only process that loads a model; the database is the bus)
 
@@ -8,7 +8,7 @@ Decisions: docs/adr/0004 (the worker is the only process that loads a model; the
 
 A one-file MCP server that lets colleagues outside the project ask their AI assistant (Claude Desktop, Claude Code, VS Code) about the Nómos legislation corpus: fiscal and social law of FR, ES with its regions, IE, LT and NL, with dated versions.
 
-It runs **on each colleague's machine** and talks only to the shared PostgreSQL database. Colleagues install no model and no repo: semantic search works because the server writes the query as an `encode` job into `ops.jobs`, and the Nómos worker (on the GPU VDI) turns it into a vector. The search itself is the database's `search_chunks()`, the same function the pipeline uses.
+It runs **on each colleague's machine** and talks only to the shared PostgreSQL database. Colleagues install no model and no repo: semantic search works because the server writes the query as an `encode` job into `ops.jobs`, and the Nómos worker turns it into a vector. (This text was written when the worker ran on a GPU VDI; since December 2026 it runs in a VM with Podman, operated by a JRC developer. Read "the worker's machine" wherever it says VDI.) The search itself is the database's `search_chunks()`, the same function the pipeline uses.
 
 ```
 colleague's assistant ──stdio──> nomos_legislation_mcp.py ──SQL──> PostgreSQL (nomos-core, JRC PostgreSQL DEV)
@@ -26,16 +26,16 @@ No VDI talks to another VDI, no port is opened, and no HTTP API is added: the sa
 | `mcp-server/share/nomos_legislation_mcp.py` | The server: one file, dependencies declared inline (`mcp`, `psycopg`), started with `uv run`. | Done, tested |
 | `mcp-server/share/README.md` | Setup guide for colleagues: Claude Desktop, Claude Code, VS Code, troubleshooting. | Done |
 | `Nomergon-worker/db/search_role_dba.sql` | Part 1: creates the `nomos_search` group and the `nomos_search_shared` login. Needs a DBA (CREATEROLE). | **Run on the shared server** (found 27 Nov) |
-| `Nomergon-worker/db/search_role_grants.sql` | Part 2: grants, and row-level security on `ops.jobs`. Run by the table owner (`nomos-core`). | **Not run yet** |
+| `Nomergon-worker/db/search_role_grants.sql` | Part 2: grants, and row-level security on `ops.jobs`. Run by the table owner (`nomos-core`). | **Run on the shared server** on 27 Nov, as `nomos-core` (issue 01's Answer) |
 | `mcp-server/share/vscode-extension/` | VS Code extension that bundles the server: registers it as an MCP server, keeps the connection string in VS Code's secret storage, has a *Check Setup* command. `npm run package` builds `nomos-legislation-0.1.0.vsix` (git-ignored). | Done, tested in VS Code 1.148 (27 Nov); not yet used in a real chat |
 | `mcp-server/share/install.sh` | Sets the server up for Claude Code and OpenCode on Linux and macOS. | Done, tested (27 Nov) |
 | `mcp-server/share/install.ps1` | The same for Windows. | Done; tested under PowerShell 7 on Linux only, **not on Windows** |
 | `mcp-server/README.md` | Section pointing from the developer server to the shared one. | Done |
 | `.scratch/shared-legislation-mcp/tools/` | `role_test.py`, `mcp_smoke.py`, `uv_check.py`: the tests below, re-runnable. | Done |
 
-Nothing is committed yet.
+All of it is on `main`.
 
-The developer server in `mcp-server/src/nomotheca_mcp/` is unchanged. It stays the one registered in the repo's `.vscode/mcp.json`.
+The developer server in `mcp-server/src/nomotheca_mcp/` is a separate program (`mcp-server/ARCHITECTURE.md`). Since 8 December 2026 it also serves Streamable HTTP (`make mcp`), each request carrying the caller's own database login, and a `nomos_search` login can use its search tools; see issue 04.
 
 ## The server
 
@@ -86,7 +86,7 @@ It may **not**:
 
 ### What turning on row-level security does on the shared server
 
-Part 2 enables row-level security on `ops.jobs`, which is **off** today. Policies apply only to roles that are not the table owner, and today the worker, the apps and the pipeline all connect as the owner, `nomos-core`. No other role had grants on `ops` when checked (26 Nov), so nothing else changes. If `Nomergon-worker/db/roles.sql` is applied later (per-analyst logins), its policies sit alongside these.
+Part 2 enables row-level security on `ops.jobs`, which was **off** until it was run on 27 November. Policies apply only to roles that are not the table owner, and today the worker, the apps and the pipeline all connect as the owner, `nomos-core`. No other role had grants on `ops` when checked (26 Nov), so nothing else changes. If `Nomergon-worker/db/roles.sql` is applied later (per-analyst logins), its policies sit alongside these.
 
 ## Tests done (26 November 2026)
 
@@ -109,7 +109,7 @@ Part 2 enables row-level security on `ops.jobs`, which is **off** today. Policie
 | Extension, logic | `npm test` (8 tests), type check against `@types/vscode` 1.101 | Pass |
 | Extension, in VS Code | `test/in-vscode.js` in VS Code 1.148 with a throwaway profile | Pass: it activates, VS Code accepts the provider, the connection string is handed over at start only, the server it launches answers with its 5 tools, *Check Setup* connects |
 
-**Not tested:** the restricted login on the shared server (part 2 not run), the network path from a colleague's VDI to `pgdev.dev-srv.jrc:5432`, real use in Claude Desktop or in a VS Code chat (only a programmatic MCP client and the extension test), `install.ps1` on Windows and Windows PowerShell 5.1, and OpenCode actually loading the server: `opencode mcp add` writes the entry its documentation describes, but `opencode mcp list` (2.2.0) answered "No MCP servers configured" afterwards, also for an entry added by hand, so check `/mcps` in a real OpenCode session.
+**Not tested:** the restricted login on the shared server (part 2 is run, but the checks as `nomos_search_shared` are not: issue 01, steps 4–5), the network path from a colleague's VDI to `pgdev.dev-srv.jrc:5432`, real use in Claude Desktop or in a VS Code chat (only a programmatic MCP client and the extension test), `install.ps1` on Windows and Windows PowerShell 5.1, and OpenCode actually loading the server: `opencode mcp add` writes the entry its documentation describes, but `opencode mcp list` (2.2.0) answered "No MCP servers configured" afterwards, also for an entry added by hand, so check `/mcps` in a real OpenCode session.
 
 ## To finish the rollout
 
@@ -117,7 +117,7 @@ The steps are tracked as issues:
 
 | # | Issue | Who | State |
 |---|---|---|---|
-| 01 | Run part 2 (grants) on the shared server and verify as the shared login | owner of `nomos-core` | ready-for-human |
+| 01 | Run part 2 (grants) on the shared server and verify as the shared login | owner of `nomos-core` | ready-for-human: grants run 27 Nov, steps 4–5 remain |
 | 02 | Check a colleague's VDI can reach the database, and do a first real install | owner, with one colleague | ready-for-human, blocked by 01 |
 | 03 | Hand the server to colleagues | owner | ready-for-human, blocked by 02 |
 | 04 | Improvements worth considering | anyone | needs-triage |

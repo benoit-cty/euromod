@@ -187,8 +187,8 @@ class EsResolver:
                 msg = (
                     f"{eli.group(1)} is published as {boe_id} but BOE does not consolidate it "
                     "(no /con form), so the legislacion-consolidada API cannot serve it. "
-                    "Regional budget laws are the usual case; see .scratch/es-autonomous-"
-                    "communities/issues/06-*.md"
+                    "Regional budget laws are the usual case; see .scratch/es-regional-"
+                    "law/issues/12-*.md"
                 )
                 raise ValueError(msg)
             return boe_id

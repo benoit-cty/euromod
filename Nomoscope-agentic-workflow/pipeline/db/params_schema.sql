@@ -1,7 +1,7 @@
 -- ============================================================================
 -- EUROMOD parameter store — "params" schema in the legislation DB (port 5434)
 -- ============================================================================
--- Implements Param_Schema/08_schema-proposal-for-validation.md §10:
+-- Implements Param_Schema/parameter_report.md §10:
 --   parameters, model_values, parameter_usage, proposals, references,
 --   extraction_runs, review_decisions.
 -- ("references" is a reserved SQL keyword, so that table is named

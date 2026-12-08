@@ -12,10 +12,10 @@ if every case sits on a known rung of the **ladder** (`verbatim` · `combine` ·
 that flips it** — an act to ingest, a scoring rule, a pipeline capability.
 A set of easy `unchanged` cases measures nothing but resistance to change:
 the first FR set was 42/47 `unchanged`, all `verbatim`, and could not show
-whether the pipeline could combine provisions at all. The hand-curated IE and
-LT sets are the template — read
-[golden_set_IE.md](../../../Nomokrisis-evaluation_pipeline/golden_set_IE.md) and
-the LT selection (`uv run nomokrisis-eval selection-export LT`, from
+whether the pipeline could combine provisions at all. The hand-curated sets
+are the template — read
+[golden_set_ES.md](../../../Nomokrisis-evaluation_pipeline/golden_set_ES.md) and
+the ES selection (`uv run nomokrisis-eval selection-export ES`, from
 `Nomokrisis-evaluation_pipeline/`) once before starting, then copy their shape.
 
 **Done means all five exist and the last one is a list, not a promise:**
@@ -36,9 +36,10 @@ Ground truth is generated, never hand-written. The golden set lives in the
 database (ADR 0004): a selection is edited as a file — `selection-export` →
 edit the JSON → `selection-import` — and the cases are rebuilt from it. Never
 UPDATE `eval.golden_cases` by hand; the next rebuild would overwrite it, and
-the verdict columns are the reviewer's. (`import-golden` was the one-off
-migration of the old `golden_sources/` and `dataset/` files; there is nothing
-left to import.)
+the verdict columns are the reviewer's. (`import-golden` only seeds a fresh
+database from the `golden_sources/` and `dataset/` fixtures; never run it on a
+database that already holds the golden set, and do not add the new country to
+those fixtures by hand.)
 
 ## 0. Readiness gate
 
@@ -47,47 +48,72 @@ not the model. Establish the state before choosing anything:
 
 ```bash
 cd Nomokrisis-evaluation_pipeline
-DB=$(docker compose -f ../docker-compose.yml ps -q db); CC=ES
-docker exec $DB psql -U jrc -d legislation -A -c "
+DB=nomotheca-legislation-db; CC=ES      # Podman is the default engine; with Docker, replace `podman` by `docker`
+podman exec $DB psql -U jrc -d legislation -A -c "
 SELECT i.instrument_type, count(*) FROM instruments i JOIN jurisdictions j ON j.id=i.jurisdiction_id
 WHERE j.code='$CC' GROUP BY 1;"                                        # acts ingested (+ the country_report row)
-docker exec $DB psql -U jrc -d legislation -A -c "
+podman exec $DB psql -U jrc -d legislation -A -c "
 SELECT ut.lang, count(DISTINCT c.id) chunks, count(DISTINCT e.chunk_id) embedded
 FROM instruments i JOIN jurisdictions j ON j.id=i.jurisdiction_id
 JOIN legal_units lu ON lu.instrument_id=i.id JOIN legal_unit_versions v ON v.legal_unit_id=lu.id
 JOIN unit_texts ut ON ut.version_id=v.id JOIN chunks c ON c.unit_text_id=ut.id
 LEFT JOIN embeddings e ON e.chunk_id=c.id
 WHERE j.code='$CC' AND i.instrument_type<>'country_report' GROUP BY 1;"   # native + 'en' rows: embedded and translated?
-docker exec $DB psql -U jrc -d legislation -A -c "
+podman exec $DB psql -U jrc -d legislation -A -c "
 SELECT count(*), count(*) FILTER (WHERE temporal_basis<>'in_force') curated_basis FROM params.parameters WHERE country='$CC';
 SELECT group_id, kind FROM params.parameter_groups WHERE country='$CC';"
 ls ../Nomoscope-agentic-workflow/pipeline/curation/$CC.curation.yaml
-grep -n "\"$CC\"" ../Nomoscope-agentic-workflow/pipeline/src/nomoscope_workflow/scout.py | head -2
+grep -n "\"$CC\"" ../Nomoscope-agentic-workflow/pipeline/src/nomoscope_workflow/scout_sources.py | head -2
 ```
 
 | check | if missing |
 |---|---|
-| acts ingested | stop: run the `add-country` skill / `nomotheca_ingest.cli <cc> instrument …` first |
+| acts ingested | stop: run the `add-country` skill / `nomotheca_ingest.cli instrument <cc> <id>` first |
 | chunks embedded | `cd Nomergon-worker && uv run nomergon submit embed --wait` (an `embed` job; see CLAUDE.md); a case over unembedded text is a retrieval miss by construction |
-| `en` chunks ≈ native chunks | translation not run — does not block the set, but record it under *Prerequisites and gaps*: the English query leg has nothing to hit |
+| `en` chunks ≈ native chunks | translation not run (a `translate` job) — does not block the set, but record it in `golden_set_<CC>.md`: the English query leg has nothing to hit |
 | `params.parameters` rows | `nomoscope-workflow ingest-params ../../extracted_parameters/enriched/<CC>.enriched.json` |
 | curation overlay | written in §4 — every country needs one for the `national_team_source` trap |
-| scout entry | add `COUNTRY_SOURCES`/`ID_HINTS` in `scout.py` (the IE/LT commit shows the shape); without it the `not_found` case can never flip |
+| scout entry | add `COUNTRY_SOURCES`/`ID_HINTS` in `scout_sources.py` (the IE and LT entries show the shape); without it the `not_found` case can never flip |
 
 Then pick the **drafter branch**. `SELECT kind, country FROM params.external_corpora;`
 — a row for the country means the OpenFisca path (FR: `build-openfisca-dataset`,
 README "Building it from OpenFisca-France"). No row means the curated path,
 which is the rest of this skill. Today only FR has a corpus.
 
-State of ES and NL when this skill was written, with the traps already found:
-[country-notes.md](country-notes.md). Re-run the queries above anyway.
+### Traps found in earlier countries
+
+- **Check the exact name in the store.** Spain has no `$SMI`; the minimum wage
+  is `$SMI2`.
+- **Decide which quantity the parameter holds** before writing an expected
+  rate: a state share or the total (ES LIRPF art. 66), the statutory tax rate
+  or the combined tax-plus-premium rate (NL 8,17 % against 35,82 %). Say it in
+  `note`, and record the decision in the overlay.
+- **An export may project beyond the system year.** Read the value in force at
+  `as_of`, never the last row.
+- **The consolidated article states an amount another instrument fixed** (an
+  indexation regulation, a revalorisation decree). Cite the article when it
+  carries the figure and flag `cross_instrument`; list the fixing instrument
+  too when it is in the corpus.
+- **Amounts set by secondary instruments** (NL toeslagen AMvBs, LT nutarimai,
+  ES budget laws) are the usual `corpus_available: false` entries. Name the
+  instrument and its id in `note`.
+- **Citations can carry a non-breaking space.** The Ley IMV units have one
+  between `Artículo` and the number, and a plain-space copy matches nothing.
+  Compare bytes:
+  `SELECT encode(convert_to(citation,'UTF8'),'hex') FROM legal_units WHERE citation ILIKE '%IMV%13%'`.
+- **Shell quoting.** A `$` before a closing quote inside a double-quoted
+  `podman exec … -c "…"` string starts a bash `$'…'` literal. Use a heredoc
+  (`podman exec -i $DB psql -U jrc -d legislation <<'SQL'`) for any query
+  carrying `$`, an accented character or a non-breaking space.
+- **A formula or table can be an image in the source.** Read the chunk before
+  promising a case on it (NL Participatiewet art. 22a).
 
 ## 1. Survey what the store holds
 
 Choose from what the store can materialize, never from the export file:
 
 ```bash
-docker exec $DB psql -U jrc -d legislation -A -c "
+podman exec $DB psql -U jrc -d legislation -A -c "
 SELECT p.policy, count(*) total,
        count(*) FILTER (WHERE v.value_numeric IS NOT NULL) numeric_at_asof,
        count(*) FILTER (WHERE v.raw_euromod_value LIKE '%\$%') dollar_refs,
@@ -108,7 +134,7 @@ schemes) the `national_team_source` candidates. A parameter with no value at
 `as_of` makes a case about nothing.
 
 Assemble every `bracket_schedule` group before promising a `table` case —
-the LT schedule came out rates-only, the ES and NL PIT schedules worse:
+the LT schedule comes out rates-only, the ES general PIT schedule with no rates:
 
 ```bash
 (cd ../Nomoscope-agentic-workflow/pipeline && uv run python -c "
@@ -156,7 +182,7 @@ a `national_team_source` routing, never a proposal.
 For every entry, in the corpus, not from memory or the Country Report:
 
 ```bash
-docker exec $DB psql -U jrc -d legislation -A -c "
+podman exec $DB psql -U jrc -d legislation -A -c "
 SELECT i.national_id, lu.citation, v.validity, left(regexp_replace(c.content,'\s+',' ','g'),120)
 FROM chunks c JOIN unit_texts ut ON ut.id=c.unit_text_id
 JOIN legal_unit_versions v ON v.id=ut.version_id JOIN legal_units lu ON lu.id=v.legal_unit_id
@@ -258,25 +284,27 @@ and the source rule (copy LT's wording; they are what a reviewer reads), and
 }
 ```
 
-`golden_set_<CC>.md` — in git, next to `golden_set_IE.md`; mirror IE/LT
-section for section: why the country is
-built this way, the build procedure, *Prerequisites and gaps* dated today
-(translation, group defects, scoring gaps found in §3), the N-cases table
+`golden_set_<CC>.md` — in git, next to `golden_set_ES.md`; mirror it section
+for section: why the country is built this way, the build procedure, *Things
+to know when editing the selection* (group defects, effect dates, spellings),
+the N-cases table
 (`# | target | 2025 value | difficulty | expected routing | source`), the
-rationale per tier, and *What this fixes in the existing sets' blind spots*.
+rationale per tier, *To revisit* (dated: what a later ingest or fix should
+change in the selection) and what the country adds to the other sets.
 
 ## 6. Build, read every line, fix at the source
 
 ```bash
-uv run nomokrisis-eval build-curated-dataset --country $CC --year 2025
+uv run nomokrisis-eval build-curated-dataset --country $CC --year 2025 --as-of 2025-06-01
 ```
 
-Every `~ skipped` line is a defect in the selection: `contested routing`
+The anchor date is part of the case id; the existing sets are anchored on
+2025-06-01, the default is 1 July. Every `~ skipped` line is a defect in the selection: `contested routing`
 (drop `routing:` or fix the value), `parameter not available` (wrong
 `model_target` — check the exact name in the store, `$SMI` vs `$SMI2`),
 `no routing … cannot be normalised` (state `routing:` for a percent string
 or a raw value the scorer refuses). Every `!` warning is read and either
-resolved or copied into *Prerequisites and gaps*. Fix the entry in your
+resolved or copied into `golden_set_<CC>.md`. Fix the entry in your
 `<cc>.json`, `selection-import` it, rebuild — until zero skips. A rebuild
 keeps a human verdict only while the entry's ground truth is unchanged
 (`golden_store.save_drafted_case`) and prints every reset.
@@ -292,7 +320,7 @@ To read a case in full, query the row — `"case"` is the GoldenCase minus the
 verdict, which sits in its own columns:
 
 ```bash
-docker exec $DB psql -U jrc -d legislation -A -c "
+podman exec $DB psql -U jrc -d legislation -A -c "
 SELECT id, verified, reviewed_by, jsonb_pretty(\"case\") FROM eval.golden_cases WHERE country='$CC' ORDER BY id;"
 ```
 

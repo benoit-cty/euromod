@@ -1,17 +1,18 @@
-# Tiered first call (`WORKFLOW_FIRST_PASS_K`) — handoff, 1 Dec 2026
+# Tiered first call (`WORKFLOW_FIRST_PASS_K`): state on 1 December 2026
 
-Status: needs-triage. Nothing committed. Branch `test-amending-with-anthropic`.
+Status: needs-triage
+
+The code is on `main` (branch `test-amending-with-anthropic`, merged as pull request #1 on 8 December 2026). The experiment is unfinished: `WORKFLOW_FIRST_PASS_K` stays 0 by default, and `docs/roadmap.md` asks to finish or drop it before the freeze. The agent is at 0.10.4; the runs below were made on 0.9.11.
 
 ## Question
 
 Can a first LLM call with fewer extracts, then a second call with the rest, cut tokens without losing accuracy?
 
-## What is built (uncommitted)
+## What is built
 
 - Pipeline: `config.first_pass_k` (env `WORKFLOW_FIRST_PASS_K`, 0 = off), `prompts.first_pass_split`, `pipeline.narrow` / `widen` / `_needs_widening`, `ReviewItem.first_pass`, agent 0.9.11. Rules in `Nomoscope-agentic-workflow/CLAUDE.md` ("Tiered evidence is an experiment…").
 - Evaluation: `eval.runs.workflow_settings` (knobs recorded, reapplied on `resume`), `nomokrisis-eval compare <run-a> <run-b>` (`compare.py`, `tests/test_compare.py`).
 - Tests passed (pipeline 255 + eval 124). One pre-existing failure: `test_the_workflow_weighs_the_keyword_leg_at_half`.
-- Other uncommitted edits in the tree (`eval_schema.sql` view, Eval tab UI, `docs/nomos-evaluation-overview.svg`) belong to another session.
 
 ## Results so far (gpt-6-luna, system year 2025, FR panel of 50, scout on)
 
@@ -29,7 +30,9 @@ Can a first LLM call with fewer extracts, then a second call with the rest, cut 
 - Why so little: retrieval adds on-purpose hits (`located` 20/case, 48k chars; `later_in_year` 4.6/case) that tiering always keeps. Ranked `hybrid` hits are only 13/case, 25k chars. At k=8 the model still saw ~29 extracts and only 7 were withheld.
 - Phoenix had been crash-looping since the DB restore (two rows in `alembic_version`); fixed by keeping only head `b109a51ab9b6` (head is `5d472ea4b4be`, it applied itself). Spans are recorded again.
 
-## Runs (all in `eval.runs`)
+## Runs
+
+Recorded in `eval.runs` of the database they ran against. The dev database did not hold these three run ids on 8 December 2026, so check where they are before `resume`; if they are gone, steps 1–2 below start again as new runs.
 
 | run_id | scope | k | state when the session died |
 |---|---|---|---|
@@ -45,7 +48,7 @@ The detached driver `~/nomos-eval-logs/first_pass.sh` and the resume process are
 ## To continue
 
 ```bash
-cd /home/ben/Euromod/euromod/Nomokrisis-evaluation_pipeline
+cd Nomokrisis-evaluation_pipeline   # from the repo root
 export WORKFLOW_ENCODER=db
 # 1. finish the FR baseline (1 case) and the IE baseline (30 cases)
 uv run nomokrisis-eval resume eval-20261201T131545Z-gpt-6-luna-0f5a79
@@ -65,14 +68,14 @@ Run them one at a time (the scout ingests acts, so parallel runs change each oth
 1. Noise: two runs of the same code differ by a few cases. Run the FR baseline a second time to size it before trusting ±2 cases.
 2. If tiering is to save tokens, also withhold the on-purpose hits that are cross-references or acts implementing a retrieved article (not the later amendments and located articles that guard against a confident wrong answer). Needs a code change and two new panel runs.
 3. Gap-fill rounds still send the whole retrieval: a separate change to measure.
-4. Default stays 0 until a panel comparison supports changing it. Nothing else to do for the env: `.env` has no `WORKFLOW_FIRST_PASS_K`; the worker needs `make worker-update` before the worker runs the new code (the runs above used the host).
+4. Default stays 0 until a panel comparison supports changing it. Nothing else to do for the env: `.env` has no `WORKFLOW_FIRST_PASS_K`; the runs above used the host, not the worker.
 
 ## Update, 1 Dec 2026 (evening): where the tokens go
 
-Measured on the Phoenix spans already recorded (no new panel run); details in `docs/jrc_models_benchmark.md` §11. Uncommitted, agent 0.10.0.
+Measured on the Phoenix spans already recorded (no new panel run); details in `docs/jrc_models_benchmark.md` §11. Agent 0.10.0.
 
 - Tiering aims at the smaller half. Proposals after a gap-fill round cost more than first proposals (35 % against 31 % of prompt tokens), and 72 % of them end not_found again.
 - Decision 3 above is answered: a gap-fill retry cannot read less. 34 % of the retries that find the value cite an extract already read, and no rule tried keeps them.
 - Done, outcome-neutral: `schema.LenientOutput` (MiniMax's `"null"` strings cost it 30 % of its proposal tokens in repeated calls) and no critic call on a proposal the mechanical checks refuse (16 % of critic tokens; `WORKFLOW_CRITIC_ON_REFUSED=true` to compare).
 - Tested, left off: `WORKFLOW_CRITIQUE_FOCUS` (critic reads a third of the extracts; on a replay of 90 recorded critiques it let through 4 of 34 rejections).
-- To do: one panel run on 0.10.0 against the last 0.9.x run with `nomokrisis-eval compare`; `make worker-update` before the worker runs the new code.
+- To do: one panel run on 0.10.x against the last 0.9.x run with `nomokrisis-eval compare`.

@@ -1,10 +1,12 @@
 # Legislation sources for the member states not yet ingested: survey
 
-Survey of 27 November 2026 covering the 21 EU member states that have neither an adapter nor a source analysis. For each country it names the best official source of consolidated legislation, how a program reaches it, and what stands in the way.
+Survey of 27 November 2026 covering the 21 EU member states that had neither an adapter nor a source analysis on that day. Three of them (Estonia, Finland, Italy) have had an adapter and a source analysis since; 18 remain. For each country it names the best official source of consolidated legislation, how a program reaches it, and what stands in the way.
 
 It is a first pass, made to decide which countries to add next. It does not replace the Step 0 source analysis that the `add-country` skill asks for: each country still needs that analysis, with its freshness canary, before any adapter code.
 
-Not covered: France, the Netherlands, Lithuania, Spain and Ireland (ingested), and Slovenia ([Slovenia_sources_analysis.md](Slovenia_sources_analysis.md)).
+Not covered: France, the Netherlands, Lithuania, Spain and Ireland (the five pilot countries, each with its own `<Country>_sources_analysis.md`), and Slovenia ([Slovenia_sources_analysis.md](Slovenia_sources_analysis.md), study only).
+
+Built since the survey: Estonia ([Estonia_sources_analysis.md](Estonia_sources_analysis.md)), Finland ([Finland_sources_analysis.md](Finland_sources_analysis.md)) and Italy ([Italy_sources_analysis.md](Italy_sources_analysis.md)). Their rows below are kept as the survey found them; the analyses say how each gap was handled.
 
 ## How to read it
 
@@ -22,9 +24,9 @@ Each country was tested on its personal income tax act. Section 5 says how, and 
 |---|---|---|---|---|
 | Austria | RIS open-data API | JSON index, XML per paragraph | Every paragraph version since 1988, queried by date | Automated use must be announced by e-mail; 1 request per 2 s |
 | Czechia | e-Sbírka open data | SPARQL, linked data, nightly dumps | Every version, with start and end date | Fragment ids may change until 15 January 2027 |
-| Estonia | Riigi Teataja | Date search, XML per version, yearly bulk files | Every version since 2002, with start and end date | The date search also returns planned versions that never took effect |
-| Finland | Finlex open data | REST API, Akoma Ntoso XML, daily bulk files | From 2015 for the income tax act | A version has no "valid from" field |
-| Italy | Normattiva open data | REST API and bulk files, Akoma Ntoso XML | Any date | The per-act API calls are POST and were not tested |
+| Estonia (built) | Riigi Teataja | Date search, XML per version, yearly bulk files | Every version since 2002, with start and end date | Handled: the date search also returns planned versions that never took effect |
+| Finland (built) | Finlex open data | REST API, Akoma Ntoso XML, daily bulk files | From 2015 for the income tax act | Handled: a version has no "valid from" field |
+| Italy (built) | Normattiva open data | REST API and bulk files, Akoma Ntoso XML | Any date | Handled: the per-act API calls are POST (see the analysis) |
 
 ### Usable, with a gap
 
@@ -61,15 +63,16 @@ Each country was tested on its personal income tax act. Section 5 says how, and 
 
 The order looks at source access only, not at which countries EUROMOD needs first.
 
-1. **Estonia, Czechia, Austria.** One call answers "which version on this date", every version has explicit validity dates, and the text is structured XML or fragments. Austria needs one e-mail first (section 3).
-2. **Italy, Finland.** Same class. Italy's per-act API calls are still to be tested; Finland needs the version-to-date mapping built from the amending statutes.
-3. **Slovakia.** Technically as easy as the first group. The open question is whether the XML path is a supported offering.
-4. **Denmark, Poland.** The source gives official consolidated texts at intervals, plus the amending acts since. This is the Irish situation (acts as enacted plus a revised text), which the workflow already handles. Poland also needs PDF parsing for 2025 onwards.
-5. **Germany, Sweden.** Current text only, like the Irish Revised Acts. Our archive-first snapshots become the history from the day we start, so start early. The back years need a decision on the community archives.
-6. **Romania.** If the portal answers from the worker's network, it moves up next to Slovakia: 91 dated versions of the Fiscal Code in well-marked HTML. From this network it could not be read at all.
-7. **Luxembourg, Greece, Croatia, Belgium.** Each covers part of what EUROMOD needs through a good route and the rest through a poor one.
-8. **Malta, Cyprus, Bulgaria.** Malta is PDF, but clean and dated. Cyprus is PDF without versions. Bulgaria has only acts as enacted.
-9. **Hungary, Latvia, Portugal.** Only after contact with the operator.
+Estonia, Italy and Finland headed this list and are built. What remains:
+
+1. **Czechia, Austria.** One call answers "which version on this date", every version has explicit validity dates, and the text is structured XML or fragments. Austria needs one e-mail first (section 3).
+2. **Slovakia.** Technically as easy as the first group. The open question is whether the XML path is a supported offering.
+3. **Denmark, Poland.** The source gives official consolidated texts at intervals, plus the amending acts since. This is the Irish situation (acts as enacted plus a revised text), which the workflow already handles. Poland also needs PDF parsing for 2025 onwards.
+4. **Germany, Sweden.** Current text only, like the Irish Revised Acts. Our archive-first snapshots become the history from the day we start, so start early. The back years need a decision on the community archives.
+5. **Romania.** If the portal answers from the worker's network, it moves up next to Slovakia: 91 dated versions of the Fiscal Code in well-marked HTML. From this network it could not be read at all.
+6. **Luxembourg, Greece, Croatia, Belgium.** Each covers part of what EUROMOD needs through a good route and the rest through a poor one.
+7. **Malta, Cyprus, Bulgaria.** Malta is PDF, but clean and dated. Cyprus is PDF without versions. Bulgaria has only acts as enacted.
+8. **Hungary, Latvia, Portugal.** Only after contact with the operator.
 
 ## 3. What needs a person before any adapter
 
@@ -117,7 +120,10 @@ The order looks at source access only, not at which countries EUROMOD needs firs
 - **Probe:** «CIR 92 - Revenus 2025» in Fisconetplus has 787 article links; art. 130 carries the indexed amounts inline («16.320 euros (montant indexé)»). Control on Justel: the ONSS law of 27 June 1969 has 93 archived versions.
 - **Regions:** Fisconetplus has «CIR 92 - Régions» editions (2014–2027). Flanders has a documented keyless API, the Vlaamse Codex (`https://codex.opendata.api.vlaanderen.be/api`, with `VolledigDocument?datum=`). Wallonia's Wallex is an HTML portal. Brussels ordinances are in Justel.
 - **Languages:** French and Dutch; Fisconetplus also German and English for income years 2018–2025.
-- **Watch:** the note in [fiscal_law_sources.md](fiscal_law_sources.md) that Fisconetplus is behind bot protection did not hold for these GET requests.
+- **Key acts:** CIR 92 / WIB 92 (Code des impôts sur les revenus / Wetboek van de inkomstenbelastingen) and its implementing royal decree AR/CIR 92 (income tax scale, exempt amounts, reductions); the social security framework laws; the yearly loi-programme / programmawet, a frequent vehicle for parameter changes.
+- **Indexation:** many amounts (benefits, tax brackets) are indexed through the health index and the pivot index, not re-legislated. The applied values are published in Moniteur belge notices and administrative tables, so the source of a value is often an indexation event, not an amending act.
+- **Administrative sources:** FPS Finance (`fin.belgium.be`: rates, indexed amounts); ONSS/RSZ and FPS Social Security (contribution rates, indexed benefit amounts).
+- **Watch:** an earlier assumption that Fisconetplus sits behind bot protection did not hold for these GET requests.
 - **Checked:** single pass. No further requests were sent to either source (section 5).
 
 ### Bulgaria (BG)
@@ -182,28 +188,11 @@ The order looks at source access only, not at which countries EUROMOD needs firs
 
 ### Estonia (EE)
 
-- **Source:** Riigi Teataja. Its FAQ states that the published texts have official legal force.
-- **Access:** search at `https://www.riigiteataja.ee/api/oigusakt_otsing/1/otsi?dokument=seadus&kehtiv=YYYY-MM-DD&pealkiri=…`; XML at `https://www.riigiteataja.ee/public-api/api/v1/akt/{globaalID}/xml` (the documented address since 1 June 2026); version list at `…/akt/{grupiId}/redaktsioonid`; yearly bulk zips at `https://www.riigiteataja.ee/avaandmed/ERT/`. No key.
-- **Format:** XML in a national schema: `peatykk` > `paragrahv` > `loige` > `alampunkt`. Each provision carries a note with the amending publication and its in-force date.
-- **Versions:** every version has a validity start and end, back to 2002.
-- **Ids:** `globaalID` per version (109072026066 = RT I, 09.07.2026, 66); a group id per act; an abbreviation (TuMS).
-- **Probe:** Tulumaksuseadus has 107 versions (1 June 2002 to 1 January 2027). For 1 June 2020 the version in force is 121042020049 (1 May to 30 June 2020).
-- **Secondary acts:** government and ministerial regulations (`dokument=määrus`).
-- **Languages:** Estonian; unofficial English translations per validity period.
-- **Watch:** the date search returned 86 rows for that one act and date. All but one are planned versions that never took effect, flagged `mitteJoustunud: true`; keep the row where it is `false`. Search results still give the old `/akt/<id>.xml` address, which is dead. JSON dates are UTC of local midnight.
-- **Checked:** re-run.
+Built on 27 November 2026: adapter `countries/ee/`, source Riigi Teataja (date search, XML per version). See [Estonia_sources_analysis.md](Estonia_sources_analysis.md), which supersedes the survey's note.
 
 ### Finland (FI)
 
-- **Source:** Finlex open data (Ministry of Justice). Consolidated texts are informational.
-- **Access:** `https://opendata.finlex.fi/finlex/avoindata/v1/akn/fi/act/statute-consolidated/{year}/{nr}/fin@{version}`; list at `…/statute-consolidated/list?format=json&startYear=…&endYear=…&documentNumber=…`. No key, but a User-Agent header is required; 429 when throttled; list pages hold at most 10 rows. Daily bulk zip: `https://www.finlex.fi/files/open-data/archives/statute-consolidated.zip` (4.1 GB). OpenAPI: `https://opendata.finlex.fi/Finlex_avoin_data_v0_4_0.yaml`.
-- **Format:** Akoma Ntoso 3.0 XML with a `finlex:` namespace.
-- **Versions:** the version id `fin@YYYYNNNN` names the last amending statute incorporated; `fin@latest` is the newest. A version has no valid-from field: the date comes from that statute's entry into force (`finlex:amendedBy`) or from the date in the version's ELI alias.
-- **Probe:** Tuloverolaki 1535/1992 has 89 Finnish versions, `fin@20150299` to `fin@20260873`; the latest has 250 sections.
-- **Secondary acts:** decrees are in the same collection. Authority regulations are a separate collection, partly PDF.
-- **Languages:** Finnish and Swedish.
-- **Watch:** responses can arrive gzip-compressed without saying so. `dateConsolidated` on old versions shows a recent rebuild date. The licence was not found on the pages read.
-- **Checked:** re-run (the version list).
+Built on 27 November 2026: adapter `countries/fi/`, source Finlex open data (Akoma Ntoso XML). See [Finland_sources_analysis.md](Finland_sources_analysis.md), which supersedes the survey's note.
 
 ### Germany (DE)
 
@@ -241,15 +230,7 @@ The order looks at source access only, not at which countries EUROMOD needs firs
 
 ### Italy (IT)
 
-- **Source:** Normattiva, through its open-data portal `dati.normattiva.it`.
-- **Access:** REST base `https://api.normattiva.it/t/normattiva.api/bff-opendata/v1`; OpenAPI at `https://dati.normattiva.it/assets/come_fare_per/openapi-bff-opendata.json` (15 operations, no security scheme). No key. CC BY 4.0 since 1 January 2026, per the portal.
-- **Format:** Akoma Ntoso 3.0 XML; the API also lists JSON, HTML and others.
-- **Versions:** any date, through a `dataVigenza` parameter or the URN suffix `!vig=YYYY-MM-DD`. Each file's `<lifecycle>` lists every amendment date. `POST /api/v1/ricerca/aggiornati` lists acts changed between two dates.
-- **Ids:** URN:NIR; the pair publication date + `codiceRedazionale`; ELI.
-- **Probe:** TUIR, D.P.R. 917/1986 (`086U0917`). Art. 11 reads «fino a 15.000 euro, 23 per cento» on 1 July 2015 and «fino a 28.000 euro … 33 per cento» today. The current file records 257 amendment events.
-- **Secondary acts:** the bulk collections include ministerial and government regulations and DPCM.
-- **Watch:** the per-act calls (`POST /api/v1/atto/dettaglio-atto`, `…-urn`) are known from the specification only. The text above was fetched through the main site's `caricaAKN` address, which needs the session cookie set by the act's page. Bulk collections download by GET.
-- **Checked:** re-run (the API's collection list and the specification).
+Built on 27 November 2026: adapter `countries/it/`, source Normattiva open data (Akoma Ntoso XML). See [Italy_sources_analysis.md](Italy_sources_analysis.md), which supersedes the survey's note.
 
 ### Latvia (LV)
 

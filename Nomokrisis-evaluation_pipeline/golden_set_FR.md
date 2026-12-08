@@ -83,10 +83,14 @@ year behind.
 
 ## Verification
 
-The rebuild reset every case whose ground truth moved (citations included) to `verified:
-false`. 40 of the 59 cases need a human check before `nomokrisis-eval run` counts them, since
-runs are `--verified-only` by default. Use the UI's Golden set tab or `nomokrisis-eval verify
-<id>`.
+The 7 Nov 2026 rebuild reset every case whose ground truth moved (citations included) to
+`verified: false`. They have been reviewed since: on 8 Dec 2026 all 59 FR cases are verified.
+Runs are `--verified-only` by default; verify a rebuilt case in the UI's Golden set tab or with
+`nomokrisis-eval verify <id>`.
+
+The fixtures in git are older than this set: `dataset/fr/` holds 52 cases and
+`golden_sources/openfisca_fr.json` 30 entries, from 9 Sep 2026. `import-golden` on a fresh
+database restores that earlier set, not the one described here.
 
 ## Still out of reach (not in the set)
 

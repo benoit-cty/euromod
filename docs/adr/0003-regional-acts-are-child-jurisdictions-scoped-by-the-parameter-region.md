@@ -40,7 +40,8 @@ digits `24` = Aragón) and mapped to the child through `jurisdictions.metadata->
 
 ## Consequences
 
-- `retrieval._LIVE_VERSION_CTE` filters `j.code = ANY(%(jurisdictions)s)`; the retrieval
+- `retrieval._LIVE_VERSION_CTE` (since Nov 2026 the SQL function `search_chunks()`) filters
+  `j.code = ANY(%(jurisdictions)s)`; the retrieval
   functions accept a scope where they took a country string, and every existing caller still
   passes a string. FR/IE/LT/NL results are unchanged (verified by diffing stored results
   before and after). **National ES runs no longer see regional acts** — the Galicia decree
@@ -65,8 +66,13 @@ digits `24` = Aragón) and mapped to the child through `jurisdictions.metadata->
   (all 14 regions present in `bsarg_es`/`bchrg_es` but Ceuta and Melilla) and **none of the
   annual budget laws** that carry the current amounts — those are published in the daily
   gazette (`diario_boe/xml.php`, one version, no consolidation) and reachable only through
-  a second fetch path, tracked as `.scratch/es-autonomous-communities/issues/06`. Regional
-  decretos and órdenes (all of `bchrg_es`) are not in BOE at all.
+  a second fetch path. Regional decretos and órdenes (all of `bchrg_es`) are not in BOE at
+  all.
+- *Amended 8 Dec 2026:* that second fetch path exists (`countries/es/diario.py`, used when
+  the consolidated API has no record of a BOE id). BOE's consolidated API also serves the
+  communities' own consolidated acts under regional gazette ids (`BOA-d-…`, `BOCM-m-…`),
+  accepted by the adapter since 18 Nov 2026. What remains open, the acts published only in
+  a regional gazette included, is tracked in `.scratch/es-regional-law/`.
 
-Refines the "regional layer" open point of `07_risks-and-decisions.md` and
+Refines the "regional layer" open point of `docs/07_risks-and-decisions.md` and
 `Nomotheca-RAG/Spain_sources_analysis.md` §E.

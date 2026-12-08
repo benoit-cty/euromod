@@ -1,5 +1,7 @@
 # Activity 4 — Validation Dataset & KPIs (35 units, deadline 15 Dec 2026)
 
+> **Original plan (kick-off, July 2026), kept for its KPI framework (§2), which the KPI report follows.** What was decided since is in [07_risks-and-decisions.md](07_risks-and-decisions.md) and what was built is in [Nomokrisis-evaluation_pipeline/README.md](../Nomokrisis-evaluation_pipeline/README.md). Where this page and the code differ, the code is right: the golden set and the runs are database rows (`eval.*`), not files in GitLab, and human review time and overturn rate were not measured.
+
 **Deliverable:** a validation dataset + KPI report documenting agentic-workflow performance against defined KPIs. The expert *oversees* dataset creation and *organises/documents* the validation process.
 
 ---

@@ -59,8 +59,8 @@ work is inherently relational and multi-writer:
   a promise.
 - **Concurrent writers exist.** The ingestion, the agentic pipeline, the
   validation UI, and the evaluation pipeline all read and write the same
-  state. A database gives them transactions and consistent views (e.g. the
-  `params.proposal_review` view); shared JSON files give them race conditions.
+  state. A database gives them transactions and consistent views; shared JSON
+  files give them race conditions.
 - **Ingestion must be idempotent and re-runnable.** Re-ingesting a corrected
   export upserts on `model_target`; nothing accumulates or duplicates.
 - **The received JSON is still preserved verbatim.** Language-keyed blocks,
@@ -100,7 +100,8 @@ explicitly.
 
 ## 2. What is in the enriched French export (0.2.0)
 
-The file was analysed with `jq`. It contains:
+The file was analysed with `jq`. The figures below are those of the 0.2.0 export.
+The current export (`schema_version` 5) holds 720 parameters and 16 groups. It contained:
 
 | Observation | Result |
 |---|---:|
@@ -217,7 +218,7 @@ The agent is allowed to say that it cannot determine the value. It must not manu
 The validation UI appends entries to `review_decisions[]`:
 
 ```text
-accepted | rejected | needs_revision
+accepted | rejected | edited | escalated | needs_revision
 ```
 
 A decision records the proposal id, reviewer, timestamp, and note. Previous decisions are retained. An empty list means that the proposal is pending.
@@ -288,12 +289,13 @@ Legal dates belong in the proposal as `effective_from` and `effective_to`. They 
 
 ### Temporal basis: income-year parameters
 
-For most parameters the model interval and the law agree: the value applies from the date the enacting text is in force (minimum wage, social contributions, benefit amounts). The French income-tax family breaks this alignment. EUROMOD's system year **is** the income year, but the enacting finance act is published months after that income year starts — the schedule for 2025 income sits in the finance act consolidated around February 2026. (OpenFisca-France resolves the same mismatch by back-dating: the act of 2026-02-20 is stored as applying from 2025-01-01. That convention coincides exactly with EUROMOD's system-year-equals-income-year rule, so both models place the value in the same interval.)
+For most parameters the model interval and the law agree: the value applies from the date the enacting text is in force (minimum wage, social contributions, benefit amounts). The French income-tax family breaks this alignment. EUROMOD system year Y holds the schedule enacted by the finance act for Y and applies it to the incomes of Y. French law and OpenFisca-France label that same schedule by the income it is legally assessed on, one year earlier («impôt 2025 sur les revenus 2024»). So for system year Y the value is in the text the law labels "income Y−1". This is a rule for finding the text, not a statement about which incomes EUROMOD taxes.
 
 The `temporal_basis` field makes this explicit per parameter:
 
-- `in_force` (default) — the value applies from the enacting text's in-force date; nothing changes.
-- `income_year` — system year = income year; the enacting act is published the following year and applies retroactively. `valid_from` stays back-dated to 1 January of the income year, while the workflow shifts *retrieval* to legislation versions in force around mid-year `Y+1` and mechanically checks that the cited version entered into force on or after 1 December of the income year (the budget-act window; the 2025 finance act, promulgated February 2025 after the censure, still passes for income year 2024). An older version is flagged as "likely the previous year's value / act not yet in the corpus" and fails the critique.
+- `in_force` (default) — the value applies from the enacting text's in-force date. A system year is the whole year: the run anchors on 1 July and also sees the versions entering into force later that year.
+- `income_year` — the value is searched under the law's income-year label, Y−1 for system year Y (one function decides it, `schema.income_year_for`). Retrieval targets 1 July of the year after that income year, `valid_from` is back-dated to the start of the income year, and the critique checks that the cited version entered into force on or after 1 December of the income year (the budget-act window). An older version is routed `provisional` and cannot be accepted, unless it is a consolidated code article still in force on the retrieval date.
+- `start_of_year` — EUROMOD holds the value of 1 January of the system year. Retrieval and the date check use that date, and no later-in-year version is added.
 
 Three consequences worth stating:
 
@@ -410,6 +412,11 @@ The minimum tables are:
 - `extraction_runs` - agent, model, prompt, confidence, and retrieval trace;
 - `review_decisions` - append-only human decisions.
 
+The implementation added four objects since this proposal: `review_queue` (one row per
+parameter and system year, what the validation UI reads and decides), `parameter_edits`
+(analysts' metadata edits), `external_findings` (proposals submitted by an analyst's own
+assistant) and the view `euromod_change_set` (the export back to EUROMOD).
+
 The external-corpora chapter adds `external_corpora`, `external_parameters`,
 `external_values`, `external_references`, and `parameter_links` for curated
 sources such as OpenFisca-France.
@@ -433,8 +440,7 @@ agent process (frame, retrieve, propose, critique, diff) in Arize Phoenix at
 `http://localhost:6006/projects/<project-id>/traces/<phoenix_trace_id>`.
 This is a soft link for process transparency: the durable evidence remains the
 verbatim `supporting_extract` and chunk id on `proposal_references`. The
-`params.proposal_review` view joins a proposal, its current model value, and
-the trace id as the read surface for the validation UI.
+validation UI reads the trace id from `params.review_queue`.
 
 ## 11. Required fields and gates
 
@@ -731,27 +737,11 @@ erDiagram
 
 ## Review View
 
-`params.proposal_review` is the validation UI read surface. It combines each
-proposal with its run, parameter metadata, the model value applicable on the
-run's `as_of` date, and a count of review decisions.
-
-:::{.column-page}
-
-```mermaid
-%%| fig-width: 7
-flowchart LR
-    P[(parameters)] --> V{{proposal_review}}
-    MV[(model_values)] -->|latest interval containing as_of| V
-    ER[(extraction_runs)] --> V
-    PR[(proposals)] --> V
-    RD[(review_decisions)] -->|count by proposal| V
-    V --> UI[Validation UI]
-```
-
-:::
-
-The view does not include `proposal_references`; evidence is loaded separately
-from the proposal relationship when the reviewer opens citation details.
+The `params.proposal_review` view first planned here was dropped on 16 November 2026:
+nothing read it. The validation UI reads `params.review_queue`, one row per parameter and
+system year holding the whole review item (proposal, citations, the value EUROMOD holds,
+routing, trace id). A decision goes through one function, `params.decide_review_item()`,
+which appends to `review_decisions` and updates the queue row in the same transaction.
 
 {{< pagebreak >}}
 
@@ -1269,19 +1259,18 @@ figures quoted in this report. The pipeline lives in
 1. **The database stack**, from the repository root:
 
    ```bash
-   docker compose up -d
+   make up-cpu        # or: podman-compose up -d
    ```
 
    This starts PostgreSQL (host port 5434, with the legislation schema),
    pgAdmin (port 5050), and Arize Phoenix for agent-trace observability
    (port 6006).
 
-2. **LLM credentials** in `.env` at the repository root or in
-   `Nomoscope-agentic-workflow/.env`. Models are provider-prefixed strings
-   (`anthropic/…`, `openai/…`, `azure_openai/…`, `openrouter/…`); set
-   `WORKFLOW_MODEL` accordingly. The special `mock/extractor` model runs the
-   whole workflow without credentials for demonstration, but the translation
-   step requires a real model.
+2. **LLM credentials** in the one `.env` at the repository root. Models are
+   provider-prefixed strings (`anthropic/…`, `openai/…`, `azure_openai/…`,
+   `openrouter/…`, `jrc/…`); set `WORKFLOW_MODEL` accordingly. The special
+   `mock/extractor` model runs the whole workflow without credentials for
+   demonstration, but the translation step requires a real model.
 
 #### Step 1 - Create the parameter store
 
@@ -1321,9 +1310,9 @@ national identifier (`LEGIARTI`/`JORFTEXT`), directly usable by the retrieval
 citation fast path.
 
 After this step both corpora are in the database under their own identities.
-**No links between EUROMOD and OpenFisca parameters exist yet**: populating
-and validating `parameter_links` is the matching step described in the
-external-corpora chapter, planned for the next phase.
+Links between EUROMOD and OpenFisca parameters are then suggested by
+`uv run nomoscope-workflow match-openfisca` (value fingerprints, written to
+`parameter_links`). Every row is a suggestion until a human sets `validated_by`.
 
 #### Step 4 - Translate parameter texts into the law language
 
@@ -1337,7 +1326,7 @@ language (batched, resumable — already-translated parameters are skipped;
 `--force` re-translates). The workflow's retrieval query then prefers these
 renderings automatically.
 
-#### Current state after this procedure (France)
+#### State after this procedure (France, 0.2.0 export)
 
 | Store | Content |
 |---|---:|
@@ -1346,4 +1335,4 @@ renderings automatically.
 | `params.parameter_texts` (French, machine-translated) | 1,277 |
 | `params.external_parameters` (OpenFisca-France) | 2,836 |
 | `params.external_values` / `external_references` | 19,391 / 16,788 |
-| `params.parameter_links` | 0 (matching is the next phase) |
+| `params.parameter_links` | 0 at the time of this procedure; `match-openfisca` now fills it with suggestions |

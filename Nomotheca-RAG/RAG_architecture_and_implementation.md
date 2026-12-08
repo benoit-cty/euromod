@@ -253,9 +253,10 @@ translation does not replace the original.
 
 The database **forbids** two versions of the same article from overlapping in time. It is a
 rule of the database itself, so no program can break it by mistake. As a result, a
-point-in-time question is a simple filter and never an approximation. Evaluation runs can also
-be **frozen** on a labelled set of downloads, so that comparing two models months apart compares
-the models, not two different states of the library.
+point-in-time question is a simple filter and never an approximation. The database can also
+label a set of downloads as **frozen** (`fetch_runs.frozen_label`), so that two models compared
+months apart read the same state of the library. The evaluation pipeline does not use this
+label yet.
 
 France adds one complication, handled by the workflow rather than the database: income tax is
 assessed on the *previous* year's income. EUROMOD system 2025 therefore needs the scale applied
@@ -269,7 +270,7 @@ to 2024 income, which is enacted in the 2025 finance act.
 | **Provenance** | `fetch_runs`, `fetch_snapshots` | Each ingestion run and every raw file it downloaded, with URL, date and fingerprint. Append-only: nothing is ever deleted or changed |
 | **Search** | `embeddings`, `embedding_models`, `lang_fts_config` | One vector per chunk *per model* (so several models can be compared side by side), and the keyword-search settings for each language |
 | **Links between acts** | `instrument_relations` | "Finance act 2025 amends CGI art. 197": kept for traceability, never used to decide what is in force |
-| **Who cites what** | `citation_registry` | Which EUROMOD parameters rely on which article, to answer "if this article changes, which parameters are affected?" and to prevent deleting a cited text |
+| **Who cites what** | `citation_registry` | Which EUROMOD parameters rely on which article, to answer "if this article changes, which parameters are affected?" and to prevent deleting a cited text. The table exists but nothing writes to it yet: the workflow's citations point to `chunks.id` directly |
 
 EUROMOD parameters themselves are **not** stored in this database. They live in their own schema
 and point to legislation **by reference only**, through the chunk identifier.
@@ -405,7 +406,10 @@ What this tells us:
 - **Side finding: keyword search sometimes hurts.** On the Irish cases, meaning search alone
   puts the right section in the top 15 every time, but the merged hybrid list only 2 times in
   5: English fiscal words match many long sections and push the right one out. This is a
-  tuning question for the merge rule (§3.3), not a model question, and is worth a follow-up.
+  tuning question for the merge rule (§3.3), not a model question. It has since been tuned:
+  the workflow gives the keyword list half weight in the merge (migration 0012,
+  `retrieval.FTS_WEIGHT = 0.5`). On 92 retrieval cases the right article then reached the top
+  15 for 70% of cases, against 59% at full weight.
 
 The decision is therefore to **keep BGE-M3**. The comparison takes one command per model and can
 be re-run when the golden set grows (especially in Lithuanian, Irish and Spanish), when a
@@ -528,20 +532,23 @@ law is**. The pilot covers:
 
 | Country | Official source we read | What makes it interesting |
 |------|----------|--------------|
-| **France** (French) | DILA open data (LEGI + JORF), via the Tricoteuses daily mirror. Ids `JORFTEXT…`, `LEGIARTI…`, ELI | Richest data, with dated consolidated versions of every code article. Légifrance itself is protected by anti-bot measures, so we read the open-data dumps instead. Income tax is dated by *income year* |
-| **Ireland** (English, Irish) | Irish Statute Book (eISB), with the Oireachtas API to locate acts. Ids like `1997/act/39`, ELI | Common-law drafting (Acts, sections, Statutory Instruments); no translation needed; acts mostly available as enacted rather than consolidated |
+| **France** (French) | DILA open data (LEGI + JORF), via the Tricoteuses daily mirror. Ids `JORFTEXT…`, `LEGIARTI…`, ELI. Collective agreements come from the DILA KALI dumps (`KALITEXT…`, `KALIARTI…`) | Richest data, with dated consolidated versions of every code article. Légifrance itself is protected by anti-bot measures, so we read the open-data dumps instead. Income tax is dated by *income year* |
+| **Ireland** (English, Irish) | Irish Statute Book (eISB), with the Oireachtas API to locate acts. Ids like `1997/act/39`, ELI | Common-law drafting (Acts, sections, Statutory Instruments); no translation needed. eISB serves acts as enacted only, so the library also reads the Law Reform Commission's Revised Acts, the Statutory Instruments as made, and the eISB Legislation Directory, which says which S.I. was later amended or revoked |
 | **Lithuania** (Lithuanian) | Register of Legal Acts (TAR), via the national open-data API. `TAR…` document ids | Official API with dated consolidations; no stemmer for keyword search, so meaning search matters most; never-amended acts have no consolidation and are read from the original |
-| **Netherlands** (Dutch) | Basiswettenbestand (BWB), the official consolidated XML behind wetten.overheid.nl. `BWBR…` ids | Dated consolidations per act; no ELI; some formulas published as images |
+| **Netherlands** (Dutch) | Basiswettenbestand (BWB), the official consolidated XML behind wetten.overheid.nl. `BWBR…` ids | Dated consolidations per act; no ELI; some formulas published as images. Amounts a Minister only announces are not in BWB, so the library also reads the Staatscourant notices (`stcrt-…` ids) |
 | **Spain** (Spanish) | BOE consolidated-legislation open-data API. `BOE-A-…` ids | Best machine-readable access; adds a **regional** layer: the autonomous communities set their own income-tax rates and allowances, so regions are child territories of Spain |
 
 Belgium is already provided for in the design (its laws are authentic in French *and* Dutch at
 the same time, which the database accepts) but is not part of the pilot ingestion.
 
-Adding a sixth country is mostly work on its source: a short analysis of its official portal,
+Three more countries have been added since the pilot, as corpus only (no EUROMOD parameters
+loaded): Estonia, Finland and Italy. Adding a country is mostly work on its source: a short analysis of its official portal,
 a few configuration rows, and a country adapter (resolve, fetch, parse). The database, the search
 and the workflow stay as they are.
 
 ## 9. Adding a country
+
+*(There is no section 8. The number 9 is kept because other documents cite this section.)*
 
 A _skill_ has been prepared in `.claude/skills/add-country/SKILL.md` so a coding agent could handle the task of adding a new country with a single command: `/add-country Belgium`.
 
@@ -555,7 +562,7 @@ The Nomoscope UI display the state of the database:
 
 Here we can see that the embeddings cover all articles, but we are missing translations for Spain and Netherlands.
 
-It's possible to start them from the 'Ingest' panel.
+It's possible to start them from the 'Add sources' panel.
 
 {{< pagebreak >}}
 
@@ -580,7 +587,7 @@ Four choices make it trustworthy and keep it practical:
 
 The library is also not tied to EUROMOD. The same pipeline ingests any web page or PDF, and a new country is one adapter away (§9), so it can serve other JRC uses.
 
-The main limit is coverage: the pilot library is only as complete as the acts ingested so far. When a search finds nothing, the first thing to check is a missing act or a missing translation, not the model. The next step is to measure retrieval on the golden set (Nomokrisis) and extend the library to more member states.
+The main limit is coverage: the pilot library is only as complete as the acts ingested so far. When a search finds nothing, the first thing to check is a missing act or a missing translation, not the model. Retrieval has been measured on the golden set (§5.5–5.6). The next step is to extend the library to more member states.
 
 The choice of BGE-M3 has been checked against four newer open models and two rerankers, on questions built from the verified golden set (§5.5–5.6). None did better on our legislation, so BGE-M3 stays, and the existing GPU is enough for embeddings even at 27 countries (§5.7). The comparison can be re-run in one command whenever a model or the golden set changes. Changing the model means recomputing every embedding in the database, so it is worth doing only for a measured gain.
 
@@ -642,14 +649,13 @@ ones needed for this report.
 | Term | Meaning |
 |---|--------|
 | **System year** | The year a EUROMOD country system represents (`FR_2025`). One workflow run checks one system year. |
-| **Reference date (`as_of`)** | The date used to select the law in force. EUROMOD reflects the law as of 30 June, so reference dates are mid-year. |
+| **Reference date (`as_of`)** | The date used to select the law in force. A system year is the whole year: a run anchors on 1 July of the year and also sees the versions in force later that year. Parameters EUROMOD holds at their 1 January value use 1 January. |
 | **Income year** | The year French law attaches to an income-tax value. System year Y holds the scale of the finance act for Y and applies it to the incomes of Y; the law labels that scale "income Y−1", which is where the search looks. |
 | **Country Report** | EUROMOD's annual description of each country system. Used for vocabulary, never as evidence. |
 | **Parameter target** | The address of a parameter, e.g. `euromod://FR/tin_fr/def_const/$tin_upthres1` (country / policy / function / parameter). |
 
 ---
 
-**Further reading (technical):** [10_retrieval-strategy-challenge.md](10_retrieval-strategy-challenge.md)
-(the choice of an on-demand RAG), [11_database-model.md](11_database-model.md) (database design),
+**Further reading (technical):** [11_database-model.md](11_database-model.md) (database design),
 [12_ingestion-architecture.md](12_ingestion-architecture.md) (shared core and country adapters),
 and the per-country source analyses in this folder.

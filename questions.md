@@ -1,13 +1,13 @@
 # Open questions for the EUROMOD team
 
-Checked against the parameter store on 10 November 2026 (September 2026 enriched exports).
+Checked against the parameter store on 10 November 2026 (September 2026 enriched exports); G7 and IE3 to IE7 were added on 30 November 2026, and G2 was answered on 8 December 2026.
 Questions are renumbered per section; the previous number is given in brackets.
 
 ## Working hypotheses
 
 These are the assumptions Nómos currently makes. Please tell us which ones are wrong.
 
-- **H1 — A system year holds the rules in force on 30 June of that year.** System `FR_2025` holds the parameter values in force on 30 June 2025 and applies them to 2025 incomes.
+- **H1 — A system year holds the rules of that year, read at 30 June.** System `FR_2025` holds the parameter values in force on 30 June 2025 and applies them to 2025 incomes. Since 30 November 2026 Nómos also proposes a change that enters into force later in the year, with its start date (see G7 and H4).
 - **H2 — French income tax follows H1; only the legal label differs.** `FR_2025` holds the schedule enacted by the 2025 finance act (loi n° 2025-127 of 14 February 2025). French law calls it the schedule "for 2024 income" («impôt 2025 sur les revenus 2024»). EUROMOD applies it to 2025 incomes, with no adjustment since `FR_2019` (see "Evidence in the model" below). So when Nómos looks for the value of system year Y, it searches the finance act that French law labels "income Y−1". This is a search rule, not a claim about which incomes EUROMOD taxes. The evidence is in the table below. It applies to 32 French parameters (schedule, décote, family-quotient caps, 10 % deduction limits).
 - **H3 — A few parameters hold the 1 January value.** Eight French parameters (`$tpr_threshold*`, `$UB_dayfixamt`, `$tscerui_rate1`, `$bsawk_income_rate`) show a mid-year legal change only in the following system year.
 - **H4 — A mid-year change is held either as a weighted average or as the amount in force.** Some values are formulas such as `(11.65*10 + 11.88*2)/12`. Others are labelled "FYA" but hold the single amount in force after the change. Nómos always proposes the amount in force and accepts either form.
@@ -38,8 +38,8 @@ Evidence in the model (`FR.xml`, release J2.54+, policy `tinty_fr`):
 ## General questions
 
 - **G1 (was Q1) — Year convention.** Did you get an answer on how the model handles the year, as discussed on Teams? You pointed out that the note in `FR.curation.yaml` says "income tax assessed in year Y is assessed on income of year Y−1", while `FR_2025` computes tax on 2025 income. We think both statements are true: since `FR_2019` the model applies to 2025 income the schedule that French law enacted for 2024 income (see H2 and the evidence from `FR.xml`). We have reworded the note. Can you confirm H2? And was dropping the backrating in 2019 a deliberate choice linked to withholding at source?
-- **G2 (was Q2) — Deployment.** Did the IT team answer on how Nómos could be deployed?
-- **G3 (was Q5) — Repository.** When should we switch from GitLab to GitHub?
+- **G2 (was Q2) — Deployment. Answered (8 December 2026).** The database is deployed and run by JRC's IT team. The worker runs in a VM, with Podman, operated by a JRC developer.
+- **G3 (was Q5) — Repository.** The code is on a private GitHub repository; the contract asks for JRC GitLab. When should we move it to GitLab?
 - **G4 (was Q6) — Trying Nómos.** Do you have time to try Nómos yourself, for example by ingesting Belgium? We would rather keep our remaining days to support the EUROMOD team in using it. Status: waiting for the IT team to allow Hannes to use Docker.
 - **G5 (was Q13) — All our corrections to the export.** Every change we apply on top of the EUROMOD export is in <https://github.com/benoit-cty/euromod/blob/main/Nomoscope-agentic-workflow/pipeline/curation/>. Could each country team review its file?
 - **G6 (was Q4) — Irish bracket groups. Answered.** The Irish export now has 14 bracket groups.

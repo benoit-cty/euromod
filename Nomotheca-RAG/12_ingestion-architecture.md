@@ -1,156 +1,151 @@
-# Ingestion Architecture — Python Pipeline (FR/LF2025 first, 27 countries by design)
+# Ingestion architecture — shared core, country adapters
 
-*Companion to [`11_database-model.md`](11_database-model.md) (target schema) and [`France_sources_analysis.md`](France_sources_analysis.md) (verified FR sources). Question: how is the Python code that ingests LF2025 structured so that country 2..27 is an adapter, not a rewrite?*
+*Companion to [`11_database-model.md`](11_database-model.md) (the target schema). How the Python ingester is structured so that a new country is an adapter, not a rewrite. Eight adapters exist (FR, ES, IE, LT, NL, EE, FI, IT); the rules they must keep are in [CLAUDE.md](CLAUDE.md), the process for adding one in the [`add-country` skill](../.claude/skills/add-country/SKILL.md).*
 
 ---
 
-## 1. It is not a scraper — it is a targeted, archive-first ingester (library first, CLI second)
+## 1. A targeted, archive-first ingester (library first, CLI second)
 
-Three framing decisions before any code:
+Three decisions frame everything:
 
-1. **Worklist-driven, not crawl-driven.** We never spider a portal. Every run starts from explicit identifiers (a JORF text id, a list of `LEGIARTI` ids, a citation + date) and expands them through *known* structural links (JORF `STRUCT` → `SCTA` → `ARTI`, LF `LIENS` → touched code articles). This kills the class of bugs found in the source analysis (stale tree walks) and keeps volume politely small. Consequence: **no Scrapy / crawl framework** — `httpx` + retries is the right size.
-2. **Library first.** The retrieval pipeline's step 3 ("miss → agentic fetch") means the *country skill* must be able to ingest one article at cache-miss time with the same code the bulk seed uses. So the package exposes `ingest_citation(jurisdiction, citation, as_of)` and `ingest_instrument(jurisdiction, national_id)` as Python functions; the CLI (`nomotheca-ingest fr instrument JORFTEXT000051168007`) and the skill are both thin callers. Same path, different `fetch_runs.trigger` (`bulk_seed` vs `cache_miss`).
-3. **Archive-first.** The HTTP response is written to `fetch_snapshots` *before* parsing is attempted; parsing reads the archived bytes, never the network. A parser bug is then a re-parse of existing snapshots (bump `parser_version`), not a re-fetch — and snapshots double as parser test fixtures.
+1. **Worklist-driven, not crawl-driven.** No portal is spidered. A run starts from explicit identifiers (a JORF text id, a `LEGIARTI` id, a BWB id, a citation and a date) and expands them through known structural links (a text to its sections and articles, a manifest to its dated versions). Volume stays small, and `httpx` is the right size: no crawl framework.
+2. **Library first.** One article must be ingestible on a cache miss with the code a bulk seed uses. The package exposes `ingest_citation(jurisdiction, citation, as_of)` and `ingest_instrument(jurisdiction, national_id)` (`core/pipeline.py`); the CLI is a thin caller (`python -m nomotheca_ingest.cli instrument fr JORFTEXT000051168007`), and so is every `ingest` job the worker runs for the review application, the scout or the MCP server. Same path, different `fetch_runs.trigger` (`manual`, `cache_miss`, `bulk_seed`, …).
+3. **Archive-first.** The HTTP response is written to `fetch_snapshots` before parsing; parsing reads the archived bytes, never the network. A parser bug is then a `reparse` of stored snapshots, not a refetch, and snapshots serve as parser test fixtures.
 
-## 2. Package layout — the shared/adapter boundary
+## 2. Package layout: the shared/adapter boundary
 
 ```
 ingest/
   pyproject.toml                      # package: nomotheca-legislation-ingest
   src/nomotheca_ingest/
-    core/                             # country-agnostic ~80% (invariant, like the schema)
-      ir.py            # pydantic intermediate representation (§3)
-      snapshots.py     # SnapshotClient: a dumb archiving GET (sha256 hash, follow redirects,
-                       #   UA + timeout). NO retries, NO rate limiting, NO sources.terms read —
-                       #   politeness/auth/anti-bot handling belongs in each country's fetcher.
+    core/                             # country-agnostic
+      ir.py            # pydantic intermediate representation (§3), norm levels, contributed kinds
+      snapshots.py     # SnapshotClient: an archiving GET (sha256, redirects, UA, timeout, optional
+                       #   headers). No retries, no rate limiting: politeness, auth and anti-bot
+                       #   handling belong in each country's fetcher.
       loader.py        # the ONLY module that writes legislation tables (§4)
-      chunker.py       # unit text → chunks rows (context_header build, splitting, offsets)
-      pipeline.py      # orchestration: resolve → fetch → parse → load, worklist expansion,
-                       #   default_source_code() (§3)
-      db.py            # fetch_runs lifecycle (status, stats, frozen_label) + snapshot store
-      country_reports.py  # non-legislative corpus (EUROMOD Country Reports)
-      embeddings.py    # BGE-M3 vector build worker (separate from ingest, §4)
-      translate.py     # MT-EN worker
+      chunker.py       # unit text → chunks (context_header, splitting, offsets)
+      pipeline.py      # resolve → fetch → parse → load, worklist expansion
+      db.py            # fetch_runs lifecycle + snapshot store
+      reparse.py       # replay stored snapshots through parser and loader
+      status.py        # apply dated repeals and amendments stated by a register (IE)
+      canary.py        # check each adapter's freshness canaries against the corpus (§5)
+      routing.py       # recognise a pasted URL: an official portal's act, or a document
+      documents.py     # cut a contributed document into sections
+      contributed/     # contributed documents: kinds, fetch (httpx, then a browser), ingest, editions
+      extract.py       # text from PDF / HTML / Markdown
+      browser.py       # optional headless browser (the `browser` extra)
+      country_reports.py   # the non-legislative corpus (EUROMOD Country Reports, class `context`)
+      embeddings.py, embedding_models.py, embedding_backend.py, rerankers.py   # vector build, model registry
+      translate.py     # machine translation to English
+      text.py, progress.py, errors.py
     countries/
-      base.py          # CountryAdapter protocol (§3)
-      registry.py      # {"FR": FrAdapter, "LT": LtAdapter, ...} — instantiates with zero args
-      fr/              # (lt/ has the same shape; it is the most complete example)
-        adapter.py     # wires the three FR pieces below; class attrs: jurisdiction,
-                       #   default_source_code, canary_facts()
-        resolver.py    # (code, num, as_of) → LEGIARTI id: Moulineuse Postgres, MCP fallback
-        fetcher.py     # direct-id raw JSON from git.tricoteuses.fr (id → path scheme)
-        parser.py      # DILA JSON → IR: pure functions, no I/O (shared by JORF & LEGI fonds)
-    cli/               # typer entry points: ingest.py (acts, documents, reparse), batch.py (embeddings, translation)
+      base.py          # CountryAdapter protocol, BaseAdapter defaults, UrlSource (§3)
+      registry.py      # {"FR": FrAdapter, …}; get_adapter() instantiates with zero args
+      fr/              # every country has adapter.py, resolver.py, fetcher.py, parser.py
+        adapter.py     # wires the pieces; jurisdiction, default_source_code, url_source, contributed_kinds
+        resolver.py    # DILA ids, Légifrance ELI URLs and NORs → fetchable ids; canary_facts()
+        fetcher.py     # DILA JSON by id from the Tricoteuses mirror
+        kali.py        # collective agreements from the DILA KALI dumps
+        parser.py      # DILA JSON → IR: pure functions, no I/O
+      es/ ie/ lt/ nl/ ee/ fi/ it/      # same shape, plus what the source needs (es/diario.py, ie/si.py, nl/staatscourant.py, …)
+    cli/               # typer entry points: ingest.py (acts, documents, reparse, status, canary), batch.py (embeddings, translation)
     tui.py             # Textual ingestion monitor
-  tests/               # parser/fetcher golden tests on inline real-payload excerpts
+  tests/               # parser/fetcher tests on inline real-payload excerpts
 ```
 
-There is no `core/canary.py` runner (yet): `canary_facts()` lives on each adapter, documents the trust anchor, and is asserted by tests (§5).
-
-The rule mirrors §6 of the DB doc: **the loader, chunker, snapshot store, canary runner and CLI never change when a country is added.** A country contributes one `countries/{cc}/` subpackage, seed rows (`jurisdictions`, `sources`, maybe `lang_fts_config`), fixtures, and a canary fact. Everything a source does strangely (Anubis politeness, Datadome avoidance, XML vs JSON vs HTML) is trapped inside its adapter.
+**The loader, chunker, snapshot store, canary runner and CLI do not change when a country is added.** A country contributes one `countries/{cc}/` subpackage, a registry entry, seed rows (`jurisdictions`, `sources`, maybe `lang_fts_config`), tests, and a canary fact. Everything a source does strangely (anti-bot protection, mandatory headers, XML vs JSON vs HTML) stays inside its adapter.
 
 ## 3. The adapter contract and the intermediate representation
 
-The FR analysis (§3) concluded *resolve* and *fetch* are separate operations best served by different sources. The adapter protocol encodes exactly that, plus pure parsing:
+*Resolve* (which document) and *fetch* (its bytes) are separate operations, often served by different sources. The protocol in `countries/base.py` encodes that, plus pure parsing:
 
 ```python
 class CountryAdapter(Protocol):
-    jurisdiction: str                                     # 'FR'
-    default_source_code: str                              # 'FR-LEGI' — must match a sources.code row
+    jurisdiction: str                     # 'FR'
+    default_source_code: str              # 'FR-LEGI' — must match a sources.code row
+    url_source: UrlSource | None          # how the official portal shows up in a pasted URL
+    contributed_kinds: ContributedKinds   # the kinds a reviewer may state for a contributed document
 
-    def resolve(self, ref: CitationRef, as_of: date) -> list[SourceRef]:
-        """Citation/national-id (+date) → exact fetchable version ids. May query
-        a resolver DB/API. Never returns text."""
-
-    def fetch(self, ref: SourceRef, http: SnapshotClient) -> Snapshot:
-        """Version id → raw bytes, archived via SnapshotClient (which writes
-        fetch_snapshots and returns the snapshot row id)."""
-
-    def parse(self, snapshot_bytes: bytes, ref: SourceRef, snapshot: Snapshot) -> ParsedDoc:
-        """Pure function bytes → IR. No network, no DB. Unit-testable on fixtures.
-        snapshot.id must land in every VersionIR.fetch_snapshot_id."""
-
-    def expand(self, doc: ParsedDoc) -> list[WorkItem]:
-        """Structural + amendment links found in the doc → new worklist items
-        (JORF text → its sections/articles; LF article → touched LEGIARTI cids).
-        Sees ONLY the ParsedDoc — anything the next fetch generation needs must
-        travel in doc.metadata (convention: a child_refs list of
-        {source_id, source_type, …} dicts)."""
-
-    def canary_facts(self) -> list[CanaryFact]:
-        """Known-truth assertions gating trust in the resolver (§5)."""
+    def resolve(self, ref: CitationRef, as_of: date) -> list[SourceRef]: ...
+        # citation or national id (+ date) → exact fetchable ids; never returns text
+    def fetch(self, ref: SourceRef, http: SnapshotClient) -> Snapshot: ...
+        # id → raw bytes, archived through SnapshotClient
+    def parse(self, snapshot_bytes: bytes, ref: SourceRef, snapshot: Snapshot) -> ParsedDoc: ...
+        # pure function bytes → IR; no network, no database
+    def expand(self, doc: ParsedDoc) -> list[WorkItem]: ...
+        # follow-up work found in the document
+    def source_code_for(self, national_id: str) -> str: ...
+        # the sources.code an id is fetched from (FR: KALI ids are FR-KALI)
+    def source_ref_from_url(self, url: str, source_code: str) -> SourceRef | None: ...
+        # rebuild a SourceRef from an old snapshot's URL (FR, ES)
+    def status_refs(self, national_ids: list[str]) -> list[SourceRef]: ...
+        # pages of a register stating what later revoked or amended these acts (IE)
+    def canary_facts(self) -> list[CanaryFact]: ...
+        # known facts that tell a stale corpus from a current one (§5)
 ```
+
+Adapters subclass `BaseAdapter`, which supplies the defaults: `default_source_code` = `<CC>-LEGI`, `source_code_for`, and an `expand()` that follows the parser's `child_refs` (a list of `{source_id, source_type, …}` dicts in `doc.metadata`), one work item per child. An adapter overrides what differs.
 
 Contract details that carry load:
 
-- **Adapters construct with zero args** — `registry.get_adapter` calls `adapter_type()`. Configuration goes in class attributes or env, not `__init__` parameters.
-- **`default_source_code` is not cosmetic.** `pipeline.ingest_instrument` falls back to it when the caller passes no `--source-code` — and the Nomoscope scout always invokes the CLI without one. `pipeline.default_source_code()` defaults to `f"{CC}-LEGI"` if the attribute is missing, so a country whose `sources.code` is anything else (LT-TAR) fails with `Unknown source code` unless the adapter sets it.
-- **`InstrumentIR.jurisdiction` / `source_code` come from `ref`**, never hardcoded in the parser — a copy-paste hazard when starting from the FR parser.
-- **`InstrumentIR.title` is a `{lang: title}` dict** keyed by the country language; the chunker's `context_header` picks the title for the text's language from it.
-- **`UnitIR.path` must be ltree-safe** (letters/digits/underscore only — sanitize `6-1` → `6_1`); the loader casts it with `::ltree` and PostgreSQL rejects anything else.
-- **Emit a stable `national_id` and/or `citation` per unit** — the loader reconciles re-ingested units by them (§4); without one, the same article ingested via two routes duplicates.
-- **Open-ended validity is `valid_to=None`.** If the source supplies already-closed contiguous ranges (LT), emit them as-is; the loader's supersession logic handles open-ended chains (FR-style) by closing the previous row (§4).
+- **Adapters construct with zero args**: `registry.get_adapter` calls `adapter_type()`. Configuration goes in class attributes or the environment.
+- **`default_source_code` is not cosmetic.** `pipeline.ingest_instrument` falls back to it when the caller passes no `--source-code`, and the scout never passes one. A country whose `sources.code` is not `<CC>-LEGI` (LT-TAR) must set it, or the ingest fails with `Unknown source code`.
+- **`url_source` and `contributed_kinds` are how core knows a country without naming it.** `core/routing.py` reads `url_source` (domains, id pattern, URLs to refuse) to recognise a pasted URL. `contributed_kinds` lists the document kinds in the country's own words, each with a norm level; the trust class of a contributed document derives from the kind (ADR 0001), and an unnamed kind is guidance.
+- **`InstrumentIR.jurisdiction` / `source_code` come from `ref`**, never hardcoded in the parser.
+- **`InstrumentIR.title` is a `{lang: title}` dict**; the chunker's `context_header` picks the title in the text's language.
+- **`UnitIR.path` must be ltree-safe** (letters, digits, underscore: `6-1` → `6_1`).
+- **Emit a stable `national_id` and/or `citation` per unit, unique within the act.** The loader reconciles re-ingested units by them (§4).
+- **Open-ended validity is `valid_to=None`.** A source that supplies closed contiguous ranges (LT) emits them as they are; for open-ended chains the loader closes the previous row (§4).
+- **Relations** (`InstrumentRelationIR`: `implements`, `codifies`, `repeals`, `amends`, …) carry the date they take effect. Only the Irish parsers emit them today (ADR 0007).
 
-`ParsedDoc` is the country-neutral IR — pydantic models mirroring the DB entities one-to-one: `InstrumentIR`, `UnitIR` (with `path`, `unit_type`, `citation`), `VersionIR` (`validity` as explicit dates, `source_version_id`, `eli_version`), `TextIR` (`lang`, `authenticity`, `content`, `content_html`). Adapters produce IR; **only `core/loader.py` turns IR into SQL**. That keeps every DB integrity rule (exclusion constraint handling, snapshot FK, JSONB discipline) implemented exactly once, and makes "add NL" a parsing exercise, not a database exercise.
+`ParsedDoc` is the country-neutral IR: pydantic models mirroring the database entities (`InstrumentIR`, `UnitIR`, `VersionIR`, `TextIR`). Adapters produce IR; **only `core/loader.py` turns IR into SQL**. Every integrity rule is then implemented once.
 
-Sub-interfaces stay swappable *within* a country: `fr/resolver.py` has two implementations behind one interface — local Moulineuse Postgres (fast, currently stale past 2025-12-09) and the Tricoteuses MCP `query_sql` (fresh, no SLA) — chosen per call by the canary. The fetcher interface is deliberately shaped like the PISTE API (`get_article(version_id)`), so the decided long-term swap to the official Légifrance API replaces one file.
+What each resolver does is in the country's `<Country>_sources_analysis.md`, "As built". The French one resolves DILA ids, ELI URLs and NORs; it does not resolve a free-text citation (the SQL resolver studied in July 2026 was not built).
 
-## 4. The loader — where the DB's integrity rules become code
+## 4. The loader: where the database's integrity rules become code
 
-`loader.py` is small but carries the load-bearing logic; everything is one transaction per unit-version:
+One transaction per unit version:
 
-- **Idempotent by natural key.** Upsert order: `instruments` on `(source_id, national_id)` → `legal_units` → `legal_unit_versions` on `source_version_id` (falling back to `(legal_unit_id, valid_from)`) → `unit_texts` on `(version_id, lang, authenticity)` → `chunks` (delete + regenerate per text). Re-running any ingest is a no-op, which makes **re-run the resume mechanism** — no checkpoint table, no partial-failure state to manage.
-- **Units reconcile by article identity, not path.** A full-code ingest nests an article under its book/chapter (`liv_1.art_197`); the same article fetched standalone — what the Nomoscope scout does at cache-miss time — arrives with a flat path (`art_197`). Keyed on path alone the two become separate `legal_units`, and since the no-overlap constraint is per unit, a superseded consolidation stays open-ended next to its replacement. So non-container units match an existing row by `national_id` OR `citation` first, with `(instrument_id, path)` only as the upsert fallback — which is why adapters must emit a stable one (§3).
-- **Supersession in one transaction.** Before inserting a version, `_chain_versions` closes whatever open (or overlapping) version precedes it — shrink to `[old_start, new_start)`, flip `in_force` → `repealed` — and, if the incoming version is open-ended but a *later* version already exists, bounds the new row at that later start. Insert, commit. The GiST exclusion constraint stays as the backstop: if an adapter emits contradictory consolidations the transaction still fails loudly (uncaught) instead of corrupting point-in-time answers.
-- **Snapshot FK enforced by construction.** `VersionIR` cannot reach the loader without the `fetch_snapshot_id` returned by `SnapshotClient` — the "no text without origin" rule is unrepresentable to violate.
-- **Chunking at load time, embedding never.** Chunks (with breadcrumb `context_header`) are written synchronously so the lexical leg is live immediately (DB doc §4). Embeddings are a **separate worker** that polls for chunks missing `(chunk_id, model_id)` rows or with stale `input_hash` — the scraper has no dependency on any embedding service.
+- **Idempotent by natural key.** `instruments` on `(source_id, national_id)` → `legal_units` → `legal_unit_versions` on `source_version_id` (falling back to `(legal_unit_id, valid_from)`) → `unit_texts` on `(version_id, lang, authenticity)` → `chunks`. Re-running an ingest is a no-op, which makes re-run the resume mechanism.
+- **Units reconcile by article identity, not path.** A full-code ingest nests an article under its book and chapter (`liv_1.art_197`); the same article fetched alone arrives with a flat path (`art_197`). Non-container units therefore match an existing row by `national_id` or `citation` first, with `(instrument_id, path)` as the fallback.
+- **Supersession in one transaction.** Before inserting a version, `_chain_versions` closes the open or overlapping version that precedes it, and bounds an open-ended incoming version at a later version already held. The GiST exclusion constraint stays as the backstop.
+- **Snapshot key enforced by construction.** A `VersionIR` cannot reach the loader without the `fetch_snapshot_id` returned by `SnapshotClient`.
+- **Chunking at load time, embedding never.** Chunks are written synchronously, so keyword search is live at once. Vectors and translations are derived later by `embed` and `translate` jobs on the worker; the ingester depends on no model.
 
-DB access: **psycopg 3 + plain SQL** (no ORM). The schema is hand-written SQL with generated columns, ranges, ltree and exclusion constraints — an ORM adds impedance, not safety, at ~15 statements total.
+Database access is psycopg 3 and plain SQL, no ORM.
 
-## 5. Freshness canaries — a first-class pipeline stage
+## 5. Freshness canaries
 
-The single most valuable finding of the source analysis was that *convenient mirrors lie about what is in force*. So the pipeline runs canaries **before** trusting a resolver for a tax year:
+A convenient mirror can lie about what is in force. Each adapter therefore states known facts:
 
 ```python
-CanaryFact(citation="CGI art. 197", assert_latest_start_gte=date(2025, 2, 16),  # LF2025
-           reason="LF2025 rewrote the barème; any resolver missing this is stale")
+CanaryFact(citation="CGI art. 197", assert_latest_start_gte=date(2025, 2, 16),
+           reason="LF2025 rewrote the income-tax brackets; older resolvers are stale.")
 ```
 
-Outcome is three-valued per (resolver, tax-year): `fresh` → use it; `stale` → fall back to the next resolver in priority order (local dump → MCP → official API), logging the demotion into `fetch_runs.stats`; `unreachable` → fail the run. Each country ships at least one canary per supported tax year — the per-country "art. 197 equivalent" is part of the adapter's definition of done.
+`core/canary.py::check_canaries` looks each fact up in the legislation database: an article whose newest version starts earlier means the corpus is stale for that year. `cli canary [CC …]` prints one line per fact and exits 1 when one is stale or missing. Matching is on the folded citation, never on trigram similarity.
 
-**Status: the core runner described above is not built yet.** What exists today is the contract half: every adapter's `canary_facts()` must return at least one `CanaryFact` per supported tax year — the facts document the trust anchor and tests can assert them against the ingested corpus. The gating/fallback runner (and running canaries in CI as an early-warning monitor) remains the design target.
+Not built: gating a resolver on its canary with a fallback to another resolver, and running the canaries on a schedule.
 
-## 6. LF2025 end-to-end (the concrete first run)
+## 6. Jobs, not hand-run commands
 
-`nomotheca-ingest fr instrument JORFTEXT000051168007 --with-consolidations --as-of-years 2025` executes the plan from the source analysis §3 as four worklist generations:
+The ingester is a library and a CLI. In normal use every run is an `ops.jobs` row executed by the worker (ADR 0004): `ingest` (an act, a document, a Country Report), `embed`, `translate`. The CLI prints `@progress {json}` lines and a final `@result {json}` line, which the worker turns into job events and the job's result. A developer can run the same commands by hand (see [ingest/README.md](ingest/README.md)).
 
-1. **JORF skeleton** — direct-id fetch of the `JORFTEXT` file; parse → `InstrumentIR` (loi type, ELI, NOR); `expand` yields the `SCTA` ids.
-2. **Structure + LF articles** — fetch each `SCTA`, then each `JORFARTI`; load ~2 instruments' worth of units/versions/texts/chunks (LF articles are single-version, validity `[2025-02-16, ∞)`). `expand` reads each article's `LIENS` → the set of touched `LEGIARTI` cids, loaded as `instrument_relations` (`amends`, with `to_ref_text` until the target exists).
-3. **Consolidations** — for each touched CGI/CSS article: `resolve(code, num, as_of=2025-06-30)` plus the immediately preceding version (for diffing) via Moulineuse SQL; fetch each version's `ARTI` JSON by direct id path; load with proper `daterange`, closing superseded rows. Body text: prefer the Markdown repo rendition when the id exists there (pre-computed breadcrumb), else strip `BLOC_TEXTUEL` HTML — that preference lives inside `fr/fetcher.py`.
-4. **Verify** — canary set for 2025 must pass against *the ingested corpus itself* (post-condition, not just resolver gate): `resolve_rag_uri('rag://unit/{art197}@2025-06-01')` must return the 11 497 € text. The run gets `frozen_label` when it seeds an evaluation set.
+## 7. What a new country costs
 
-Scale check: two laws + a few hundred articles ≈ low thousands of HTTP requests worst case, well under any politeness threshold at 1 req/s per source. (No central rate limiter exists — `SnapshotClient` is a dumb GET and `sources.terms` is not read; any throttling, auth, or anti-bot handling a source needs lives in that country's `fetcher.py`.)
+| Layer | Country N |
+|---|---|
+| Schema, loader, chunker, snapshots, canary runner, CLI | no change |
+| Seed rows (`jurisdictions`, `sources`, `lang_fts_config`) | a numbered migration and `seed.sql` |
+| `resolve` | a thin client for the national index, or a curated alias table |
+| `fetch` | the national portal or API client: the new work |
+| `parse` | national format → IR; pure and fixture-tested |
+| Canary fact | one fact known to have changed per tax year |
+| Scout | an entry in `nomoscope_workflow/scout_sources.py` (a test compares it with `url_source`) |
 
-## 7. What country N actually costs
+Lines to hold: no country-specific columns in the IR (use `metadata`); no country conditionals in `core/`; no adapter writing SQL.
 
-| Layer | FR (now) | Country N |
-|---|---|---|
-| Schema / loader / chunker / snapshots / canary runner / CLI | build once | **zero change** |
-| Seed rows (`jurisdictions`, `sources`, `lang_fts_config`) | in `seed.sql` | ~3 rows |
-| `resolve` | Moulineuse SQL / MCP | thin client for the local equivalent (BWB SRU for NL, e-TAR for LT, BOE API for ES, …) |
-| `fetch` | Tricoteuses raw by id | national portal/API client — the genuinely new work |
-| `parse` | DILA JSON → IR | national format → IR; pure + fixture-tested |
-| Canary fact | CGI art. 197 barème | one known-changed fact per tax year |
+## 8. Tech choices
 
-Anti-goals to hold the line on, or 27 countries will erode the design: no country-specific columns in the IR (use `metadata`, promote later per the JSONB discipline); no country conditionals in `core/` (`if jurisdiction == 'FR'` in core is a bug by definition); no adapter writing SQL directly. The pattern already survived its first stress test conceptually — the six pilot peculiarities (BE dual-authentic texts, NL no-ELI, IE hierarchy shape) are all absorbed by the IR because the IR mirrors a schema designed for them.
-
-## 8. Tech choices (deliberately boring)
-
-`httpx` (HTTP/2, timeouts) + `tenacity` (retry/backoff, available to fetchers — the core `SnapshotClient` deliberately does not retry) + `pydantic` v2 (IR validation) + `psycopg` 3 (binary protocol, native range/ltree adapters) + `typer` (CLI) + `pytest` with inline real-payload fixtures. Python ≥3.12. No task queue, no scheduler, no crawl framework — at this volume they are pure liability; if bulk pre-ingestion ever replaces the lazy design, revisit then.
-
-## 9. Open points
-
-1. Where does the ingest package live — `Nomotheca-RAG/ingest/` next to `db/`, or a top-level `ingest/`? (Affects the skill's import path.)
-2. Does the country *skill* call the library in-process (Python skill) or via the CLI (subprocess)? CLI keeps the skill language-agnostic; in-process gives structured errors.
-3. MT-EN generation: same async worker as embeddings or a third worker? (Both are "derive rows from existing rows" jobs — likely one worker framework.)
-4. Politeness defaults for the Tricoteuses mirror before their reply on the staleness question (§5 of the source analysis) — proposal: 1 req/s, `From:` header with contact email, cache-everything (already implied by archive-first).
+`httpx`, `tenacity` (retry and backoff, for fetchers; `SnapshotClient` does not retry), `pydantic` v2, `psycopg` 3, `pypdf` (contributed PDFs), `typer`, `pytest`. Python ≥ 3.12. No crawl framework and no scheduler; the queue is the worker's `ops.jobs` table.

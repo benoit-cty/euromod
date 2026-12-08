@@ -36,7 +36,7 @@ class UrlSource:
     facts. `core/routing.py` reads these and knows no country: adding a sixth
     member state stays an adapter, not an edit to the router.
 
-    The Nomoscope gap-fill scout (`nomoscope_workflow.scout.COUNTRY_SOURCES`)
+    The Nomoscope gap-fill scout (`nomoscope_workflow.scout_sources.COUNTRY_SOURCES`)
     keeps its own copy of `domains` and `id_pattern` — it cannot import them,
     since that package must not depend on this one — so changing either here
     means changing it there. `tests/test_routing.py` fails when they diverge.

@@ -16,7 +16,7 @@ FONT = "system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 
 MODELS = [
     ("GPT (baseline)", "Reference. Not usable at JRC."),
-    ("MiniMax M2.7", "JRC's current model."),
+    ("MiniMax M2.7", "Being removed from GPT@JRC."),
     ("DeepSeek V4 Flash", "Candidate. MIT licence, smaller."),
 ]
 

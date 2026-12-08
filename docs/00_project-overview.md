@@ -2,6 +2,7 @@
 
 **Client:** JRC.B.2 (Fiscal Policy Analysis Unit), Directorate B, Seville
 **Goal:** Pipeline that partially automates the update & validation of EUROMOD (and potentially EDGE-M3 / DIRECT) fiscal parameters via a multilingual RAG system + agentic workflow, for 5 pilot member states.
+**Status:** the scope and deliverables below are the contract's and still hold; progress against them is in [roadmap.md](roadmap.md).
 
 ---
 
@@ -29,128 +30,58 @@ Build (with the JRC.B.2 IT team) a temporally-aware, multilingual RAG over fisca
 - Activities 3 & 4 land on the same date (15 Dec). Validation dataset construction should start *during* Activity 2 (golden set of parameters per country), not after Activity 3.
 - Activity 6 (Seville visit) is explicitly tied to Activities 1–2 → propose scheduling it **September/October 2026**, when the architecture proposal is in draft form and in-person whiteboarding has maximum value.
 
-## 4. Cross-cutting decisions to lock early (kick-off)
+## 4. Cross-cutting decisions asked at kick-off (history)
 
-1. **Country selection** — jointly decided at kick-off. Criteria stated in the contract: variation in *accessibility* and *language*. Proposed slate for discussion:
-   - France (rich open data: Légifrance/DILA, but anti-bot friction — Tricoteuses/Canutes experience), 
-   - Ireland (English, common-law drafting style; Hannes already prototyping a JSON DB there),
-   - One "hard access" case (e.g. Greece or Bulgaria — non-Latin script, PDF gazettes),
-   - One structured-portal case (e.g. Estonia or Finland — strong e-government APIs),
-   - One large federal/complex case (e.g. Spain — host country, regional dimension; or Germany).
-2. **Which models are in scope for parameters?** Contract says "fiscal models" (plural: EUROMOD, EDGE-M3, DIRECT). Clarify whether Activity 1's format must cover all three or EUROMOD only, with extensibility to the others.
-3. **Ground truth of parameters** — restate the hybrid principle: not all EUROMOD parameters are legislation-derivable; some are national-team-sourced. The parameter format must carry provenance/confidence metadata from day one.
-4. **Infrastructure constraints** — GitLab (JRC instance) mandatory for versioning; clarify compute/hosting (JRC cloud? AWS Bedrock? on-prem?), allowed LLM endpoints (the report requires *comparing different LLMs*, so multi-provider access is a contractual need — relevant to the ALOHA "OpenAI-only" concern).
-5. **Definition of "done" per deliverable** — each activity's acceptance criteria in writing at kick-off (payment is acceptance-gated).
+These were the questions of July 2026. What was decided is in the decision log,
+[07_risks-and-decisions.md](07_risks-and-decisions.md); what is still open is in
+[roadmap.md](roadmap.md) §6 and [questions.md](../questions.md).
+
+1. **Country selection** — criteria stated in the contract: variation in *accessibility* and *language*. The slate proposed for discussion was France, Ireland, one "hard access" case (Greece or Bulgaria), one structured-portal case (Estonia or Finland) and one large or federal case (Spain or Germany). **Decided (D-001): France, Spain, the Netherlands, Ireland, Lithuania.** Estonia, Finland and Italy were added later as corpus adapters, outside the pilot (D-013).
+2. **Which models are in scope for parameters?** The contract says "fiscal models" (EUROMOD, EDGE-M3, DIRECT). The format was written for EUROMOD, to extend to the others; that extension is still open.
+3. **Ground truth of parameters** — not all EUROMOD parameters are legislation-derivable; some are national-team-sourced. The parameter format carries provenance metadata for that reason.
+4. **Infrastructure constraints** — the contract asks for JRC GitLab; the code is still on a private GitHub repository (open question G3 in [questions.md](../questions.md)). Multi-provider LLM access is a contractual need, since the report compares several LLMs (D-006).
+5. **Definition of "done" per deliverable** — acceptance criteria in writing (payment is acceptance-gated). Acceptance of deliverables 1 and 2 is still to be recorded ([roadmap.md](roadmap.md) §6).
 
 ## 5. Working rhythm
 
-- Fortnightly progress calls with JRC (contractual). Propose a standing agenda: progress vs. plan / blockers / decisions needed / next fortnight.
-- All docs and code in JRC GitLab from week 1; documentation written continuously, not at deadline.
+- Fortnightly progress calls with JRC (contractual). Standing agenda: progress vs. plan / blockers / decisions needed / next fortnight.
+- Documentation written continuously, not at deadline.
 
-## 6. File map of this plan
+## 6. Where the documents are
 
-- `01_activity1_parameter-format.md` — spec plan for the policy parameter format
-- `02_activity2_rag-architecture.md` — RAG architecture plan
-- `03_activity3_agentic-workflow.md` — agentic workflow plan (incl. validation UI)
-- `04_activity4_validation.md` — validation dataset & KPI plan
-- `05_activity5_technical-report.md` — report skeleton
-- `06_kickoff-questions.md` — consolidated question list for the kick-off meeting
-- `07_risks-and-decisions.md` — risk register and decision log
-- `roadmap.md` — the living plan: deliverable status, next steps, open decisions (kept current at each fortnightly call)
+| Document | What it is |
+|---|---|
+| [roadmap.md](roadmap.md) | The living plan: deliverable status, next steps, open decisions |
+| [07_risks-and-decisions.md](07_risks-and-decisions.md) | Risk register and decision log |
+| [adr/](adr/) | Decisions with architectural weight |
+| [../Param_Schema/parameter_report.md](../Param_Schema/parameter_report.md) | Deliverable 1: the policy parameter format |
+| [../Nomotheca-RAG/RAG_architecture_and_implementation.md](../Nomotheca-RAG/RAG_architecture_and_implementation.md) | Deliverable 2: RAG architecture and implementation |
+| [03_activity3_agentic-workflow.md](03_activity3_agentic-workflow.md) | Original plan of Activity 3, kept as the outline of its document |
+| [04_activity4_validation.md](04_activity4_validation.md) | Original plan of Activity 4, kept for its KPI framework |
+| [final_report.md](final_report.md) | Activity 5: chapter notes of the technical report |
+| [jrc_models_benchmark.md](jrc_models_benchmark.md) | Model comparison results |
+| [it_needs_for_deployment.md](it_needs_for_deployment.md) | What a deployment at JRC needs |
+| [vocabulary.md](vocabulary.md), [../CONTEXT.md](../CONTEXT.md) | Glossary |
+| [../questions.md](../questions.md) | Open questions for the EUROMOD team |
 
-```mermaid
-flowchart TD
-    subgraph SRC["External Source"]
-        subgraph CL["Country legislation"]
-            TRI["French legislation\nTricoteuses git mirror\n(DILA raw JSON, HTTPS)"]
-        end
-        EUROMOD["Euromod parameters\n(Activity 1 JSON export)"]
-        CR["Country Report"]
-        OF["OpenFisca country package\nparameters/**.yaml\n(commit-pinned, optional per country)"]
-    end
+The plans of Activities 1, 2 and 5 and the kick-off question list were removed in December 2026:
+the delivered documents above replace them.
 
-    subgraph INGEST["Nomotheca-RAG/ingest — nomotheca_ingest package"]
-        CLI["CLI (Typer)\ninstrument / citation / tui / embeddings build"]
-        TUI["TUI (Textual)\ninteractive ingestion monitor"]
-        FR["FR adapter\nfetcher.py + parser.py + resolver.py"]
-        PIPE["core/pipeline.py\nresolve → fetch → parse → expand refs"]
-        LOADER["LegislationLoader\n(core/loader.py)"]
-        EMB["core/embeddings.py\nBGE-M3 (torch/OpenVINO)\nhalfvec embeddings"]
-        MODELS["models/bge-m3\nlocal model + OpenVINO export script"]
-        TRANSLATE["Translate all text to english"]
-    end
+## 7. Architecture
 
-    subgraph DB["Postgres (pgvector/pgvector:pg17, port 5434)"]
-        SCHEMA["legislation DB\njurisdictions, instruments, units,\nchunks, embeddings (HNSW), fetch_runs"]
-        subgraph PARAMS["params schema"]
-            PARAMDB["parameters + values\n(EUROMOD, Activity 1 format)"]
-            PTEXTS["parameter_texts\nlaw-language renderings\n(machine_translation | openfisca | manual)"]
-            EXT["external_corpora / external_parameters\nexternal_values / external_references\n(LEGIARTI/JORFTEXT parsed from href)"]
-            LINKS["parameter_links\nEUROMOD ↔ OpenFisca\nmatch_method, score, validated_by"]
-        end
-        EVAL["Evaluation results"]
-        PGADMIN["pgAdmin (port 5050)"]
-        PHOENIX["Observability database"]
-    end
+![Nómos architecture](nomos-architecture-light.svg)
 
-    subgraph OBS["Observability"]
-        PHX["Arize Phoenix\n(ports 6006 UI/OTLP-HTTP, 4317 gRPC)"]
-    end
-    subgraph EVAL_PIPELINE["Evaluations"]
-        EVAL_SCRIPT["Models evaluations"]
-    end
+One PostgreSQL database holds the legislation, the parameters, the review queue, the evaluation
+and the job table. Six Python packages work on it:
 
-    subgraph AGENT["Nomoscope-agentic-workflow/pipeline\nnomoscope_workflow (PydanticAI)"]
-        FRAME["Frame\nlaw-language query + citation hints"]
-        FRAME --> RET["Retrieve"] --> PROP["Propose"] --> CRIT["Critique"] --> DIFF["Diff"]
-        QUEUE["Review queue\nparams.review_queue"]
-        DIFF --> QUEUE
-        PARAMCLI["CLI: ingest-params / ingest-openfisca\ntranslate-params"]
-        MATCH["Matcher (planned)\nvalue fingerprint + structure\n→ link suggestions"]
-    end
+- **Nomotheca** (`Nomotheca-RAG/ingest`): fetches, archives, parses and loads legislation; eight country adapters (the five pilots, plus Estonia, Finland and Italy).
+- **Nomoscope** (`Nomoscope-agentic-workflow/pipeline`): the workflow, frame → retrieve → propose → critique → diff → enqueue.
+- **Nomokrisis** (`Nomokrisis-evaluation_pipeline`): scores the workflow against the golden set and the benchmarks.
+- **Nomergon** (`Nomergon-worker`): the worker. It runs every job of the three packages above and is the only process with model keys, the embedding model and internet access.
+- `nomos-llm`: provider access for every LLM call.
+- `mcp-server`: search and findings for an analyst's own assistant.
 
-    subgraph UI["Nomoscope-agentic-workflow/ui\nTauri (Rust) + Svelte desktop app"]
-        REVIEW["Review tab\n(queue list, detail, diff)"]
-        AUDIT["Audit Log tab"]
-        DBEXPLORE["Database explorer tab"]
-        EVAL_RESULTS["Evaluation results summary"]
-        LINKVAL["Link validation (planned)\naccept/reject match suggestions"]
-    end
-
-    TRI --> FR --> PIPE --> LOADER --> SCHEMA
-    CR --> PIPE
-    CLI --> PIPE
-    TUI --> PIPE
-    CLI --> EMB
-    MODELS --> EMB
-    SCHEMA --> EMB --> SCHEMA
-    SCHEMA <--> PGADMIN
-    SCHEMA --> RET
-    AGENT -. traces .-> PHX
-    QUEUE --> REVIEW
-    SCHEMA --> DBEXPLORE
-    REVIEW --> AUDIT
-    PHX-->PHOENIX
-    TRANSLATE-->SCHEMA
-    EVAL-->EVAL_RESULTS
-    EVAL_SCRIPT-->EVAL
-
-    EUROMOD --> PARAMCLI
-    OF --> PARAMCLI
-    PARAMCLI --> PARAMDB
-    PARAMCLI --> EXT
-    PARAMCLI --> PTEXTS
-    PARAMDB --> FRAME
-    PTEXTS --> FRAME
-    LINKS -. "citation hints (LEGIARTI/JORFTEXT)" .-> FRAME
-    LINKS -. "corroboration, never evidence" .-> CRIT
-    PARAMDB --> MATCH
-    EXT --> MATCH
-    MATCH --> LINKS
-    LINKS --> LINKVAL
-    LINKVAL -. validated .-> LINKS
-    EXT -. "candidate expected blocks" .-> EVAL_SCRIPT
-
-    classDef new stroke-dasharray: 5 5,stroke:#e08800,color:inherit;
-    class MATCH,LINKVAL,LINKS new;
-```
+Two desktop applications (review, RAG chat) execute nothing: they read the database and submit jobs
+([ADR 0004](adr/0004-model-access-lives-only-in-a-worker-fed-by-a-postgres-job-table.md)).
+The larger figures are `nomos-architecture-poster.svg` and `nomos-rag-chat-architecture.svg`.
+The detailed description is in the root [CLAUDE.md](../CLAUDE.md).

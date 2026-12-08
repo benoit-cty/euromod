@@ -66,11 +66,14 @@
 - One PostgreSQL database (pgvector) that everything reads and writes; why a central
   database rather than files (shared corpus, stable citations, audit trail, comparable
   runs).
-- Four Python packages in a line, plus the worker:
-  ingest → agentic workflow → evaluation; the worker runs all three.
+- Six Python packages in one workspace. Three form a line, ingest → agentic workflow →
+  evaluation; the worker runs all three; `nomos-llm` holds provider access; the MCP
+  server is the sixth.
 - Two desktop applications (review, chat). They execute nothing and hold one credential,
   the analyst's database login (ADR 0004).
-- A MCP server
+- An MCP server for an analyst's own assistant: search the corpus, list the parameters,
+  add a source, and submit a finding, which is a pending proposal and never a decision
+  ([mcp-server/ARCHITECTURE.md](../mcp-server/ARCHITECTURE.md)).
 - The worker is the only process with model keys, the embedding model and internet
   access. Work is a row in a job table.
 - Data contract between the parts: the Activity 1 parameter format.
@@ -158,10 +161,14 @@
 
 ## 10. JRC deployment
 
-- What is deployed today: the shared JRC PostgreSQL DEV server (`nomos-core`,
-  `nomos-phoenix`), the worker and the applications on a JRC VDI without admin rights,
-  Podman as the container engine, GPT@JRC as the model gateway (`jrc/` prefix).
-  `TODO` confirm the exact state at the date of the report.
+- What is deployed today (as told by JRC on 8 Dec 2026):
+  - the database, deployed and run by JRC's IT team (JRC PostgreSQL DEV: `nomos-core`,
+    `nomos-phoenix`);
+  - the worker, in a VM with Podman, operated by a JRC developer;
+  - GPT@JRC as the model gateway (`jrc/` prefix). It now offers GLM-5.3-Flash and
+    Qwen3.8-27B-FP8, and MiniMax will be removed.
+  - `TODO` where the two applications run (the route for a VDI without admin rights
+    exists: `make ui` in a container), and the exact state at the date of the report.
 - Minimal deployment: one PostgreSQL 17 with pgvector, one Linux VM for the worker and
   Phoenix, the desktop application, one authorised model endpoint.
 - Sizing: pilot database under 1 GB; about 15 GB estimated for 27 countries; 100 GB to
@@ -185,7 +192,11 @@ that document's.
 
 - **Question asked.** JRC cannot use OpenAI models in production: can an open-weight
   model replace GPT (gpt-6-luna proposing, gpt-6.1-sol checking)? Runs went through
-  OpenRouter, since the contractor has no access to the JRC network.
+  OpenRouter, since the contractor has no access to the JRC network (the JRC
+  deployment of §10 is operated by JRC staff).
+- **JRC's model list changed on 8 Dec.** GPT@JRC offers GLM-5.3-Flash and Qwen3.8-27B-FP8
+  and will remove MiniMax. Both new models were measured on 40 cases only, so the final
+  runs should cover them; the MiniMax figures below remain as a comparison point.
 - **Headline, four-country panel, 192 legislative parameters (§10.7, §10.10).**
 
   | Ready to accept | GPT | DeepSeek V4 Flash | MiniMax M2.7 |
@@ -235,31 +246,30 @@ that document's.
 
 ## 12. Perspectives of future improvement
 
-From [roadmap.md](roadmap.md) §4 and §5, and the next steps of the benchmark document.
+The items, their measurements and their state are in [roadmap.md](roadmap.md) §4 (next
+quarter) and §5 (long term); write this chapter from there, grouped as below. Only what
+the roadmap does not say is noted here.
 
-- Accuracy:
-  - refuse by code, not by the critique model, a quote from an old amending provision
-    (the search for later amendments is built since 30 Nov and goes in §7; the check
-    still relies on the model, and the open models apply it less strictly);
-  - parent-act links for the countries other than Ireland;
-  - real section dates for the Irish principal Acts;
-  - derived values assembled from several acts (Dutch tax credits, health-care allowance).
-- Search: rare-word weighting, ranking down text that has run out, the embedding model
-  choice, reuse of the articles already found for a parameter. (The halved keyword
-  weight is built since 30 Nov: report it in §6 with its measurement, not here.)
-- Finding missing acts: each portal's own search API in place of web search.
-- Cost: one request per article for the parameters that read the same article; fewer
-  refusals on the first proposal; the tiered first call (built 1 Dec, off by default,
-  comparison unfinished); a live measurement of the lenient reading of answers on a host
-  that passes them on. The two savings already made are results, in §11.
-- Evaluation: a host for MiniMax M2.7 other than OpenRouter, where it can no longer be
-  measured reliably; repeat runs to measure noise; keep later years' values out of the
-  parameter descriptions; measure the time an analyst spends checking a proposal.
-- Coverage: Estonia, Finland and Italy from corpus to runs (waiting on EUROMOD exports),
-  Slovenia, then the order of the EU sources survey; effort per new country.
-- Other JRC models (EDGE-M3, DIRECT).
-- Operations: a scheduler for the nightly jobs, the points of the security audit, a
-  production model served at JRC.
+- **Accuracy:** refusing by code a quote from an old amending provision (the search for
+  later amendments is built and goes in §7; the check still relies on the critique model,
+  and the open models apply it less strictly); parent-act links for the other countries;
+  real section dates for the Irish principal Acts; derived values assembled from several
+  acts (Dutch tax credits, health-care allowance).
+- **Search:** rare-word weighting, ranking down text that has run out, the embedding
+  model, reuse of articles already found. The halved keyword weight is built: report it
+  in §6 with its measurement, not here.
+- **Finding missing acts:** each portal's own search API in place of web search.
+- **Cost:** one request per article, fewer refusals on the first proposal, the tiered
+  first call, a live measurement of the lenient reading. The two savings already made
+  are results, in §11.
+- **Evaluation:** panel runs of the models JRC now serves (GLM-5.3-Flash,
+  Qwen3.8-27B-FP8); repeat runs to measure noise; later years' values kept out of the
+  parameter descriptions; the time an analyst spends checking a proposal.
+- **Coverage:** Estonia, Finland and Italy from corpus to runs, Slovenia, then the order
+  of the EU sources survey; effort per new country.
+- **Other JRC models** (EDGE-M3, DIRECT).
+- **Operations:** a scheduler for the nightly jobs, the open points of the security
+  audit, a production model served at JRC.
 - If the RAG tool is to serve more users or other document kinds, say what would have to
   be redesigned (links to §3).
 

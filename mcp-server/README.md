@@ -30,6 +30,8 @@ How it fits into Nómos and what it may write: [ARCHITECTURE.md](ARCHITECTURE.md
 
 Prompt: `research_parameter(model_target, year)`.
 
+What each tool writes is the table in [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Requirements
 
 - The stack up and the database at the checkout's schema: `make up` (or
@@ -75,6 +77,9 @@ Configuration (environment):
 | `NOMOS_MCP_ALLOWED_HOSTS` | Comma-separated `Host` values to accept (`nomos.example:8765`); set it when the server has a public name | any |
 | `EUROMOD_ENCODE_TIMEOUT` | Seconds to wait for the worker to encode a query | `60` |
 | `NOMOS_LOG_LEVEL` | Log level | `WARNING` |
+
+These are read from the process environment. They are not in the repository's
+`.env.example`, which lists the worker's and the pipeline's settings.
 
 A request carries a database password. On anything but localhost, serve HTTPS or
 put a TLS proxy in front.

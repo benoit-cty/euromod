@@ -1,139 +1,157 @@
-# EU Tax Legislation Database — Model, Full-Text Search & Vector Search
+# Legislation database — model, full-text search and vector search
 
-*Design document for the PostgreSQL legislation store backing the lazy, agent-populated RAG (see `10_retrieval-strategy-challenge.md`). Pilot countries: **FR, NL, LT, ES, IE, BE**; designed to extend to all 27 member states and to be reusable by other JRC services. Runnable prototype in [`db/`](db/) (schema, seed for all six countries, demo queries; the docker-compose lives at the repo root).*
+*The PostgreSQL legislation store behind the RAG. The source of truth is [`db/schema.sql`](db/schema.sql) with the numbered migrations in [`db/migrations/`](db/migrations/); this document explains the model. Why the corpus is filled on demand and not crawled up front is in [RAG_architecture_and_implementation.md](RAG_architecture_and_implementation.md) §2.1.*
 
 ---
 
-## 1. Scope and boundary decisions
+## 1. Scope and boundaries
 
-**In the database:** legislation only — instruments, their hierarchical units, dated consolidated versions, language texts, retrieval chunks, embeddings, and full fetch provenance.
+**In these tables:** legislation and the documents treated like it — instruments, their hierarchical units, dated versions, language texts, retrieval chunks, embeddings, and the provenance of every fetch.
 
-**Not in the database:** policy parameters. They live as JSON files outside the DB (git-versioned, per the Activity 1 format). The linkage is **by reference, one-directional**: the parameter JSON cites legal text through stable identifiers this DB guarantees —
+**Not in these tables:** policy parameters. They live in the `params` schema of the same database (`Nomoscope-agentic-workflow/pipeline/db/params_schema.sql`), as do the review queue and the decisions; evaluation data lives in `eval`, jobs in `ops`. The link is by reference, one way: a citation carries `jrc_database_id = chunks.id`, with character offsets into `unit_texts.content`.
 
-- `jrc_database_id` → a UUID of a `chunks` row (preferred), a `legal_unit_versions` row, or a `legal_units` row;
-- `legal_unit_ref` → a `rag://` URI resolved by the SQL function `resolve_rag_uri()`:
-  - `rag://chunk/{uuid}` — exact chunk,
-  - `rag://version/{uuid}` — a specific consolidated version,
-  - `rag://unit/{uuid}` — the unit's version in force today,
-  - `rag://unit/{uuid}@YYYY-MM-DD` — the version in force at a date.
+Two rules the database enforces:
 
-Two consequences the DB enforces:
+1. **Identifiers are permanent.** UUIDs are never reissued; a renumbered article is a new unit, not a mutated one.
+2. **No text without an origin.** `legal_unit_versions.fetch_snapshot_id` is `NOT NULL`.
 
-1. **Identifiers are permanent.** UUIDs are never reissued; a renumbered article is a *new* unit, not a mutated one.
-2. **Cited rows are never hard-deleted.** The optional `citation_registry` table records which external references (e.g. `euromod://FR/tin_fr/def_const/$tinsc_bareme`) cite which version/chunk; its plain foreign keys double as the retention lock, and it answers the impact question *"which parameters depend on this article?"* when a law changes. No parameter content is ever stored there.
+**In the schema but unused.** `resolve_rag_uri()` resolves `rag://chunk/{uuid}`, `rag://version/{uuid}`, `rag://unit/{uuid}` and `rag://unit/{uuid}@YYYY-MM-DD`, and `citation_registry` was meant to record which parameters cite which version. No code writes `citation_registry` and no code produces a `rag://` URI: citations travel as chunk UUIDs. Both are kept as the documented contract with the parameter JSON format (migration 0007 says so); "which parameters depend on this article" is answered today from the `params` schema's proposal references.
 
 ## 2. Entity model
 
 ```
 jurisdictions ──< sources ──< fetch_runs ──< fetch_snapshots     (append-only provenance)
-      │                                            │
+   (parent_id)                                     │
       └──< instruments ──< legal_units ──< legal_unit_versions ──< unit_texts ──< chunks ──< embeddings
-                │            (ltree tree)    (daterange validity)   (per language)            (chunk × model)
-                └──< instrument_relations   (amends/repeals — metadata only)
+            (source_trust_class)  (ltree tree)  (daterange validity)  (per language)        (chunk × model)
+                └──< instrument_relations   (amends, repeals, implements, codifies, …; to an instrument or a unit)
 
-citation_registry   (external parameter refs → version/chunk UUIDs, reference only)
 lang_fts_config     (language → text-search configuration)
-embedding_models    (model registry for the contractual multi-model comparison)
+embedding_models    (model registry)
+schema_migrations   (which numbered migrations this database has)
+citation_registry   (unused, see §1)
 ```
 
 The three-level split is the core idea:
 
 | Level | Table | Answers | Identity rule |
 |---|---|---|---|
-| Structure | `legal_units` | "Article 197 CGI" as a timeless slot | Never mutated; renumbering = new row + `instrument_relations` lineage |
-| Time | `legal_unit_versions` | "what did it say between 2024-01-01 and 2025-01-01?" | `daterange` validity; **GiST exclusion constraint** forbids overlapping consolidations of one unit |
-| Language | `unit_texts` | "…in French / Dutch / machine-translated English?" | One row per version × language × authenticity; `source_lang` records which original-language row a translation was rendered from |
+| Structure | `legal_units` | "Article 197 CGI" as a timeless slot | Never mutated; renumbering = new row |
+| Time | `legal_unit_versions` | "what did it say between 2024-01-01 and 2025-01-01?" | `daterange` validity; a **GiST exclusion constraint** (`legal_unit_versions_no_overlap`) forbids overlapping versions of one unit |
+| Language | `unit_texts` | "…in French / Dutch / machine-translated English?" | One row per version × language × authenticity; `source_lang` records the language a translation was rendered from |
 
-Point-in-time queries are a filter, not archaeology: `WHERE validity @> :as_of::date`. The exclusion constraint is the load-bearing integrity rule — a fetch skill *physically cannot* insert two contradictory consolidations for the same date; superseding a version means shrinking the old row's range in the same transaction (version *text* is immutable, only the range closes).
+Point-in-time is a filter: `WHERE validity @> :as_of::date`. The exclusion constraint is the load-bearing integrity rule: two contradictory versions for the same date cannot be inserted; superseding a version means shrinking the old row's range in the same transaction (the loader's `_chain_versions`). `version_status` is one of `in_force`, `repealed`, `not_yet_in_force`, `suspended`, `unknown`.
 
-### 2.1 How each pilot country's reality is absorbed
+### 2.1 Jurisdictions and regions
+
+`jurisdictions.parent_id` makes a region a child of its country: Spain's autonomous communities are `ES-AR`, `ES-CN`, … under `ES` (migration 0002, ADR 0003). `jurisdiction_tree(code)` returns a country with its children. Evidence retrieval passes an explicit scope — `[country]` for a national parameter, `[country, region]` for a regional one — never the whole tree.
+
+### 2.2 Instruments and their trust class
+
+`instruments.instrument_type` is a free per-country vocabulary (`code`, `loi`, `wet`, `act`, `statutory_instrument`, `ley`, `istatymas`, `collective_agreement`, `country_report`, …). What a text may be used for is a separate column, `source_trust_class` (migration 0001, ADR 0001):
+
+| Class | What | Use |
+|---|---|---|
+| `evidence` | Legislation, statute-level acts, collective agreements (ADR 0006) | Citable |
+| `guidance` | Circulars, doctrine | Citable, shown as guidance on every proposal |
+| `context` | EUROMOD Country Reports | Never citable; excluded from evidence retrieval |
+
+Retrieval filters on the class, never on an `instrument_type` string. The norm level of an instrument (statute, government regulation, ministerial order, …) and its maker are in `instruments.metadata` (ADR 0007).
+
+### 2.3 Relations
+
+`instrument_relations` links an instrument to another instrument (`to_instrument_id`), to one provision (`to_unit_id`) or, when the target is not held, to its text (`to_ref_text`). `relation_type` is one of `amends`, `repeals`, `inserts`, `renumbers`, `corrects`, `codifies`, `implements`, `cites`; `effective_date` is the day the relation takes effect. Uses today (Ireland; the other parsers emit none yet):
+
+- `implements`: a statutory instrument to the section it is made under. Retrieval follows it down from a retrieved parent provision.
+- `codifies`: a Revised Act to the Act it restates.
+- `repeals` / `amends` / `inserts` from the eISB Legislation Directory. `core/status.py` applies a dated repeal by closing the versions still running; an amendment puts the amending text in view. Nothing is closed by a relation without a date.
+
+Point-in-time answers still come from validity ranges, not from walking relations.
+
+### 2.4 How each country's reality is absorbed
 
 | Country | Peculiarity | Where it lands |
 |---|---|---|
-| FR | LEGI consolidations with native as-of dates, `LEGIARTI…` version ids, ELI | `source_version_id`, `eli`/`eli_version`, `supports_point_in_time` on the source |
-| NL | No ELI; BWB/Juriconnect identifiers; artikel/lid structure | `national_id` (nothing assumes ELI exists), free `unit_type` vocabulary |
-| LT | Lithuanian has no built-in PostgreSQL stemmer | `lang_fts_config` maps `lt` → `simple`-based config; hunspell upgrade path, zero schema change |
-| ES | Regional dimension (comunidades autónomas) may matter later | `jurisdictions.parent_id` self-reference: `ES-CT` becomes a child of `ES` — rows, not DDL |
-| IE | Common-law drafting (Acts/sections, SIs); English + Irish | Free `unit_type` vocabulary; `official_langs {en,ga}` |
-| BE | Texts **authentic in several languages simultaneously** (fr + nl, some de) | `unit_texts.authenticity`: a version may carry *multiple* `authentic` rows — no "one original language" assumption anywhere |
+| FR | LEGI consolidations with native dates, `LEGIARTI…` version ids, ELI; KALI collective agreements | `source_version_id`, `eli`, two sources (`FR-LEGI`, `FR-KALI`) |
+| NL | No ELI; BWB identifiers; two time axes (validity and knowledge) | `national_id` (nothing assumes ELI exists); the adapter picks the current-knowledge version |
+| LT | No built-in PostgreSQL stemmer | `lang_fts_config` maps `lt` to a `simple`-based config |
+| ES | Autonomous communities | Child jurisdictions (§2.1) |
+| IE | Acts and sections, statutory instruments; acts as enacted | Free `unit_type` vocabulary; relations (§2.3) |
+| EE, FI, IT | Estonian has no stemmer; Finnish statutes are authentic in Swedish too | `fts_et` (`simple`), `fts_fi`, `fts_sv`, `fts_it` (migration 0011) |
+| BE (seed row only) | Texts authentic in several languages at once | `unit_texts.authenticity`: a version may carry several `authentic` rows |
 
-Hierarchy depth varies wildly (code→livre→titre→chapitre→article→alinéa vs act→part→section). `legal_units` therefore uses a self-referencing `parent_id` plus an `ltree path` (`liv_1.art_197`) — any depth, zero fixed columns, indexed subtree queries ("everything under Chapter X").
+Hierarchy depth varies (code → livre → titre → chapitre → article vs act → part → section). `legal_units` uses a self-referencing `parent_id` plus an `ltree path` (`liv_1.art_197`): any depth, no fixed columns, indexed subtree queries. `is_container` marks headings that carry no text.
 
-### 2.2 Provenance — the lazy cache made trustworthy
+### 2.5 Provenance
 
-Every `legal_unit_versions.fetch_snapshot_id` is `NOT NULL`: **no legal text exists in the corpus without a provable origin** (URL, HTTP status, retrieval timestamp, sha256, raw payload inline or an object-store ref for large PDFs). Snapshots are append-only and deduplicated by content hash. `fetch_runs.frozen_label` (e.g. `eval-2026-09`) marks the snapshot set an evaluation ran against — the reproducibility mechanism promised in the retrieval-strategy doc.
+Every fetch is a `fetch_runs` row (`trigger`: `cache_miss`, `refresh`, `bulk_seed`, `eval_freeze`, `manual`) with its `fetch_snapshots`: URL, HTTP status, retrieval time, sha256, and the raw payload inline (`raw_content`) or an object-store reference (`storage_ref`; no deployment uses one yet). Snapshots are append-only and deduplicated by content hash. `fetch_snapshots.metadata.source_ref` stores the reference the snapshot was fetched for, which is what lets `cli reparse` replay an archive after a parser change.
 
-### 2.3 Original-language + English side by side
+`fetch_runs.frozen_label` exists to mark the snapshot set an evaluation ran against. The evaluation does not use it: it freezes its case list in `eval.run_cases`.
 
-Every consolidated version (`legal_unit_versions` row) can carry **any number of `unit_texts` rows**, one per `(lang, authenticity)` pair — this is how the original-country-language text and its English rendering coexist without ever overwriting each other:
+### 2.6 Original language and English side by side
 
-- `lang` — the language *of this row's content* (`'fr'`, `'nl'`, `'en'`, …), FK to `lang_fts_config`.
-- `authenticity` — `'authentic'` (this row *is* the original legal text), `'official_translation'` (a government/EU-published translation), or `'machine_translation'` (pipeline-generated, e.g. EN for retrieval).
-- `source_lang` — **the language this row was translated from**; `NULL` on `authentic` rows (they have no source, they *are* the source), required and different from `lang` on every translation row. This is the explicit "source language" column: no self-join needed to know that an `en`/`machine_translation` row came from `fr`.
-- `translation_of` — optional FK to the actual source `unit_texts` row *when it lives in this DB*; a trigger (`unit_texts_check_source_lang`) enforces that `source_lang` matches that row's `lang` whenever `translation_of` is set. It can be `NULL` while `source_lang` is still populated (e.g. an official EN translation fetched from a source whose original-language text isn't cached here yet).
-- `mt_engine` — set only for `machine_translation` rows (which engine/version produced it), enabling later re-translation/staleness detection alongside `content_hash`.
+A version can carry any number of `unit_texts` rows, one per `(lang, authenticity)`:
 
-So for a given article: one row `lang='fr', authenticity='authentic', source_lang=NULL` and one row `lang='en', authenticity='machine_translation', source_lang='fr', translation_of=<the fr row>` — both queryable independently (`WHERE lang = 'fr'` for lexical/semantic search in the country's own language, `WHERE lang = 'en'` for the English-only or cross-country view), and `chunks`/`embeddings` are built per `unit_text_id`, so both language variants get their own retrieval chunks and vectors (§4). Belgium's dual-authentic case (`fr` + `nl`, both `authenticity='authentic'`, both `source_lang=NULL`) shows the model doesn't assume a single "original" language either.
+- `lang`: the language of this row's content, a key of `lang_fts_config`.
+- `authenticity`: `authentic` (the original legal text), `official_translation`, or `machine_translation` (produced by a `translate` job, for retrieval and display).
+- `source_lang`: the language this row was translated from; `NULL` on `authentic` rows, required on every translation.
+- `translation_of`: the source `unit_texts` row when it is in this database; a trigger (`unit_texts_check_source_lang`) checks that `source_lang` matches it.
+- `mt_engine` says which model produced a machine translation, and `metadata.source_content_hash` (migration 0006) which state of the source it translates, so a changed original is re-translated.
 
-### 2.4 JSONB discipline
+`chunks` and `embeddings` are built per `unit_text_id`, so each language variant has its own chunks and vectors. A proposal's `supporting_extract` is checked against the authentic text.
 
-Same rule as the parameter schema (`Param_Schema/08`, §5.1): typed columns for anything filtered, joined, integrity-constrained, or part of the retrieval contract (`validity`, `lang`, `authenticity`, `source_lang`, identifiers, provenance FK). `metadata jsonb DEFAULT '{}'` on every entity for country idiosyncrasies nobody queries relationally yet (Juriconnect sub-addressing, LEGI `etat` codes, Justel page refs). Promotion path: when a JSONB field shows up in a third country's skill, it graduates to a real column in a migration.
+### 2.7 JSONB discipline
+
+Typed columns for anything filtered, joined, constrained, or part of the retrieval contract (`validity`, `lang`, `authenticity`, `source_trust_class`, identifiers, the provenance key). `metadata jsonb` on every entity for what one country needs and nobody queries relationally yet. A field that shows up in a third country's adapter becomes a column in a migration.
 
 ## 3. Full-text search
 
-- **One GIN index serves all languages.** Each text/chunk row stores its own `search_config regconfig`; the `tsv` column is `GENERATED` from it (the two-argument `to_tsvector(regconfig, text)` is immutable, so this is legal). Queries pass the config for the *query* language: `tsv @@ websearch_to_tsquery('fts_fr', :q)`.
-- **Custom configs with `unaccent`** (`fts_fr`, `fts_nl`, `fts_es`, `fts_de`, `fts_en`) so user-typed queries survive missing diacritics ("superieure" finds "supérieure").
-- **Lithuanian & Irish**: no built-in stemmer → `fts_lt`/`fts_ga` start from `simple` + unaccent (exact-form matching; acceptable for statute language, which repeats terms verbatim). Upgrade = attach a hunspell dictionary (`lt_LT`, `ga_IE`) to the config and update the `lang_fts_config` row — zero schema change.
-- **Weighted chunks**: `context_header` ("Code général des impôts > Art. 197 (vig. 2024-01-01)") at weight A, body at B — "article 197 impôt" hits the header hard, which is right for legal lookup. Ranking via length-normalized `ts_rank_cd(tsv, q, 32)`.
-- **`pg_trgm`** GIN indexes on `legal_units.citation`, `instruments.national_id`, `instruments.title_search` power the **citation fast path**: tolerant matching of "CGI art 197", "art. 197 CGI", "TCA 1997 s.15", "LEGIARTI000038836775".
-- Cross-lingual *lexical* search is deliberately not attempted: an EN query searches machine-translated EN chunks lexically; original-language semantics is the vector leg's job.
+- **One GIN index serves all languages.** Each text and chunk row stores its own `search_config regconfig`; the `tsv` column is `GENERATED` from it. Queries pass the config of the query language.
+- **Configs with `unaccent`:** `fts_fr`, `fts_nl`, `fts_es`, `fts_de`, `fts_en`, `fts_fi`, `fts_sv`, `fts_it` on the built-in stemmers; `fts_lt`, `fts_ga`, `fts_et` on `simple` (exact-form matching, acceptable for statute language). Upgrading one means attaching a hunspell dictionary and updating its `lang_fts_config` row.
+- **Weighted chunks:** `context_header` ("Code général des impôts > Art. 197 (vig. 2024-01-01)") at weight A, body at B.
+- **OR of terms.** A framed query is long and often bilingual, and `websearch_to_tsquery` ANDs every term. `fts_or_query()` ORs the distinct words and lets `ts_rank_cd` surface the chunks matching most of them.
+- **`pg_trgm`** GIN indexes on `legal_units.citation`, `instruments.national_id` and `instruments.title_search` serve tolerant citation lookup ("CGI art 197", "TCA 1997 s.15", "LEGIARTI000038836775").
+- Cross-lingual lexical search is not attempted: an English query matches machine-translated English chunks lexically; the original language is the vector leg's job.
 
-## 4. Embeddings & vector search
+## 4. Embeddings and vector search
 
-**Model registry, not a hardcoded model.** `embeddings` is keyed `(chunk_id, model_id)` with one **partial HNSW index per model** (`m=16, ef_construction=200`, `halfvec_cosine_ops`). The contract requires comparing models; N models sit side by side with identical query shapes, and dropping one is a `DELETE`. Stored dimension is fixed at **1024 `halfvec`** (fp16 — half the storage, negligible recall loss); API models with bigger native dims are Matryoshka-truncated to 1024 for fair comparison (`native_dim` vs `stored_dim` recorded).
+- **A model registry.** `embeddings` is keyed `(chunk_id, model_id)`. The list of models is `nomotheca_ingest/core/embedding_models.py` (1 = BGE-M3, the default; 2 = Qwen3-Embedding-0.6B; 5 = Arctic-Embed-L v2; …; 99 is the in-SQL placeholder of the demo corpus), mirrored in the `embedding_models` table.
+- **One column, one index per model.** Every vector is a `halfvec(1024)`: a model with a larger native dimension is Matryoshka-truncated, a smaller one zero-padded. Each model has its own partial HNSW index (`halfvec_cosine_ops`; migration 0005 creates one for every registered model).
+- **A query is encoded by the model that embedded the corpus**, with that model's query prompt.
+- **What is embedded:** `context_header + "\n" + content`, for the original-language chunks and for the machine-translated English ones.
+- **Freshness.** The FTS `tsv` is a generated column, so a fetched row is searchable by keyword at once; vectors follow with an `embed` job, which embeds exactly the chunks lacking a vector for the model. `embeddings.input_hash` detects stale vectors.
 
-**Default model: BGE-M3** (open weights, MIT, 1024-dim, 8k context, 100+ languages).
+## 5. Retrieval
 
-- *Data residency*: self-hostable on JRC hardware while the endpoint policy question (kick-off Q9/Q10) is unresolved — no legal text leaves JRC.
-- *Language coverage* includes Lithuanian and reasonable Irish — exactly the languages where the lexical leg is weakest.
-- *8k context* fits whole articles as single chunks, aligned with unit-based chunking.
-- Comparison set for the Activity 5 report (rows in `embedding_models`, no DDL): `multilingual-e5-large`, `jina-embeddings-v3` (license check needed), `text-embedding-3-large@1024` if API access is permitted.
+Hybrid search is one SQL function, `search_chunks()` (migration 0004), called by the workflow (`retrieval.hybrid_search`), the evaluation, the review application, the RAG chat and the MCP server:
 
-**What gets embedded:** `context_header + "\n" + content`, for **original-language chunks** (strategy (b) of `02_activity2`) *and* for the MT-EN chunks (strategy (a)) — both exist as ordinary rows, so the (a)-vs-(b) comparison the contract asks for is a `WHERE lang` filter at query time, not a second pipeline.
+1. `live_version`: the version in force at `p_as_of`, one per unit, within the jurisdiction scope and languages asked for, excluding the `context` class unless `p_include_context`.
+2. The FTS leg (top `p_candidates`, default 50) and the vector leg (same) over those candidates. The vector leg ranks inside a window function over the filtered set, never by `ORDER BY embedding <=> q` beside filters, which would walk the HNSW index over the whole corpus and filter afterwards.
+3. Fusion by Reciprocal Rank Fusion (k = 60), with a guaranteed slot for the vector top 3. `p_fts_weight` (migration 0012, default 1.0) scales the keyword term: the workflow passes 0.5, a person typing exact words in the review application or through the MCP server keeps 1.0.
 
-**Freshness:** embedding can be asynchronous, because the FTS `tsv` is a generated column — **the lexical leg is searchable the instant a fetched row lands; it never lags the cache.** `embeddings.input_hash` detects stale vectors after re-fetches.
+`p_qvec NULL` gives FTS only; `p_use_fts false` gives vector only.
 
-## 5. Retrieval pipeline
+Around that function the workflow adds its own legs (the article named by last year's citation, cross-references, delegated instruments, the figure EUROMOD holds); see `Nomoscope-agentic-workflow/CLAUDE.md`. On a miss, the scout looks for the act on the official portal and submits an `ingest` job; the worker ingests and embeds it, and retrieval runs again.
 
-Order (from `10_retrieval-strategy-challenge.md` §2C, embeddings now included):
+## 6. Adding a country
 
-1. **Citation fast path** (the majority case — parameter updates start from last year's citation): trgm-resolve instrument/unit, then `WHERE legal_unit_id = :u AND validity @> :as_of`. One indexed lookup, no ranking.
-2. **Hybrid search**: one SQL statement — a CTE filters candidates by `as_of` + jurisdiction + language *first*, then FTS top-50 and vector top-50 run over that set and merge by **Reciprocal Rank Fusion (k=60)**. Full runnable version: `db/demo_queries.sql` §(f). (Joining the candidate set into the HNSW scan trades index purity for as-of correctness; with pgvector ≥ 0.8 iterative scans this is fine at pilot scale — flagged as a tuning point for corpus growth.)
-3. **Miss → agentic fetch**: the country skill fetches, archives snapshot → version → texts → chunks, and the query re-runs. First-query latency is the accepted cost of the lazy design.
+Rows, not DDL: one `jurisdictions` row, one or two `sources` rows, possibly a `lang_fts_config` row with its text-search configuration, in a numbered migration (0011 added Estonia, Finland and Italy) and in `seed.sql`. Then the adapter ([12_ingestion-architecture.md](12_ingestion-architecture.md), the `add-country` skill). Nothing in the schema assumes ELI exists, one original language, or a particular hierarchy.
 
-## 6. Extensibility — the 7th country
+## 7. Schema changes and the demo corpus
 
-Adding a member state costs **rows, not DDL**: one `jurisdictions` row, 1–2 `sources` rows, possibly one `lang_fts_config` row (worst case a `CREATE TEXT SEARCH CONFIGURATION`), plus the fetch skill itself. Nothing in the schema assumes ELI exists (NL), one original language (BE), or any particular hierarchy shape (IE vs FR). Regional layers arrive as child jurisdictions. This is the same extension model as the country-skill architecture: the adapter cost lives in the skill, the schema is invariant.
-
-## 7. Running the prototype
+- A fresh volume gets `schema.sql` and `seed.sql` (reference rows only: jurisdictions, sources, languages, the model registry) and starts with every migration recorded in `schema_migrations`.
+- An existing database is brought up to date by `make upgrade` (run by `make up*`), which applies the migrations not yet recorded. A schema change is a new numbered migration, with the same change made in `schema.sql`.
+- The small demo corpus is opt-in: `db/demo.sql`, then `db/demo_queries.sql` (point-in-time on two versions of CGI art. 197, citation lookup, French FTS, Belgium's two authentic texts, vector top-k, hybrid RRF, `rag://` resolution, the provenance chain, ltree subtrees, and a commented insert that must fail on the no-overlap constraint). Its vectors use the placeholder model 99.
 
 ```bash
-# from the repo root (docker-compose.yml lives there — it also runs pgAdmin and Phoenix)
-docker compose up -d        # PostgreSQL 17 + pgvector on host port 5434; schema + seed auto-applied
-docker exec -i nomotheca-legislation-db psql -U jrc -d legislation < Nomotheca-RAG/db/demo_queries.sql
-docker compose down -v      # full reset
+# from the repo root
+make up-cpu                                  # or up-gpu
+podman exec -i nomotheca-legislation-db psql -U jrc -d legislation < Nomotheca-RAG/db/demo.sql
+podman exec -i nomotheca-legislation-db psql -U jrc -d legislation < Nomotheca-RAG/db/demo_queries.sql
 ```
 
-(Windows note: run from WSL2 where Docker is installed; the repo path is reachable under `/mnt/c/Users/Ben/Documents/Euromod/Benoit/Nomotheca-RAG/db`.)
+## 8. Open points
 
-The demo queries prove, against seeded data for all six countries: (a) point-in-time on the two dated versions of CGI art. 197 (thresholds match `Param_Schema/parameter_sample.jsonc`); (b) trgm citation fast path; (c) stemmed+unaccented French FTS; (d) Belgium's dual authentic texts; (e) vector top-k; (f) hybrid RRF; (g) `rag://` resolution; (h) parameter impact analysis via `citation_registry`; (i) full provenance chain with frozen labels; (j) ltree subtree queries; (k) a commented insert that must fail on the no-overlap exclusion constraint.
-
-Seeded vectors use a deterministic placeholder model (`model_id 99`) so vector queries run without an embedding service; real embeddings go under `model_id 1` (bge-m3).
-
-## 8. Open points for JRC review
-
-1. Confirm the `rag://` URI scheme and `chunks.id` as the preferred `jrc_database_id` target (vs unit-version level).
-2. `citation_registry` write path: does the parameter pipeline register citations at proposal time or at acceptance time?
-3. Object storage for large PDF snapshots (`storage_ref`) — which store on JRC infra?
-4. Hunspell dictionaries for `lt`/`ga`: worth installing in the pilot image, or defer until retrieval KPIs demand it?
-5. Embedding endpoint policy (kick-off Q9/Q10) — gates whether the API models join the comparison set.
+1. Object storage for large PDF snapshots (`storage_ref`): unused; every snapshot is inline.
+2. Hunspell dictionaries for `lt`, `ga`, `et`: not installed; the vector leg carries those languages.
+3. `citation_registry` and `rag://`: keep as a contract or drop (§1).

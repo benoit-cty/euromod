@@ -1,6 +1,6 @@
-# Harvesting Legislation — Source Strategy (LT pilot)
+# Lithuania — legislation sources
 
-*Companion to [`11_database-model.md`](11_database-model.md) and [`France_sources_analysis.md`](France_sources_analysis.md) (the FR pattern this transposes). Question: where does the LT fetch skill get legal text from? All findings below were verified hands-on on 2026-08-04 against the live APIs.*
+*Companion to [`11_database-model.md`](11_database-model.md) and [`France_sources_analysis.md`](France_sources_analysis.md) (the FR pattern this transposes). Sections 1 to 5 are the source study of 4 August 2026, verified against the live APIs; section 6 says what the adapter does today.*
 
 ---
 
@@ -31,7 +31,7 @@ Two identifier systems coexist: the **e-tar document id** (`dokumento_id`, e.g. 
 
 ### A. e-tar.lt portal (HTML) ✘ blocked
 
-The official portal (`www.e-tar.lt/portal/lt/legalAct/{id}` and `.../asr` for the current consolidation) **403s every plain HTTP client** — verified independently by the Triangulator project (July 2026: all 14 e-tar URLs in the LT country report failed with 403; see `08 - EUROMOD Triangulator/legislation/LT/PENDING.md` (on the `archive/triangulator` branch)) and reconfirmed by probing. Browser-impersonation (curl_cffi) works but is exactly the fragile scraping the archive-first design avoids. **Use e-tar.lt URLs only as the canonical citation recorded in provenance, never as the fetch source.**
+The official portal (`www.e-tar.lt/portal/lt/legalAct/{id}` and `.../asr` for the current consolidation) **403s every plain HTTP client** — all 14 e-tar URLs in the LT Country Report failed with 403 in July 2026 (the earlier Triangulator work, kept on the `archive/triangulator` branch), reconfirmed by probing. Browser-impersonation (curl_cffi) works but is exactly the fragile scraping the archive-first design avoids. **Use e-tar.lt URLs only as the canonical citation recorded in provenance, never as the fetch source.**
 
 ### B. **data.gov.lt Spinta open-data API** ✔ the fetch source
 
@@ -104,34 +104,24 @@ Unlike FR (where resolve and fetch needed different sources), LT's single API se
 1. For each of the six anchor acts: fetch the `Dokumentas` row (instrument skeleton: title, official no., dates, canonical URL).
 2. List its `Suvestine` versions; keep those overlapping the EUROMOD window (validity end ≥ 2022-01-01) — ~10 per act instead of all 82.
 3. Fetch each kept consolidation, split per article, load with proper `daterange` (the loader's supersession logic closes nothing here — TAR ranges arrive already closed and contiguous).
-4. Chunk per article with breadcrumb header (`{act title} > {N straipsnis} (vig. {date})`); machine-translate to EN via the existing `translate run` worker (LT is already in `LANG_NAMES`); embed with BGE-M3 (Lithuanian is in its coverage — this is the multilingual test case the project wanted).
+4. Chunk per article with breadcrumb header (`{act title} > {N straipsnis} (vig. {date})`); machine-translate to EN with a `translate` job; embed with BGE-M3 through an `embed` job (Lithuanian is in its coverage — this is the multilingual test case the project wanted).
 
 Scale check: 6 acts × ~10 consolidations ≈ 60 requests of 100–300 KB — trivial; the API is a state open-data platform designed for bulk consumption, no politeness concerns beyond the client's existing single-flight behaviour.
 
+The commands, from `Nomotheca-RAG/ingest` (embedding and translation are worker jobs, not hand-run commands):
+
 ```sh
-cd Nomotheca-RAG/ingest/src/
-
-# Ingest the Country Report
-uv run python -m nomotheca_ingest.cli country-report lt "../../Nomotheca-RAG/country_reports/Y16/LT_Y16.md"  -d postgresql://jrc:jrc@localhost:5434/legislation
-
-# Ingest the legislation (fast)
 export EUROMOD_DATABASE_URL=postgresql://jrc:jrc@localhost:5434/legislation
+uv run python -m nomotheca_ingest.cli country-report lt ../country_reports/Y16/LT_Y16.md
 for id in TAR.C677663D2202 TAR.0F9036415DBD TAR.068516AF734B TAR.1DEDD43B92AE TAR.3EEE59417F13 TAR.FDF42614DE52; do
-  echo "=== $id ==="
-  uv run python -m nomotheca_ingest.cli instrument lt "$id" 2>&1 | tail -3
+  uv run python -m nomotheca_ingest.cli instrument lt "$id"
 done
-# Compute embeddings (~ 40 minutes on my laptop for 1 000 units)
-uv run --extra embeddings python -m nomotheca_ingest.cli embeddings build --model-path models/bge-m3-openvino --backend openvino --model-id 1 --batch-size 16 --progress-json --database-url postgresql://jrc:jrc@localhost:5434/legislation
-
-# Translate in english (more than 4 hours, probably because of API rate for azure/gpt5.6-luna)
-uv run python -m nomotheca_ingest.cli translate run \
-	--database-url postgresql://jrc:jrc@localhost:5434/legislation \
-	--model=azure_openai/gpt-5.6-luna
-
-# Ingest the Euromod parameters
-uv  run  nomoscope-workflow  ingest-params  ../../extracted_parameters/enriched/LT.enriched.json
-
+make -C ../.. embed translate            # the worker embeds, then translates to English
+cd ../../Nomoscope-agentic-workflow/pipeline
+uv run nomoscope-workflow ingest-params ../../extracted_parameters/enriched/LT.enriched.json
 ```
+
+The six anchor acts as first loaded (August 2026):
 
 | Act | National id | Units | Dated versions |
 |---|---|---|---|
@@ -153,17 +143,25 @@ Total: 203 units, 2 181 versions, ~2 900 chunks.
 
 ## 5. Open points
 
-1. `Suvestine` covers consolidations from ~2014 (TAR's creation). For parameters needing pre-2014 versions, the fallback is e-Seimas legacy pages (`www3.lrs.lt`) — not needed for the 2022-2025 EUROMOD window.
-2. Government *nutarimai* for MMA/BSI/SPB: same API, but the values are in short standalone resolutions rather than consolidated acts — decide whether to ingest them as one-version instruments or route them via `national_team_source`.
-3. English translations on e-Seimas: worth ingesting as `authenticity='official_translation'` where they exist and are dated? (Convenience for the UI; MT-EN remains the retrieval path.)
-4. Rate limits / ToS: CC BY 4.0, keyless. Confirm no burst limits on get.data.gov.lt before a full 6-act seed (the lt-eli-mcp client retries on 429, suggesting they exist).
+1. `Suvestine` covers consolidations from about 2014 (TAR's creation). For parameters needing older versions, the fallback is e-Seimas legacy pages (`www3.lrs.lt`); not needed for the 2022–2025 EUROMOD window.
+2. English translations on e-Seimas could be ingested as `authenticity='official_translation'` where they exist and are dated. Not done; machine translation is the retrieval path.
+3. The API has no published rate limit (CC BY 4.0, keyless). It intermittently answers HTTP 500 on large rows; the fetcher retries (below).
 
-## 6. Status (2026-08-04)
+## 6. As built
 
-All six anchor acts are ingested end-to-end (203 units, 2 181 dated versions across the 2022+ window): GPMĮ IX-1007, VSDĮ I-1336, LMSDĮ IX-110, IVĮ I-621, PSPĮ IX-1675, NSDĮ IX-1904. Header quirks found on the full sweep, all handled in `countries/lt/parser.py`:
+Adapter: `ingest/src/nomotheca_ingest/countries/lt/`, source `LT-TAR`. Ids accepted: `TAR.<12 hex>` and the 32-hex ids of acts registered since 2014.
 
-- Consolidation headers cite **amending** acts (`Nauja redakcija … Nr. XI-1772`) before the act's own number — the official number is taken from the enactment date line (`2003 m. liepos 1 d. Nr. IX-1675`), and for `KNOWN_ACTS` the curated number always wins so the Dokumentas and Suvestine phases reconcile to one instrument.
-- Some acts (IVĮ) open with a stray lone `LIETUVOS RESPUBLIKOS` line before the editorial notes — the title extractor collects all uppercase candidate blocks and prefers the one ending in `ĮSTATYMAS`.
-- The API intermittently returns HTTP 500 (HTML body) on large rows, more often under burst load — the fetcher retries with backoff (5 attempts) and raises a clear error instead of letting the HTML reach the JSON parser.
+- **Resolve and fetch** use the Spinta API as described in §3: the `Dokumentas` row for the instrument, the `Suvestine` rows overlapping the EUROMOD window for its dated versions.
+- **Never-amended acts.** TAR never consolidates an act that was never amended, so its `Suvestine` index is empty. The adapter then parses the `Dokumentas` row's own text as a `<id>/orig` version. The annual social-fund budget laws are the case.
+- **Acts without articles.** A Government resolution (nutarimas) or a ministerial order (įsakymas) has no `straipsnis`. It is split into its numbered points (`unit_type="punktas"`), cited «2024 m. rugpjūčio 28 d. nutarimas Nr. 709 1 punktas» and keyed by `dokumento_id`. This is where the year's MMA, BSI, VRP and MVPD are set, which closes the former open point on resolutions: they are ingested as acts, not routed through `national_team_source`.
+- **Header quirks**, all handled in `parser.py`:
+  - consolidation headers cite amending acts (`Nauja redakcija … Nr. XI-1772`) before the act's own number. The official number is taken from the enactment date line (`2003 m. liepos 1 d. Nr. IX-1675`), and for `KNOWN_ACTS` the curated number wins, so the Dokumentas and Suvestine phases reconcile to one instrument;
+  - some acts (IVĮ) open with a stray lone `LIETUVOS RESPUBLIKOS` line before the editorial notes. The title extractor collects all uppercase candidate blocks and prefers the one ending in `ĮSTATYMAS`.
+- **HTTP 500.** The API intermittently returns HTTP 500 with an HTML body on large rows, more often under burst load. The fetcher retries with backoff (5 attempts) and raises a clear error instead of letting the HTML reach the JSON parser.
+- **Canary.** `resolver.canary_facts`; `cli canary lt` checks it.
+- **Curation.** `Nomoscope-agentic-workflow/pipeline/curation/LT.curation.yaml` carries what the EUROMOD export lacks or gets wrong (units, `national_team` routing).
 
-Next: `country-report lt`, then `translate` + `embeddings` over the LT corpus.
+### History
+
+- 4 Aug 2026: the six anchor acts ingested end to end (203 units, 2 181 dated versions across the 2022+ window).
+- Until 8 Nov 2026 resolutions and orders loaded as empty `istatymas` shells, and every MMA-based LT parameter was "not found" although the resolution was "ingested". They have been split into points since.

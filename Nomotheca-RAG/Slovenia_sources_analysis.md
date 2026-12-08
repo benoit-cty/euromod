@@ -184,9 +184,9 @@ Still to find: the yearly PIT pravilniki for 2022–2025, the minimum-wage act a
 2. **Terms of use.** `pisrs.si/aktualno/pogoji-uporabe` is an SPA page; read it in a browser. ZASP art. 9 puts statutory texts outside copyright, but the portal's terms still govern automated access.
 3. **NPB history depth.** Confirm that PISRS keeps the *older* NPB files (e.g. the NPB in force in 2022–2024) downloadable, not only the latest. Check in a browser on ZAKO4697's NPB list.
 4. **Uradni list** page/PDF structure, probed once the EC CA is trusted.
-5. **Seed rows**: `jurisdictions` SI, `sources` `SI-PISRS` (+ `SI-UL` if Uradni list is used), `lang_fts_config` `sl`. There is no SI row in `fiscal_law_sources.md` yet.
+5. **Seed rows**: `jurisdictions` SI, `sources` `SI-PISRS` (+ `SI-UL` if Uradni list is used), `lang_fts_config` `sl`. None of these rows exists in `db/seed.sql` yet.
 6. **No SI EUROMOD export** in `extracted_parameters/enriched/`. Parameter routing (`national_team` values, `temporal_basis`) waits for it.
 
-## 6. Dev-box network notes (2026-11-27)
+## 6. Network notes for probing from the Commission network (27 Nov 2026)
 
 The EC proxy answers **407 to non-browser User-Agents** on some hosts, pisrs.si included; send a browser UA when probing from the EC network. That is a property of our network, not of PISRS. uradni-list.si presents a Fortinet-issued certificate here (§2 E), cause unknown. Re-check both from the worker's own network before writing the fetcher's politeness and retry rules.

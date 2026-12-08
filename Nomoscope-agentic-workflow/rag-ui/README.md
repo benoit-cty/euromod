@@ -13,7 +13,7 @@ by running `nomoscope-workflow chat`, a PydanticAI agent with four tools:
 | `search_legislation` | `retrieval.hybrid_search`: FTS + BGE-M3, version in force on the date, `context` class excluded, Spanish regions scoped as ADR 0003 |
 | `find_article` | `retrieval.locate_named_units`: a named act/article, looked up without ranking |
 | `read_article` | every chunk of the article a hit belongs to, plus its provenance |
-| `web_search` | Tavily, restricted to the country's official portals (`scout.COUNTRY_SOURCES`); ids found in result URLs are checked against the corpus |
+| `web_search` | the self-hosted SearXNG or Tavily, restricted to the country's official portals (`scout_sources.COUNTRY_SOURCES`); ids found in result URLs are checked against the corpus |
 
 Two guarantees carry over from the pipeline:
 
@@ -28,16 +28,18 @@ Two guarantees carry over from the pipeline:
 Conversations are rows too: every turn's job carries a `conversation_id` and the conversation
 so far, and **History** rebuilds a conversation from the caller's own `chat` jobs.
 
-The **Search** tab runs the review UI's Database-tab query directly, with no LLM. The job
+The **Search** tab runs the review UI's Legislation-page query directly, with no LLM. The job
 channel (`jobs.rs`) and the search SQL (`db/search.rs`) are the review UI's own files, compiled in
 with `#[path]`, so the two apps cannot drift.
 
 ## Run
 
-The stack and a worker must be up (`docker compose --profile gpu up -d` from the repo root;
-rebuild the worker image after pulling this change). The model picker offers what the worker
+The stack and a worker must be up (`make up-gpu` or `make up-cpu` from the repo root). `make rag-ui`
+builds and runs the app, after upgrading the database. The model picker offers what the worker
 publishes (`WORKER_MODELS`); `mock/…` runs a key-less, deterministic turn (one search, top
-passages quoted). Web search needs `TAVILY_API_KEY` on the worker.
+passages quoted). Web search needs a backend on the worker: `SEARXNG_URL` (the compose service
+`searxng`) or `TAVILY_API_KEY`. The ribbon's **LLM settings** dialog changes the models and
+endpoint addresses the worker uses, never a key.
 
 ```bash
 npm install
@@ -47,4 +49,4 @@ npm test                   # markdown rendering, message building, extract locat
 
 `WORKFLOW_DATABASE_URL` selects the database (default `postgresql://jrc:jrc@localhost:5434/legislation`).
 A database created before the `chat` job type existed is widened by `Nomergon-worker/db/ops_schema.sql`
-(applied at worker start; in a shared deployment the schema owner applies it once).
+(`make upgrade` applies it, and so does the worker at start; in a shared deployment the schema owner applies it once).

@@ -18,13 +18,9 @@ Create a new file under `.scratch/<feature-slug>/` (creating the directory if ne
 
 Read the file at the referenced path. The user will normally pass the path or the issue number directly.
 
-## Wayfinding operations
+## Other conventions in use
 
-Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
-
-- **Map**: `.scratch/<effort>/map.md` (the Notes / Decisions-so-far / Fog body).
-- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `Status:` line records `claimed`/`resolved`.
-- **Blocking**: a `Blocked by: NN, NN` line near the top. A ticket is unblocked when every file it lists is `resolved`.
-- **Frontier**: scan `.scratch/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
-- **Claim**: set `Status: claimed` and save before any work.
-- **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.
+- **Blocking**: a `Blocked by: NN, NN` line near the top. An issue is unblocked when every issue it lists is resolved.
+- **Resolving**: append the answer under an `## Answer` heading and set the `Status:` line to `resolved`.
+- **Reports**: a one-off analysis (a run review, a corpus survey) is a single `REPORT.md` or `README.md` in its own dated folder, with its data files beside it. Open items it leaves go into issue files, not into the report.
+- **Finished folders are deleted**, once their decisions are in an ADR, a README or CLAUDE.md. Git history keeps them. [docs/roadmap.md](../roadmap.md) §7 lists the folders still open.
