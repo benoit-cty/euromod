@@ -2,6 +2,7 @@
   import { SvelteSet } from 'svelte/reactivity';
   import Icon from '@shared/components/Icon.svelte';
   import { routingLabel, statusLabel, countryName } from '@shared/lib/labels.js';
+  import AcceptAllDialog from './AcceptAllDialog.svelte';
   import { batchGate, isRoutine, tickKey } from '../batch.js';
   import { navDelta, plainKey, stepIndex } from '../keynav.js';
 
@@ -77,6 +78,8 @@
   // screen count: a tick hidden by a filter or by another year is never
   // accepted unseen.
   const ticks = new SvelteSet();
+  // the ticked items waiting for the reviewer's confirmation; null = no dialog
+  let confirming = $state.raw(null);
 
   function tickGate(item) {
     if (item.id === unsavedId) return { ok: false, reason: 'it has corrections you have not saved yet' };
@@ -116,7 +119,7 @@
   // somewhere that owns its arrow keys (a filter dropdown, the detail panel's
   // fields, a scrollable evidence pane).
   function onkeydown(event) {
-    if (!plainKey(event)) return;
+    if (confirming || !plainKey(event)) return;
     if (!sectionEl || sectionEl.offsetParent === null) return;
     const active = document.activeElement;
     if (active && active !== document.body) {
@@ -193,7 +196,7 @@
         class="primary"
         disabled={!ticked.length || batch != null}
         title="Accepts each checked proposal as it is, under your name"
-        onclick={() => onacceptall(ticked)}
+        onclick={() => (confirming = ticked)}
       >
         {#if batch}
           <span class="spinner"></span> Accepting {batch.done + 1} of {batch.total}…
@@ -278,6 +281,8 @@
     </label>
   </div>
 </section>
+
+<AcceptAllDialog bind:items={confirming} onconfirm={onacceptall} />
 
 <style>
   .queue {
