@@ -36,6 +36,16 @@ ES_URL_SOURCE = UrlSource(
 )
 
 
+#: The act id in the URL of an archived BOE payload: the consolidated API
+#: (…/legislacion-consolidada/id/<id>), its /buscar/xml.php?id=<id> form and the
+#: daily gazette's /diario_boe/xml.php?id=<id>. The /buscar/act.php HTML view
+#: is not a payload the parser reads.
+_SNAPSHOT_ID = re.compile(
+    r"/(?:datosabiertos/api/legislacion-consolidada/id/|buscar/xml\.php\?id=|diario_boe/xml\.php\?id=)"
+    r"(?P<id>[A-Z]{2,4}-[A-Za-z]-\d{4}-\d+)\b"
+)
+
+
 class EsAdapter(BaseAdapter):
     """Spain implementation of the country adapter protocol."""
 
@@ -80,6 +90,25 @@ class EsAdapter(BaseAdapter):
         consolidation index must be walked).
         """
         return []
+
+    def source_ref_from_url(self, url: str, source_code: str) -> SourceRef | None:
+        """Rebuild the SourceRef an archived BOE payload was fetched for.
+
+        Every BOE payload URL carries the act id, so `reparse` replays the
+        1 531 Spanish snapshots archived before refs were stored with them
+        (16 Nov 2026) without the network — BOE's repeal dates reached the
+        versions that way (`consolidated._whole_act_repeal`). A regional act
+        files under its community from its own metadata, so the ref keeps ES.
+        """
+        match = _SNAPSHOT_ID.search(url)
+        if not match:
+            return None
+        return SourceRef(
+            jurisdiction=self.jurisdiction,
+            source_code=source_code,
+            source_id=match.group("id"),
+            source_type="instrument",
+        )
 
     def canary_facts(self) -> list[CanaryFact]:
         """Return Spanish freshness canaries for supported fiscal years."""

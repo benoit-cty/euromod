@@ -7,8 +7,18 @@ from dataclasses import dataclass, field
 from datetime import date
 from uuid import UUID
 
+from nomotheca_ingest.core import status as legal_status
 from nomotheca_ingest.core.db import connect, fetch_run
-from nomotheca_ingest.core.ir import CitationRef, IngestMode, ParsedDoc, Snapshot, SourceRef, Trigger, WorkItem
+from nomotheca_ingest.core.ir import (
+    CitationRef,
+    IngestMode,
+    InstrumentRelationIR,
+    ParsedDoc,
+    Snapshot,
+    SourceRef,
+    Trigger,
+    WorkItem,
+)
 from nomotheca_ingest.core.loader import LegislationLoader, LoadStats
 from nomotheca_ingest.core.reparse import ReparseStats, reload
 from nomotheca_ingest.core.snapshots import SnapshotClient
@@ -23,6 +33,8 @@ class PipelineResult:
     queued: list[WorkItem] = field(default_factory=list)
     loaded: list[LoadStats] = field(default_factory=list)
     run_id: UUID | None = None
+    #: What the country's register said about the loaded acts (`core.status`), or why it could not be read.
+    status: dict = field(default_factory=dict)
 
 
 @dataclass(slots=True, frozen=True)
@@ -139,12 +151,91 @@ def run_database_ingest(
                 max_items=max_items,
                 on_fetch=on_fetch,
             )
+            status_relations, loaded_ids = _status_relations(jurisdiction_code, result, http)
         result.run_id = run.id
         with connect(database_url) as conn:
             loader = LegislationLoader(conn)
             result.loaded = [loader.load(doc) for doc in result.parsed]
+            if status_relations:
+                stats = legal_status.apply_status(conn, jurisdiction_code, status_relations, only=loaded_ids)
+                result.status = {**result.status, **stats.as_dict()}
         run.stats = _result_stats(result, trigger)
     return result
+
+
+def _status_relations(
+    jurisdiction: str, result: PipelineResult, http: SnapshotClient
+) -> tuple[list[InstrumentRelationIR], set[str]]:
+    """The register's relations for the acts an ingest just parsed, best effort.
+
+    An ingest of an Irish S.I. reads its Legislation Directory page too, so a
+    revoked S.I. is closed by date as it arrives (`core.status`). A page that
+    cannot be read leaves the ingest as it was and says so in `result.status`.
+    """
+    ids = {inst.national_id for doc in result.parsed for inst in doc.instruments if inst.national_id}
+    adapter = get_adapter(jurisdiction)
+    relations: list[InstrumentRelationIR] = []
+    for ref in adapter.status_refs(sorted(ids)):
+        try:
+            snapshot = adapter.fetch(ref, http)
+            relations += adapter.parse(snapshot.raw_content, ref, snapshot).relations
+        except Exception as exc:  # the act is ingested either way
+            result.status["error"] = f"{ref.source_id}: {exc}"
+    return relations, ids
+
+
+def run_status_check(
+    jurisdiction: str,
+    database_url: str,
+    *,
+    national_ids: list[str] | None = None,
+    ingest_missing: bool = True,
+    trigger: Trigger = Trigger.MANUAL,
+) -> legal_status.StatusStats:
+    """Read the register's pages for held acts (all of the country's, or `national_ids`) and apply them.
+
+    With `ingest_missing`, a repealing instrument the register names without a
+    date is ingested first, so its commencement can date the repeal.
+    """
+    code = jurisdiction.upper()
+    adapter = get_adapter(code)
+    with connect(database_url) as conn:
+        ids = national_ids or [
+            row[0]
+            for row in conn.execute(
+                "SELECT i.national_id FROM instruments i JOIN jurisdictions j ON j.id = i.jurisdiction_id "
+                "WHERE j.code = %s AND i.national_id IS NOT NULL",
+                (code,),
+            ).fetchall()
+        ]
+    refs = adapter.status_refs(ids)
+    if not refs:
+        return legal_status.StatusStats()
+    relations: list[InstrumentRelationIR] = []
+    missing = 0
+    with fetch_run(database_url, refs[0].source_code, "status-0.1", trigger) as run:
+        with SnapshotClient(run.store) as http:
+            for ref in refs:
+                try:
+                    snapshot = adapter.fetch(ref, http)
+                except RuntimeError:  # the register lags the newest acts: no page for them yet
+                    missing += 1
+                    continue
+                relations += adapter.parse(snapshot.raw_content, ref, snapshot).relations
+        run.stats = {"pages": len(refs), "pages_missing": missing, "relations": len(relations)}
+    wanted = set(ids)
+    if ingest_missing:
+        with connect(database_url) as conn:
+            repealers = legal_status.missing_repealers(conn, code, [r for r in relations if r.to_ref in wanted])
+        for national_id in repealers:
+            try:
+                run_database_ingest(code, national_id, database_url, trigger=trigger)
+            except Exception:  # dated by nothing, the repeal is recorded and left open
+                continue
+    with connect(database_url) as conn:
+        stats = legal_status.apply_status(conn, code, relations, only=wanted)
+    stats.pages, stats.pages_missing = len(refs), missing
+    return stats
 
 
 def reparse_snapshots(
@@ -162,8 +253,8 @@ def reparse_snapshots(
     bytes, so the corpus never depends on the source still serving them. The
     SourceRef a snapshot was fetched for is stored with it
     (`fetch_snapshots.metadata.source_ref`); for snapshots archived before
-    16 Nov 2026 the adapter rebuilds it from the URL (FR only), and the rest
-    are skipped and counted. Contributed documents (`contributed.reparse_documents`,
+    16 Nov 2026 the adapter rebuilds it from the URL (FR, ES), and the rest
+    are skipped and counted, as are failed fetches (a non-2xx status). Contributed documents (`contributed.reparse_documents`,
     which shares `core.reparse.reload`) and Country Reports are never read here. Loading is the ordinary idempotent upsert:
     unchanged texts keep their hash, changed ones get new chunks, and their
     embeddings turn stale for `embeddings build` to refresh.
@@ -190,6 +281,12 @@ def reparse_snapshots(
         for row in rows:
             snapshot_id, url, status, ctype, chash, raw, source_code, stored_ref = row
             stats.snapshots += 1
+            if status is not None and not 200 <= status < 300:
+                # A failed fetch is archived too (779 BOE «La información
+                # solicitada no existe» envelopes, before the gazette fallback),
+                # but it is no document: parsing one raised and ended the replay.
+                stats.skipped += 1
+                continue
             ref = SourceRef.model_validate(stored_ref) if stored_ref else adapter.source_ref_from_url(url, source_code)
             if ref is None:
                 stats.skipped += 1

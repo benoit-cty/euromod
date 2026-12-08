@@ -11,7 +11,7 @@ from datetime import date
 from uuid import uuid4
 
 import pytest
-from nomotheca_ingest.core.ir import CitationRef, Snapshot, SourceRef
+from nomotheca_ingest.core.ir import CitationRef, Snapshot, SourceRef, VersionStatus
 from nomotheca_ingest.countries.es.adapter import EsAdapter
 from nomotheca_ingest.countries.es.parser import parse_boe_xml
 from nomotheca_ingest.countries.es.resolver import EsResolver
@@ -399,3 +399,110 @@ def test_gazette_units_have_one_version_from_the_act_entry_into_force():
     assert "1 | 1.199,10 | 3.751,20" in content
     paths = [unit.path for unit in instrument.units]
     assert len(paths) == len(set(paths))
+
+
+# A repealed act, trimmed from legislacion-consolidada/id/BOA-d-2000-90001
+# (Aragón's Ley de Hacienda of 2000, repealed on 30 May 2023 by Decreto
+# Legislativo 3/2023): BOE dates the repeal in <metadatos> and names the
+# repealing act in <posteriores>, after a partial repeal by another act.
+REPEALED_PAYLOAD = """<?xml version="1.0" encoding="utf-8"?>
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <metadatos>
+      <identificador>BOA-d-2000-90001</identificador>
+      <ambito codigo="2">Autonómico</ambito>
+      <departamento codigo="8010">Comunidad Autónoma de Aragón</departamento>
+      <rango codigo="1340">Decreto Legislativo</rango>
+      <fecha_disposicion>20000629</fecha_disposicion>
+      <numero_oficial>1/2000</numero_oficial>
+      <titulo>Decreto Legislativo 1/2000, de 29 junio, del Gobierno de Aragón, por el que se aprueba el texto refundido de la Ley de Hacienda de la Comunidad Autónoma de Aragón.</titulo>
+      <fecha_publicacion>20000721</fecha_publicacion>
+      <estatus_derogacion>S</estatus_derogacion>
+      <fecha_derogacion>20230530</fecha_derogacion>
+      <vigencia_agotada>S</vigencia_agotada>
+    </metadatos>
+    <analisis>
+      <referencias>
+        <posteriores>
+          <posterior>
+            <id_norma>BOE-A-2021-12701</id_norma>
+            <relacion codigo="210">SE DEROGA</relacion>
+            <texto>los arts. 6 a 8 y SE MODIFICA los arts. 34.c), 41.2, 51.1.a) y 89.2; con efectos desde el 2 de octubre de 2021, por Ley 5/2021, de 29 de junio</texto>
+          </posterior>
+          <posterior>
+            <id_norma>BOE-A-2023-14052</id_norma>
+            <relacion codigo="210">SE DEROGA</relacion>
+            <texto>, por Decreto Legislativo 3/2023, de 17 de mayo</texto>
+          </posterior>
+        </posteriores>
+      </referencias>
+    </analisis>
+    <texto>
+      <bloque id="a1" tipo="precepto" titulo="Artículo 1">
+        <version id_norma="BOA-d-2000-90001" fecha_publicacion="20000721" fecha_vigencia="20000722">
+          <p class="articulo">Artículo 1. Objeto.</p>
+        </version>
+        <version id_norma="BOE-A-2021-12701" fecha_publicacion="20210701" fecha_vigencia="20211002">
+          <p class="articulo">Artículo 1. Objeto (redacción de 2021).</p>
+        </version>
+      </bloque>
+      <bloque id="a2" tipo="precepto" titulo="Artículo 2">
+        <version id_norma="BOA-d-2000-90001" fecha_publicacion="20000721" fecha_vigencia="20000722">
+          <p class="articulo">Artículo 2. Ámbito.</p>
+        </version>
+      </bloque>
+    </texto>
+  </data>
+</response>
+""".encode()
+
+
+def _repealed_doc():
+    ref = SourceRef(jurisdiction="ES", source_code="ES-BOE", source_id="BOA-d-2000-90001", source_type="instrument")
+    return parse_boe_xml(REPEALED_PAYLOAD, ref, _snapshot()).instruments[0]
+
+
+def test_a_repealed_act_ends_on_boe_s_repeal_date_with_the_repealing_act_recorded():
+    instrument = _repealed_doc()
+    by_citation = {unit.citation: unit for unit in instrument.units}
+    first, last = by_citation["1/2000 Artículo 1"].versions
+    (only,) = by_citation["1/2000 Artículo 2"].versions
+    # The chain inside the act is untouched; whatever was still running ends on the repeal date.
+    assert (first.valid_from, first.valid_to, first.status) == (
+        date(2000, 7, 22),
+        date(2021, 10, 2),
+        VersionStatus.IN_FORCE,
+    )
+    assert "derogacion" not in first.amendment_note
+    for version in (last, only):
+        assert version.valid_to == date(2023, 5, 30)
+        assert version.status is VersionStatus.REPEALED
+        # The whole-act «, por …» entry, not the earlier partial repeal of arts. 6 to 8.
+        assert version.amendment_note["derogacion"] == {"fecha": "2023-05-30", "por": "BOE-A-2023-14052"}
+
+
+def test_an_act_in_force_keeps_its_last_versions_open():
+    doc = _parse()
+    for unit in doc.instruments[0].units:
+        if unit.versions:
+            assert unit.versions[-1].valid_to is None
+            assert unit.versions[-1].status is VersionStatus.IN_FORCE
+
+
+@pytest.mark.parametrize(
+    ("url", "source_id"),
+    [
+        ("https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-20764", "BOE-A-2006-20764"),
+        ("https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOA-d-2000-90001", "BOA-d-2000-90001"),
+        ("https://www.boe.es/buscar/xml.php?id=BOCL-h-2006-90002", "BOCL-h-2006-90002"),
+        ("https://www.boe.es/diario_boe/xml.php?id=BOE-A-2018-1069", "BOE-A-2018-1069"),
+    ],
+)
+def test_an_archived_payload_url_rebuilds_its_source_ref(url, source_id):
+    ref = EsAdapter().source_ref_from_url(url, "ES-BOE")
+    assert ref == SourceRef(jurisdiction="ES", source_code="ES-BOE", source_id=source_id, source_type="instrument")
+
+
+def test_the_html_view_is_not_replayed():
+    assert EsAdapter().source_ref_from_url("https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764", "ES-BOE") is None

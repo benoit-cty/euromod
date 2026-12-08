@@ -46,7 +46,7 @@ def serve(
     from .worker import serve as _serve
 
     configure_logging(logging.DEBUG if verbose else logging.INFO)
-    _serve(_cfg())
+    _serve(load_config(watch_settings=True))
 
 
 def parse_key_values(job_type: str, pairs: list[str]) -> dict[str, Any]:

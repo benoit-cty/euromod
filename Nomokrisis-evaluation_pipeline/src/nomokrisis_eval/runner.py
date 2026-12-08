@@ -24,7 +24,7 @@ from datetime import UTC, date, datetime
 
 import psycopg
 from nomoscope_workflow import AGENT_VERSION, paramdb
-from nomoscope_workflow.config import WorkflowConfig
+from nomoscope_workflow.config import WorkflowConfig, apply_run_settings, run_settings
 from nomoscope_workflow.config import load_config as load_workflow_config
 from nomoscope_workflow.impact import trace_impact
 from nomoscope_workflow.pipeline import run_parameter
@@ -134,6 +134,7 @@ def start_run(
         countries=sorted({c.country for c in cases}),
         notes=notes,
         blind_before=blind_before,
+        workflow_settings=run_settings(load_workflow_config()),
     )
     run_pk = evaldb.insert_run(conn, manifest)
     evaldb.freeze_run_cases(conn, run_pk, cases)
@@ -166,7 +167,9 @@ def golden_set_drift(conn: psycopg.Connection, manifest: RunManifest) -> str | N
 
 
 def _workflow_config(cfg: EvalConfig, manifest: RunManifest) -> WorkflowConfig:
-    wf_cfg = load_workflow_config()
+    # The knobs the run recorded win over today's environment: a resumed run
+    # finishes with the settings it started with.
+    wf_cfg = apply_run_settings(load_workflow_config(), manifest.workflow_settings)
     wf_cfg.model = manifest.model
     # Older manifests (before the judge could be pinned) have no critique_model;
     # they graded themselves, so replaying them must keep doing that.
@@ -269,6 +272,7 @@ def _score_pending(
     wf_cfg = _workflow_config(cfg, manifest)
     tracer = setup_tracing(wf_cfg)
     constants_of = _constants_for(conn, cases)
+    law_findings = evaldb.load_law_findings(conn)
     total = len(cases)
     started_count = len(results)
 
@@ -299,7 +303,7 @@ def _score_pending(
     def finish(case: GoldenCase, item: ReviewItem | None, exc: BaseException | None, started: float) -> None:
         if exc is None and item is not None:
             try:
-                result = score_item(case, item, constants_of(case))
+                result = score_item(case, item, constants_of(case), law_findings)
             except Exception as score_exc:
                 result = _error_result(case, score_exc)
         else:
@@ -379,6 +383,7 @@ def rescore_run(conn: psycopg.Connection, run_id: str) -> tuple[RunManifest, lis
     previous = {r.case_id: r for r in previous_list}
     items = evaldb.load_review_items(conn, run_pk)
     constants_of = _constants_for(conn, list(cases.values()))
+    law_findings = evaldb.load_law_findings(conn)
 
     rescored: list[CaseResult] = []
     for case_id, case in cases.items():
@@ -392,7 +397,7 @@ def rescore_run(conn: psycopg.Connection, run_id: str) -> tuple[RunManifest, lis
             rescored.append(before)
             continue
         item = ReviewItem.model_validate(item_dump)
-        result = score_item(case, item, constants_of(case))
+        result = score_item(case, item, constants_of(case), law_findings)
         for measured in (
             "latency_ms",
             "phoenix_trace_id",

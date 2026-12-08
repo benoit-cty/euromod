@@ -18,6 +18,8 @@
 #[allow(dead_code)]
 #[path = "../../../ui/src-tauri/src/jobs.rs"]
 mod jobs;
+#[path = "../../../ui/src-tauri/src/llm_settings.rs"]
+mod llm_settings;
 #[path = "../../../ui/src-tauri/src/pg.rs"]
 mod pg;
 // The chat never changes its database (`set_url`), so the pool's setter is unused.
@@ -137,6 +139,22 @@ async fn search_articles(
     with_client(db, move |client| search::search(client, &payload, 20)).await
 }
 
+/// The LLM settings dialog: the app's settings, the worker's view of them, the
+/// models with why one cannot be called, the latest changes (llm_settings.rs).
+#[tauri::command]
+async fn llm_settings(db: State<'_, Db>) -> Result<Value, String> {
+    with_client(db, llm_settings::load).await
+}
+
+/// Save the dialog's changes through `ops.set_llm_settings`: all or none.
+#[tauri::command]
+async fn set_llm_settings(
+    db: State<'_, Db>,
+    payload: llm_settings::SavePayload,
+) -> Result<Value, String> {
+    with_client(db, move |client| llm_settings::save(client, &payload)).await
+}
+
 pub fn run() {
     tauri::Builder::default()
         .manage(Db::from_env())
@@ -152,6 +170,8 @@ pub fn run() {
             conversation_turns,
             chunk_renderings,
             search_articles,
+            llm_settings,
+            set_llm_settings,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the RAG chat");

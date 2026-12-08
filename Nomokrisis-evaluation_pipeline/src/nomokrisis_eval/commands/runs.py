@@ -11,6 +11,8 @@ from nomoscope_workflow.tracing import set_progress
 
 from .. import benchmark, golden_store
 from .. import db as evaldb
+from ..compare import compare_runs
+from ..compare import render as render_comparison
 from ..config import EvalConfig, load_eval_config
 from ..runner import (
     execute_run,
@@ -222,6 +224,34 @@ def benchmark_report(
     _echo_benchmark(results)
 
 
+@app.command()
+def compare(
+    run_a: str = typer.Argument(..., help="The reference run (before)"),
+    run_b: str = typer.Argument(..., help="The run to compare with it (after)"),
+) -> None:
+    """Two runs side by side over the cases both scored: which workflow settings
+    differ, right/wrong/not-found counts, LLM calls and tokens per case, and
+    every case whose outcome changed (no LLM). The way to judge a change that
+    trades tokens for accuracy, e.g. WORKFLOW_FIRST_PASS_K."""
+    cfg = load_eval_config()
+    with evaldb.connect(cfg.database_url) as conn:
+        sides = []
+        for run_id in (run_a, run_b):
+            loaded = evaldb.load_run(conn, run_id)
+            if loaded is None:
+                typer.echo(f"no evaluation run {run_id} in eval.runs")
+                raise typer.Exit(1)
+            run_pk, manifest = loaded
+            sides.append((manifest, evaldb.load_results(conn, run_pk), evaldb.load_review_items(conn, run_pk)))
+    (manifest_a, results_a, _), (manifest_b, results_b, items_b) = sides
+    for label, manifest in (("A", manifest_a), ("B", manifest_b)):
+        typer.echo(
+            f"{label}  {manifest.run_id}  model={manifest.model}  agent={manifest.agent_version}  {manifest.notes or ''}"
+        )
+    for line in render_comparison(compare_runs(manifest_a, results_a, manifest_b, results_b, items_b)):
+        typer.echo(line)
+
+
 @app.command("list-runs")
 def list_runs_cmd(
     limit: int = typer.Option(20, "--limit"),
@@ -372,6 +402,40 @@ def _execute_and_report(
         typer.echo(f"  [{lang}] {pretty}")
     typer.echo(f"stored in Postgres: run_id={manifest.run_id} (eval.runs / eval.results)")
     emit_result({"run_id": manifest.run_id})
+
+
+@app.command("law-finding")
+def law_finding(
+    model_target: str = typer.Argument(None, help="euromod://… or group:<id>; omit to list what is recorded"),
+    year: int = typer.Option(None, "--year", help="System year the law value is for"),
+    value: str = typer.Option(None, "--value", help="The law's value: a number, or a JSON bracket list"),
+    basis: str = typer.Option(None, "--basis", help="The act and provision the value comes from"),
+    note: str = typer.Option(None, "--note"),
+) -> None:
+    """Record the law's value where EUROMOD departs from it (eval.law_findings), or list them.
+
+    A proposal equal to it then scores as a finding ('confirmed') instead of a
+    wrong value, in new runs and on `rescore`. For values a reviewer has checked
+    against the act: the scorer cannot tell a right-in-law figure from a wrong
+    one when both are quoted verbatim.
+    """
+    import json
+
+    cfg = load_eval_config()
+    with evaldb.connect(cfg.database_url) as conn:
+        if model_target is None:
+            for row in conn.execute(
+                "SELECT model_target, system_year, law_value, basis, recorded_by FROM eval.law_findings "
+                "ORDER BY model_target, system_year"
+            ).fetchall():
+                typer.echo(f"{row[0]}  {row[1]}  {json.dumps(row[2])}  [{row[3]}]  by {row[4]}")
+            return
+        if year is None or value is None or not basis:
+            raise typer.BadParameter("--year, --value and --basis are required to record a finding")
+        law_value = json.loads(value)
+        evaldb.record_law_finding(conn, model_target, year, law_value, basis, note)
+        conn.commit()
+    typer.echo(f"recorded: {model_target} {year} = {value}")
 
 
 @app.command()

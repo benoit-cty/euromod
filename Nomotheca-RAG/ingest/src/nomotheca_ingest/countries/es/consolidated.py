@@ -4,10 +4,11 @@ with the full list of its dated ``<version>`` elements."""
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from nomotheca_ingest.core.ir import ParsedDoc, Snapshot, SourceRef, TextIR, UnitIR, VersionIR
+from nomotheca_ingest.core.ir import ParsedDoc, Snapshot, SourceRef, TextIR, UnitIR, VersionIR, VersionStatus
 from nomotheca_ingest.core.text import UniqueCitations
 from nomotheca_ingest.countries.es.boe import (
     ContainerStack,
@@ -47,6 +48,7 @@ def parse_consolidated(root: ET.Element, ref: SourceRef, snapshot: Snapshot) -> 
         short_citation=short_citation_for(metadatos, ref),
         url_eli=metadatos.findtext("url_eli"),
         snapshot=snapshot,
+        repeal=_whole_act_repeal(root, metadatos),
     )
     ambito = metadatos.find("ambito")
     instrument = boe_instrument(
@@ -59,6 +61,40 @@ def parse_consolidated(root: ET.Element, ref: SourceRef, snapshot: Snapshot) -> 
     return ParsedDoc(ref=ref, instruments=[instrument], metadata={"blocks": len(units)})
 
 
+@dataclass(frozen=True)
+class _Repeal:
+    """The day a whole act stops applying, and the act that repealed it."""
+
+    on: date
+    by: str | None
+
+
+def _whole_act_repeal(root: ET.Element, metadatos: ET.Element) -> _Repeal | None:
+    """BOE's ``fecha_derogacion`` and the act its «SE DEROGA , por …» names.
+
+    BOE marks a repealed act (``estatus_derogacion`` S) with the day the repeal
+    takes effect, but adds no closing version to its blocks: the last version
+    of every block stayed open-ended, so the act answered ``validity @> as_of``
+    for every later date: until 29 Nov 2026, 90 repealed acts (2 284 versions)
+    were all still «in force» — Aragón's Ley de Hacienda of 2000 among them,
+    repealed on 30 May 2023 by Decreto Legislativo 3/2023. A whole-act repeal
+    reads «, por <act>» in the later-references list; a partial one names the
+    articles («los arts. 6 a 8 …, por …») and BOE already closes those
+    articles' versions.
+    """
+    on = _parse_date(metadatos.findtext("fecha_derogacion"))
+    if on is None:
+        return None
+    by = None
+    for posterior in root.findall("./data/analisis/referencias/posteriores/posterior"):
+        relacion = posterior.find("relacion")
+        whole_act = (posterior.findtext("texto") or "").strip().startswith(",")
+        if relacion is not None and relacion.get("codigo") == "210" and whole_act:
+            by = (posterior.findtext("id_norma") or "").strip() or None
+            break
+    return _Repeal(on=on, by=by)
+
+
 def _parse_units(
     texto: ET.Element | None,
     *,
@@ -66,6 +102,7 @@ def _parse_units(
     short_citation: str,
     url_eli: str | None,
     snapshot: Snapshot,
+    repeal: _Repeal | None = None,
 ) -> list[UnitIR]:
     """Turn ``<bloque>`` elements into units, nesting them under their headings.
 
@@ -110,6 +147,7 @@ def _parse_units(
                         citation=citation,
                         url_eli=url_eli,
                         snapshot=snapshot,
+                        repeal=repeal,
                     )
                 ),
             )
@@ -127,12 +165,15 @@ def _parse_versions(
     citation: str,
     url_eli: str | None,
     snapshot: Snapshot,
+    repeal: _Repeal | None = None,
 ) -> list[VersionIR]:
     """Build the dated version chain of one block.
 
     Same-date versions are collapsed (last in document order wins — the
     later-published text) and the chain is sorted before each version is
-    bounded by the start of the next; the final version stays open-ended.
+    bounded by the start of the next; the final version stays open-ended
+    unless the whole act was repealed, when every version still running on
+    the repeal date ends there (`_whole_act_repeal`).
     """
     dated: dict[date, ET.Element] = {}
     for element in block.findall("version"):
@@ -148,16 +189,23 @@ def _parse_versions(
         content = _render_version(element)
         if not content:
             continue
+        status = VersionStatus.IN_FORCE
+        note = _amendment_note(element)
+        if repeal is not None and valid_from < repeal.on and (valid_to is None or valid_to > repeal.on):
+            valid_to = repeal.on
+            status = VersionStatus.REPEALED
+            note["derogacion"] = {"fecha": repeal.on.isoformat(), **({"por": repeal.by} if repeal.by else {})}
         stamp = valid_from.strftime("%Y%m%d")
         versions.append(
             VersionIR(
                 valid_from=valid_from,
                 valid_to=valid_to,
+                status=status,
                 source_version_id=f"{boe_id}/{block_id}@{stamp}",
                 eli_version=f"{url_eli}/con/{stamp}" if url_eli else None,
                 citation_label=citation,
                 fetch_snapshot_id=snapshot.id,
-                amendment_note=_amendment_note(element),
+                amendment_note=note,
                 texts=[TextIR(lang="es", content=content)],
             )
         )

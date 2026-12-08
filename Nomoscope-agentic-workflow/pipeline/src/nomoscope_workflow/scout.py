@@ -11,9 +11,9 @@ the verbatim-quote rule keeps verifying against the database. Web text is
 never evidence.
 
 Modes (WORKFLOW_SCOUT): off — disabled; llm — the model names instrument
-ids it is certain of; tavily — additionally web-search official domains and
-harvest ids from the result URLs (the reliable path for post-training-cutoff
-years).
+ids it is certain of; tavily or searxng — additionally web-search official
+domains (Tavily, or the self-hosted SearXNG at SEARXNG_URL) and harvest ids
+from the result URLs (the reliable path for post-training-cutoff years).
 """
 
 from __future__ import annotations
@@ -280,10 +280,10 @@ def run(
     pattern = rules.id_pattern
     ids = [m for text in suggestion.instrument_ids for m in pattern.findall(text)]
     titles: dict[str, str] = {}  # instrument id -> best search-result title
-    if cfg.scout == "tavily" and cfg.tavily_api_key:
+    if web.scout_searches_web(cfg):
         for query in result.queries:
             try:
-                for hit in web_search(cfg.tavily_api_key, query, list(rules.domains)):
+                for hit in web_search(cfg, query, list(rules.domains)):
                     url = hit.get("url", "")
                     result.urls.append(url)
                     for found in pattern.findall(url):
@@ -294,7 +294,7 @@ def run(
                 progress(f"  [scout] ✗ {exc}")
                 break
             except Exception as exc:
-                result.errors.append(f"tavily search failed: {exc}")
+                result.errors.append(f"{web.backend(cfg)} search failed: {exc}")
 
     documents = _search_guidance(cfg, info.country, suggestion, result)
 
@@ -356,7 +356,7 @@ def _search_guidance(
     are kept only when the URL is one document of a listed publisher.
     """
     publishers = GUIDANCE_PUBLISHERS.get(country)
-    if not publishers or cfg.scout != "tavily" or not cfg.tavily_api_key or web.unavailable():
+    if not publishers or not web.scout_searches_web(cfg) or web.unavailable():
         return []
     queries = [q for q in suggestion.guidance_queries if q.strip()][:2]
     if not queries:
@@ -366,12 +366,12 @@ def _search_guidance(
     for query in queries:
         result.queries.append(query)
         try:
-            hits = web_search(cfg.tavily_api_key, query, domains)
+            hits = web_search(cfg, query, domains)
         except WebSearchUnavailable as exc:
             result.errors.append(str(exc))
             break
         except Exception as exc:
-            result.errors.append(f"tavily guidance search failed: {exc}")
+            result.errors.append(f"{web.backend(cfg)} guidance search failed: {exc}")
             continue
         for hit in hits:
             url = hit.get("url", "")

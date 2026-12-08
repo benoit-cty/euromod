@@ -187,6 +187,7 @@
     : turns.length
       ? `${turns.length} question(s) in this conversation`
       : 'Ready'}
+  llmSettings={{ load: api.llmSettings, save: api.setLlmSettings }}
 >
   {#snippet tabs()}
     <button class="tab active" role="tab" aria-selected="true">Ask the legislation</button>

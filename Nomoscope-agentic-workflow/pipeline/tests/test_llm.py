@@ -49,9 +49,11 @@ def test_jrc_without_a_gateway_is_an_error(monkeypatch):
         get_model("jrc/x")
 
 
-def test_unknown_prefix_lists_jrc():
-    with pytest.raises(ValueError, match="jrc/"):
+def test_unknown_prefix_says_how_to_declare_it_and_lists_the_declared_ones(monkeypatch):
+    monkeypatch.setenv("JRC_LLM_BASE_URL", "https://gateway.invalid/v1")
+    with pytest.raises(ValueError, match="NOPE_LLM_BASE_URL") as err:
         get_model("nope/x")
+    assert "declared in .env: jrc/" in str(err.value)
 
 
 def test_azure_gpt_deployments_use_the_responses_api_without_temperature(azure_env):
@@ -157,3 +159,37 @@ def test_propose_trims_hits_to_the_model_window(monkeypatch):
     hits = [_hit(f"h{i}", score=1 / (60 + i), size=20_000) for i in range(10)]
     llm.propose_with_llm("openrouter/test/small", record, date(2025, 7, 1), hits)
     assert seen["chars"] <= llm.prompt_budget_chars("openrouter/test/small")
+
+
+def test_an_overloaded_provider_is_retried_longer_than_other_failures():
+    # 1 Dec 2026 MiniMax panel: a third of the cases ended on OpenRouter's upstream rate
+    # limit. A tool call the host could not parse arrives as a 400 and is not retried longer.
+    from nomoscope_workflow import llm
+    from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior
+    from tenacity import retry
+
+    failures = {
+        "rate limit": ModelHTTPError(429, "minimax/minimax-m2.7", {"code": 429}),
+        "server error": ModelHTTPError(502, "minimax/minimax-m2.7", None),
+        "tool call not parsed": ModelHTTPError(400, "minimax/minimax-m2.7", {"message": "Failed to call a function"}),
+        "output validation": UnexpectedModelBehavior("Exceeded maximum retries (1) for output validation"),
+        "bad request": ModelHTTPError(400, "minimax/minimax-m2.7", None),
+    }
+    calls = dict.fromkeys(failures, 0)
+    for label, exc in failures.items():
+
+        @retry(**{**llm._TRANSIENT, "sleep": lambda _s: None})
+        def call(_exc=exc, _label=label):
+            calls[_label] += 1
+            raise _exc
+
+        with pytest.raises(type(exc)):
+            call()
+    patient = llm.OVERLOADED_ATTEMPTS
+    assert calls == {
+        "rate limit": patient,
+        "server error": patient,
+        "tool call not parsed": 3,
+        "output validation": 3,
+        "bad request": 3,
+    }

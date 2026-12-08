@@ -51,6 +51,22 @@ CREATE TEXT SEARCH CONFIGURATION fts_ga (COPY = simple);   -- no built-in Irish 
 ALTER  TEXT SEARCH CONFIGURATION fts_ga
   ALTER MAPPING FOR hword, hword_part, word WITH unaccent, simple;
 
+CREATE TEXT SEARCH CONFIGURATION fts_et (COPY = simple);   -- no built-in Estonian stemmer
+ALTER  TEXT SEARCH CONFIGURATION fts_et
+  ALTER MAPPING FOR hword, hword_part, word WITH unaccent, simple;
+
+CREATE TEXT SEARCH CONFIGURATION fts_fi (COPY = finnish);
+ALTER  TEXT SEARCH CONFIGURATION fts_fi
+  ALTER MAPPING FOR hword, hword_part, word WITH unaccent, finnish_stem;
+
+CREATE TEXT SEARCH CONFIGURATION fts_sv (COPY = swedish);  -- Finnish statutes are authentic in Swedish too
+ALTER  TEXT SEARCH CONFIGURATION fts_sv
+  ALTER MAPPING FOR hword, hword_part, word WITH unaccent, swedish_stem;
+
+CREATE TEXT SEARCH CONFIGURATION fts_it (COPY = italian);
+ALTER  TEXT SEARCH CONFIGURATION fts_it
+  ALTER MAPPING FOR hword, hword_part, word WITH unaccent, italian_stem;
+
 -- Language -> regconfig mapping, read by fetch skills at insert time.
 CREATE TABLE lang_fts_config (
     lang    text PRIMARY KEY,               -- BCP-47 primary tag: 'fr','nl','lt',...
@@ -65,7 +81,11 @@ INSERT INTO lang_fts_config (lang, config, notes) VALUES
   ('de', 'fts_de', 'german stemmer + unaccent'),
   ('en', 'fts_en', 'english stemmer + unaccent'),
   ('lt', 'fts_lt', 'simple fallback; upgrade path = hunspell lt_LT dictionary'),
-  ('ga', 'fts_ga', 'simple fallback; upgrade path = hunspell ga_IE dictionary');
+  ('ga', 'fts_ga', 'simple fallback; upgrade path = hunspell ga_IE dictionary'),
+  ('et', 'fts_et', 'simple fallback; PostgreSQL 17 has no Estonian stemmer'),
+  ('fi', 'fts_fi', 'finnish stemmer + unaccent'),
+  ('sv', 'fts_sv', 'swedish stemmer + unaccent'),
+  ('it', 'fts_it', 'italian stemmer + unaccent');
 
 -- Concatenate the values of a language-keyed JSONB title for trgm indexing.
 CREATE FUNCTION jsonb_text_values(j jsonb) RETURNS text
@@ -426,7 +446,8 @@ $$;
 
 -- ----------------------------------------------------------------------------
 -- Hybrid search — the one implementation every caller uses (workflow, eval,
--- review UI, MCP server). Same text as migrations/0004_search_chunks.sql.
+-- review UI, MCP server). Same text as migrations/0004_search_chunks.sql, with
+-- the FTS weight of migrations/0012_search_chunks_fts_weight.sql.
 -- ----------------------------------------------------------------------------
 -- OR of the distinct words of two characters or more, in websearch syntax.
 -- A framed query is long and often bilingual; websearch_to_tsquery ANDs every
@@ -466,6 +487,11 @@ $$;
 --                       version
 --   p_include_context   'context' corpora (Country Reports) are never
 --                       evidence (ADR 0001); only a browsing UI may ask for them
+--   p_fts_weight        weight of the FTS leg's RRF term (migration 0012). The
+--                       workflow passes 0.5: on 92 retrieval cases the right
+--                       article is in the top 15 for 59% of cases at 1.0 and 70%
+--                       at 0.5 (63% → 72% with Qwen3). A person searching (the
+--                       review UI, the MCP server) keeps 1.0, the default.
 --
 -- The vector leg ranks inside a window function over the filtered candidates,
 -- never by `ORDER BY embedding <=> q` beside filters: that shape lets the
@@ -481,7 +507,8 @@ CREATE OR REPLACE FUNCTION search_chunks(
     p_k               integer DEFAULT 8,
     p_use_fts         boolean DEFAULT true,
     p_include_context boolean DEFAULT false,
-    p_candidates      integer DEFAULT 50
+    p_candidates      integer DEFAULT 50,
+    p_fts_weight      float8  DEFAULT 1.0
 ) RETURNS TABLE (chunk_id uuid, score float8, fts_rank bigint, fts_score float8,
                  vec_rank bigint, vec_distance float8)
 LANGUAGE sql STABLE PARALLEL SAFE AS
@@ -533,7 +560,7 @@ vec AS (
     LIMIT greatest(p_candidates, p_k)
 )
 SELECT chunk_id,
-       (coalesce(1.0 / (60 + fts.r), 0) + coalesce(1.0 / (60 + vec.r), 0)
+       (coalesce(p_fts_weight / (60 + fts.r), 0) + coalesce(1.0 / (60 + vec.r), 0)
         + CASE WHEN vec.r <= 3 THEN 1.0 ELSE 0 END)::float8 AS score,
        fts.r, fts.s, vec.r, vec.d
 FROM fts FULL OUTER JOIN vec USING (chunk_id)
@@ -561,4 +588,6 @@ INSERT INTO schema_migrations (name) VALUES
   ('0007_drop_unused_objects'),
   ('0008_schema_migrations'),
   ('0009_ie_lrc_source'),
-  ('0010_nl_stcrt_source');
+  ('0010_nl_stcrt_source'),
+  ('0011_ee_fi_it'),
+  ('0012_search_chunks_fts_weight');

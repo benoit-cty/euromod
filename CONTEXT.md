@@ -29,6 +29,34 @@ _Avoid_: CR corpus, report
 What a document is in the hierarchy of norms, stated by the reviewer for a contributed document: statute, government regulation, ministerial order, administrative guidance, or other. Each jurisdiction labels these in its own words (loi, décret, arrêté, circulaire, doctrine…).
 _Avoid_: type, nature, category
 
+**Instrument form**:
+The country's own name for the kind of document: Act, statutory instrument, loi, décret, arrêté, wet, AMvB, ley, real decreto, orden, įstatymas, nutarimas, seadus, määrus, laki, legge… (`instruments.instrument_type`). Not a level: see [ADR 0007](docs/adr/0007-one-model-of-legal-instruments-across-countries.md).
+_Avoid_: kind (the level a reviewer states), category
+
+**Norm level**:
+Where an instrument sits in the hierarchy of norms: statute, government regulation, ministerial order, collective agreement, administrative guidance, other. Decided by who made the instrument, not by its form: an Irish statutory instrument is a government regulation when the Government makes it and a ministerial order when a Minister does. For a contributed document it is the **Kind** the reviewer states.
+_Avoid_: rank, tier, authority
+
+**Statutory instrument**:
+The Irish form of secondary legislation (regulations, orders, rules, schemes), published as made and never consolidated by its publisher; `2024/si/747`. Its level follows its maker.
+_Avoid_: SI as a level, regulation (as the generic)
+
+**Provision**:
+The numbered unit of an instrument, named in the instrument's own words: section, regulation, article, rule, paragraph, straipsnis, §. A citation uses that word; the unit's identity does not depend on it.
+_Avoid_: article (as the generic), clause (as the generic)
+
+**As made**:
+An instrument held in the wording it was made or published in, its later amendments recorded as relations rather than applied (Irish Acts and statutory instruments, the Staatscourant, BOE's daily gazette). Opposite of **consolidated**: the text in force on a date, versions dated and chained.
+_Avoid_: original, raw, unconsolidated
+
+**Parent act**:
+The act whose provision empowers a delegated instrument to exist, named in the delegated instrument's enabling words («in exercise of the powers conferred … by section 290 of the Social Welfare Consolidation Act 2005»; «Vu le code…, notamment son article…»; «Gelet op artikel…»). Recorded as an `implements` relation from the delegated instrument to that provision.
+_Avoid_: base act, mother act, enabling act (as the relation's name)
+
+**Amending instrument**:
+An instrument (or provision) whose purpose is to change another — the **principal instrument** it amends. Its text states the principal's provision as of that amendment; a later amendment may have changed it since.
+_Avoid_: modifying act, change act
+
 **Child jurisdiction**:
 A sub-national jurisdiction filed under its country (`ES-AR` under `ES`, ISO 3166-2 code, `jurisdictions.parent_id`). Spain's autonomous communities are the first; a regional act is an instrument of its community, never of the country.
 _Avoid_: region (as a jurisdiction), regional tag, sub-country

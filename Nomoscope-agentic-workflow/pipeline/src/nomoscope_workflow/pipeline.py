@@ -23,7 +23,20 @@ from typing import TypedDict
 
 from opentelemetry.trace import Tracer
 
-from . import AGENT_VERSION, issues, llm, mock, paramdb, queue_store, quotes, retrieval, scout
+from . import (
+    AGENT_VERSION,
+    amendments,
+    focus,
+    issues,
+    llm,
+    mock,
+    paramdb,
+    prompts,
+    queue_store,
+    quotes,
+    retrieval,
+    scout,
+)
 from .config import WorkflowConfig
 from .derivation import (  # noqa: F401  (re-exported for callers and tests)
     DERIVATION_CONSTANTS,
@@ -37,7 +50,7 @@ from .derivation import (  # noqa: F401  (re-exported for callers and tests)
     evaluate_derivation,
 )
 from .framing import _clean_query_text, frame_query  # noqa: F401
-from .prompts import PROMPT_VERSION
+from .prompts import LOOKUP_PREFIX, PROMPT_VERSION
 from .routing import (
     _confirms_held,
     _current_value,
@@ -62,6 +75,7 @@ from .schema import (
     SourceType,
     TemporalBasis,
     income_year_for,
+    set_lenient_output,
 )
 from .temporal import (
     _consolidated_in_force,
@@ -73,6 +87,30 @@ from .temporal import (
 from .tracing import progress, set_output, step_span
 
 MAX_PROPOSAL_ATTEMPTS = 2
+#: How the critique notes the later amendments it put in view (`_check_later_amendments`).
+#: A failure with that note earns one attempt past MAX_PROPOSAL_ATTEMPTS: the
+#: check runs on whatever attempt quotes the old amendment, usually the last one
+#: after a gap-fill round, so the proposer never saw the later text — on the 30 Nov
+#: Irish re-run the critic named Finance Act 2015 s. 2 («€13,000») for the USC
+#: exemption threshold and the run ended there, refused.
+LATER_AMENDMENT_NOTE = "note: later amendment in view"
+#: How it notes that one of them substitutes another figure for the held one.
+LATER_REPLACES_HELD_NOTE = "note: a later amendment in view replaces the held figure"
+#: How the critique notes that the critic was not called: the mechanical checks
+#: had already refused the proposal, so no answer of the critic could pass it
+#: (`WORKFLOW_CRITIC_ON_REFUSED`). A failure carrying it earns one attempt past
+#: MAX_PROPOSAL_ATTEMPTS, like a misquote: the critic has not yet read a
+#: proposal it can judge, and its first objection must not be the run's last word.
+CRITIC_NOT_CONSULTED_NOTE = "note: refused by the mechanical checks; the reviewing model was not consulted"
+
+
+def _replaces_held(content: str, held_patterns: list[str]) -> bool:
+    """Whether a text substitutes another figure for a held one: «“€1,000” for “€750”» with €750 held."""
+    return any(
+        re.search(r"[“\"][^”\"]{1,40}[”\"]\s+for\s+[“\"][^”\"\d]{0,6}" + pattern + r"[^”\"]{0,8}[”\"]", content or "")
+        for pattern in held_patterns
+    )
+
 
 #: Informational critique finding (ADR 0001). "Legislation is King" stays
 #: visible in every decision record without blocking circular-governed schemes:
@@ -117,6 +155,13 @@ class WorkflowState(TypedDict, total=False):
     #: child jurisdiction for a regional parameter (ADR 0003).
     jurisdictions: list[str]
     hits: list[RetrievalHit]
+    #: Tiered evidence (`WORKFLOW_FIRST_PASS_K`): the ranked hits the first
+    #: proposal is not shown, until `widen` puts them back. Empty otherwise.
+    withheld: list[RetrievalHit]
+    #: The retrieval as it was before `narrow`, for `widen` to restore.
+    retrieved: list[RetrievalHit]
+    #: What the first pass was shown and whether the run widened; on the item.
+    first_pass: dict
     draft: ProposalDraft | None
     critique: CritiqueReport | None
     attempts: int
@@ -182,7 +227,11 @@ class StepContext:
 
     cfg: WorkflowConfig
     tracer: Tracer
-    proposer: Callable[[ParameterRecord, date, list[RetrievalHit], str | None], ProposalDraft]
+    #: (record, as_of, hits, feedback, withheld) — `withheld` is the tiered-evidence
+    #: index of the hits not shown, None when every hit is.
+    proposer: Callable[
+        [ParameterRecord, date, list[RetrievalHit], str | None, list[RetrievalHit] | None], ProposalDraft
+    ]
     critic: Callable[[ParameterRecord, date, ProposalDraft, list[RetrievalHit], list[str] | None], CritiqueFindings]
     #: Deterministic proposer (mock): no retry, no gap-fill (offline, repeatable).
     deterministic: bool = False
@@ -190,18 +239,21 @@ class StepContext:
 
 def step_context(cfg: WorkflowConfig, tracer: Tracer) -> StepContext:
     """The production wiring: the LLM named by cfg, or the key-less mock."""
+    set_lenient_output(cfg.lenient_output)
     if cfg.model.startswith("mock"):
         return StepContext(
             cfg=cfg,
             tracer=tracer,
-            proposer=lambda record, as_of, hits, feedback: mock.propose_with_mock(record, as_of, hits),
+            proposer=lambda record, as_of, hits, feedback, withheld: mock.propose_with_mock(record, as_of, hits),
             critic=lambda record, as_of, draft, hits, notes: mock.critique_with_mock(draft),
             deterministic=True,
         )
     return StepContext(
         cfg=cfg,
         tracer=tracer,
-        proposer=lambda record, as_of, hits, feedback: llm.propose_with_llm(cfg.model, record, as_of, hits, feedback),
+        proposer=lambda record, as_of, hits, feedback, withheld: llm.propose_with_llm(
+            cfg.model, record, as_of, hits, feedback, withheld
+        ),
         critic=lambda record, as_of, draft, hits, notes: llm.critique_with_llm(
             cfg.critique_model, record, as_of, draft, hits, notes
         ),
@@ -263,13 +315,72 @@ def retrieve(ctx: StepContext, state: WorkflowState) -> dict:
     return {"hits": hits, "jurisdictions": scope}
 
 
+#: How much of a lookup the retry and the critic are shown: enough to recognise what was
+#: searched, short enough not to bury the review feedback (a need can be a whole paragraph
+#: of the model's reasoning, see `_scout_needs`).
+LOOKUP_NEEDS_SHOWN = 6
+LOOKUP_NEED_CHARS = 240
+LOOKUP_FOUND_SHOWN = 12
+
+
+def _lookup_note(state: WorkflowState) -> str | None:
+    """What the last gap-fill round searched the corpus for and what it brought back.
+
+    The proposer may quote an old amending provision only once the consolidated
+    article it named has been looked up and is still not in view, and the critic
+    lets such a quote pass on the same condition (prompt 0.17.0, «NO CONSOLIDATED
+    TEXT HELD»). Whether a lookup happened is a fact of the run, not something a
+    model may assume, so it is stated here. On the 25 Nov 2026 panel gpt-6.1-sol
+    refused 15 Irish values it had in view (the HAP rent limits of S.I. No. 56 of
+    2017, the 2021 local property tax bands), each time asking for a consolidated
+    text the corpus cannot hold: statutory instruments have none.
+
+    Only the last round is reported: its located chunks are in front of the hits
+    (`locate_step`), whereas an earlier round's may have been replaced by the
+    re-retrieval that follows an ingest.
+    """
+    rounds = state.get("scout_rounds") or []
+    if not rounds:
+        return None
+    last = rounds[-1]
+    needs = [" ".join(need.split()) for need in last.needs if need.strip()]
+    if not needs:
+        return None
+    shown = [
+        f"«{need if len(need) <= LOOKUP_NEED_CHARS else need[: LOOKUP_NEED_CHARS - 1].rstrip() + '…'}»"
+        for need in needs[:LOOKUP_NEEDS_SHOWN]
+    ]
+    if len(needs) > len(shown):
+        shown.append(f"and {len(needs) - len(shown)} more")
+    parts = [
+        f"{LOOKUP_PREFIX} the corpus was searched for what the previous attempt named as missing — {'; '.join(shown)}."
+    ]
+    if last.ingested:
+        parts.append(f"Fetched from the official source and ingested: {', '.join(last.ingested)}.")
+    if last.located:
+        found = list(last.located[:LOOKUP_FOUND_SHOWN])
+        if len(last.located) > len(found):
+            found.append(f"and {len(last.located) - len(found)} more")
+        parts.append(f"Found and placed first among the extracts: {'; '.join(found)}.")
+    else:
+        parts.append("The search found no text that was not already among the extracts.")
+    parts.append("A text named above that is not among the extracts now is not held in the corpus under that name.")
+    return " ".join(parts)
+
+
 def propose(ctx: StepContext, state: WorkflowState) -> dict:
     record, as_of, hits = state["record"], state["as_of"], state["hits"]
     # A retry that repeats the same inputs re-rolls the same draft — feed
     # the failed critique back so the second attempt can actually differ.
     feedback = None
     if state.get("attempts", 0) and state.get("critique") and state["critique"].issues:
-        feedback = "\n".join(f"- {issue}" for issue in state["critique"].issues)
+        lines = list(state["critique"].issues)
+        # After a gap-fill round, also what it looked up: the retry may fall back on
+        # an old amending provision only once the consolidated article was searched for.
+        lookup = _lookup_note(state)
+        if lookup:
+            lines.append(lookup)
+        feedback = "\n".join(f"- {line}" for line in lines)
     with step_span(
         ctx.tracer,
         "propose",
@@ -277,11 +388,74 @@ def propose(ctx: StepContext, state: WorkflowState) -> dict:
             "attempt": state.get("attempts", 0) + 1,
             "model": ctx.cfg.model,
             "feedback": feedback,
+            "withheld": len(state.get("withheld") or []),
         },
     ) as span:
-        draft = ctx.proposer(record, as_of, hits, feedback)
+        draft = ctx.proposer(record, as_of, hits, feedback, state.get("withheld") or None)
         set_output(span, draft)
     return {"draft": draft, "attempts": state.get("attempts", 0) + 1}
+
+
+def narrow(ctx: StepContext, state: WorkflowState) -> dict:
+    """Tiered evidence: hold the ranked tail back from the first proposal.
+
+    A no-op (empty delta) when `first_pass_k` is 0 or the retrieval has no
+    more than k ranked hits. Otherwise the state's hits become the shown ones
+    — the critique, the mechanical checks and the item's trace all work on
+    what the model read — and the rest waits in `withheld`, listed to the
+    proposer by citation (`prompts._withheld_block`).
+    """
+    shown, withheld = prompts.first_pass_split(state["hits"], ctx.cfg.first_pass_k)
+    if not withheld:
+        return {}
+    summary = {"k": ctx.cfg.first_pass_k, "shown": len(shown), "withheld": len(withheld), "widened": False}
+    with step_span(
+        ctx.tracer, "first_pass", input_value={"k": ctx.cfg.first_pass_k, "hits": len(state["hits"])}
+    ) as span:
+        set_output(span, summary)
+    return {"hits": shown, "withheld": withheld, "retrieved": state["hits"], "first_pass": summary}
+
+
+def _needs_widening(state: WorkflowState) -> bool:
+    """Whether the first pass failed to produce a proposal the critique accepts.
+
+    Anything short of a clean pass widens: a refusal, a rejected proposal, a
+    provisional one. So the only outcome tiering can change is a proposal the
+    critique accepted on the shown extracts — the case to watch when two runs
+    are compared.
+    """
+    draft, report = state.get("draft"), state.get("critique")
+    accepted = draft is not None and draft.found and report is not None and report.verdict == "pass"
+    return not accepted or report.provisional
+
+
+def widen(ctx: StepContext, state: WorkflowState) -> dict:
+    """Show every retrieved hit and start the proposal again from nothing.
+
+    The hits go back as retrieved, followed by what the critique added
+    meanwhile (sibling chunks, later amendments). Draft, critique and attempt
+    count are reset: the run continues exactly as one that never narrowed, so
+    a widened run costs the first pass on top and differs in nothing else.
+    """
+    shown, withheld = state["hits"], state["withheld"]
+    reason = state["critique"].issues[:3] if state.get("critique") else []
+    with step_span(
+        ctx.tracer, "widen", input_value={"shown": len(shown), "withheld": len(withheld), "why": reason}
+    ) as span:
+        retrieved = state["retrieved"]
+        known = {hit.chunk_id for hit in retrieved}
+        hits = [*retrieved, *(hit for hit in shown if hit.chunk_id not in known)]
+        set_output(span, {"hits": len(hits)})
+    progress(f"  [first pass] no accepted proposal on {len(shown)} extracts: showing all {len(hits)}")
+    return {
+        "hits": hits,
+        "withheld": [],
+        "retrieved": [],
+        "first_pass": {**state["first_pass"], "widened": True},
+        "draft": None,
+        "critique": None,
+        "attempts": 0,
+    }
 
 
 def critique(ctx: StepContext, state: WorkflowState) -> dict:
@@ -517,6 +691,49 @@ def _check_dates(
     return extra_hits, income_year_dates_proven
 
 
+def _check_later_amendments(
+    db, state: WorkflowState, draft, hits, report: CritiqueReport, mech_notes: list[str]
+) -> list[RetrievalHit]:
+    """Later texts amending the section a quoted amending provision states.
+
+    The critic fails an old amending provision when another extract amends the
+    same provision later (prompt 0.17.0, «SUPERSEDED AMENDMENT»); this puts the
+    later amendments the corpus holds among the extracts, for the critic and for
+    the retry, and names them in a pre-check note (`amendments.later_amendments`).
+    Returns the ones not already among the hits.
+    """
+    cited = quotes.hit_by_id(hits, draft.citation_chunk_id)
+    if cited is None or not report.extract_offsets or not state.get("jurisdictions"):
+        return []
+    held = retrieval.held_figures(_current_value(state["record"], state["as_of"]), state["record"].information.unit)
+    with db() as conn:
+        section, later = amendments.later_amendments(
+            conn, cited.chunk_id, report.extract_offsets[0], state["jurisdictions"], state["as_of"], held
+        )
+    if not later:
+        return []
+    named = "; ".join(f"{hit.citation} (in force since {retrieval.validity_start(hit.validity)})" for hit in later)
+    mech_notes.append(
+        f"later amendment: the quote is from {cited.citation} (in force since "
+        f"{retrieval.validity_start(cited.validity)}), which states {section} as it read then. The corpus holds "
+        f"later texts amending {section}, in force on or before {state['as_of'].isoformat()}: {named}. "
+        "They are among the extracts: when one replaces the quoted figure, the latest wording governs "
+        "(SUPERSEDED AMENDMENT)."
+    )
+    # In the issues too: the retry's feedback names them, and a failure they
+    # cause earns one attempt more (`_retry_proposal`).
+    report.issues.append(
+        f"{LATER_AMENDMENT_NOTE} of {section}: {named}. When one substitutes the quoted figure "
+        "(«by substituting “€13,000” for “€12,012”»), the first figure is the provision's new wording: quote that "
+        "amendment."
+    )
+    replacing = [hit.citation for hit in later if _replaces_held(hit.content, held)]
+    if replacing:
+        report.issues.append(f"{LATER_REPLACES_HELD_NOTE}: {'; '.join(replacing)}")
+    known = {hit.chunk_id for hit in hits}
+    return [hit for hit in later if hit.chunk_id not in known]
+
+
 def _critique(ctx: StepContext, state: WorkflowState, db) -> dict:
     record, as_of, hits = state["record"], state["as_of"], state["hits"]
     # The critique corrects the draft (a resolved chunk id, a rounding): it
@@ -539,6 +756,7 @@ def _critique(ctx: StepContext, state: WorkflowState, db) -> dict:
             if draft.derivation:
                 _check_derived(db, state, draft, hits, report, mech_notes)
             extra_hits, income_year_dates_proven = _check_dates(db, state, draft, hits, report, mech_notes)
+            extra_hits += _check_later_amendments(db, state, draft, [*hits, *extra_hits], report, mech_notes)
 
             report.values_sane = _values_sane(info.unit, draft)
             if not report.values_sane:
@@ -555,14 +773,50 @@ def _critique(ctx: StepContext, state: WorkflowState, db) -> dict:
             if extra_hits:
                 hits = [*hits, *extra_hits]
 
-            findings = ctx.critic(record, as_of, draft, hits, mech_notes or None)
+            # The critic passes an old amending provision only when the consolidated
+            # article was looked up and is not held: tell it what was looked up.
+            lookup = _lookup_note(state)
+            if lookup:
+                mech_notes.append(lookup)
+
+            # Every check below is AND-ed with its mechanical result, so a proposal
+            # the mechanical checks refuse fails whatever the critic answers: the
+            # critic is not called for it (agent 0.10.0), and the retry works from
+            # the mechanical feedback — the passage it misquoted, the operand that
+            # failed. On the runs of 1–25 Nov 2026 that was 992 of 7 074 critic
+            # calls, each resending the whole evidence.
+            refused = not (report.citation_verified and report.dates_consistent and report.values_sane)
+            if refused and not ctx.cfg.critic_on_refused:
+                report.issues.append(CRITIC_NOT_CONSULTED_NOTE)
+                findings = CritiqueFindings()
+            else:
+                shown = hits
+                if ctx.cfg.critique_focus:
+                    shown = focus.critique_hits(
+                        draft, hits, info.unit, retrieval.held_figures(_current_value(record, as_of), info.unit)
+                    )
+                span.set_attribute("critique.extracts_shown", len(shown))
+                span.set_attribute("critique.extracts_retrieved", len(hits))
+                findings = ctx.critic(record, as_of, draft, shown, mech_notes or None)
             report.issues.extend(findings.issues)
             report.citation_verified = report.citation_verified and findings.citation_supports_value
             # Confirming the value EUROMOD already holds changes nothing,
             # whatever date the proposal gives it: tscersi_rate2 (0.07) and
             # tscer_red_coef2 (0.3233) were right and refused on the 5 Nov
             # run for a valid_from the critique would have dated otherwise.
-            confirms_held = findings.citation_supports_value and _confirms_held(draft, _current_value(record, as_of))
+            # Not when a later amendment in view substitutes another figure for the
+            # held one: then the date objection says the held value itself was
+            # replaced (the rent credit's €750 cap, «“€1,000” for “€750”» in
+            # Finance Act 2024 s. 5 from 1 January 2024, was confirmed on the
+            # 30 Nov 2026 run because €750 was the value held), and the failure
+            # earns one attempt more. A later amendment that leaves the figure
+            # alone (section 531AN's tables, the USC age of 70) does not count.
+            replaced = any(issue.startswith(LATER_REPLACES_HELD_NOTE) for issue in report.issues)
+            confirms_held = (
+                findings.citation_supports_value
+                and not replaced
+                and _confirms_held(draft, _current_value(record, as_of))
+            )
             if confirms_held and not findings.dates_consistent:
                 report.issues.append(
                     "note: the value is the one already held; the start-date objection does not block a confirmation"
@@ -637,6 +891,7 @@ def diff(ctx: StepContext, state: WorkflowState) -> dict:
             parameter_ref=state.get("parameter_ref"),
             derived_from=state.get("derived_from") or None,
             scout=state["scout"].summary() if state.get("scout") else None,
+            first_pass=state.get("first_pass") or None,
             derivation=(
                 _derivation_summary(draft, state.get("hits", []))
                 if draft is not None and draft.found and draft.derivation
@@ -678,7 +933,14 @@ def _retry_proposal(ctx: StepContext, state: WorkflowState) -> bool:
         and draft.found
         and (
             state.get("attempts", 0) < MAX_PROPOSAL_ATTEMPTS
-            or (state.get("attempts", 0) < MAX_PROPOSAL_ATTEMPTS + 1 and quotes.misquoted_only(report.issues))
+            or (
+                state.get("attempts", 0) < MAX_PROPOSAL_ATTEMPTS + 1
+                and (
+                    quotes.misquoted_only(report.issues)
+                    or any(issue.startswith(LATER_AMENDMENT_NOTE) for issue in report.issues)
+                    or CRITIC_NOT_CONSULTED_NOTE in report.issues
+                )
+            )
         )
         and not ctx.deterministic  # the mock extractor is deterministic; retrying can't help
     )
@@ -818,7 +1080,16 @@ def invoke(ctx: StepContext, state: WorkflowState) -> WorkflowState:
     state.update(frame(ctx, state))
     state.update(retrieve(ctx, state))
     if state["hits"]:
+        # Tiered evidence (off by default): a first proposal over the best-ranked
+        # extracts, the whole retrieval only when that one is not accepted.
+        state.update(narrow(ctx, state))
         _propose_and_critique(ctx, state)
+        if state.get("withheld") and _needs_widening(state):
+            state.update(widen(ctx, state))
+            _propose_and_critique(ctx, state)
+        # Past this point every hit is in view or was never needed: a gap-fill
+        # round retrieves afresh and must not list a stale index.
+        state["withheld"] = []
 
     # Gap-fill: the corpus is missing the text that sets the value -> discover
     # + archive-first ingest it, re-retrieve, re-propose. Each round is driven

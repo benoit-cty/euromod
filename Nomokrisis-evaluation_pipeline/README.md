@@ -10,6 +10,47 @@ Design goal: *simple*. Scoring is pure deterministic code (no LLM judge), storag
 a handful of tables + views in the shared Postgres, and the workflow under test is
 reused as-is (same retrieval, prompts, critique and Phoenix tracing).
 
+## Which evaluation is which
+
+There is one pipeline, one scorer and one results store (`eval.*`). It runs on
+three datasets that answer three questions, and a run is read through two sets
+of numbers.
+
+![The three datasets, the one pipeline and the two readings](../docs/nomos-evaluation-overview.svg)
+
+| | Golden set | Country benchmark | Panel |
+|---|---|---|---|
+| **Question** | Did a pipeline change break a known hard case? | How much of one country's yearly update can the agent do? | Which model is better? |
+| **Cases** | 113 hand-picked parameters (FR 59, ES 17, NL 15, IE 11, LT 11) | Every parameter of one country (FR 345, LT 117) | 250: a fixed stratified draw of 50 per country (FR, ES, IE, LT, NL) from the country benchmarks |
+| **Ground truth** | A value a person verified against the law | EUROMOD's own value for year Y | EUROMOD's own value for year Y |
+| **What the model sees** | The whole record, the latest EUROMOD value included | Blind: EUROMOD Y-1 only | Blind: EUROMOD Y-1 only |
+| **Stored as** | Rows in `eval.golden_cases`, verified in the UI's *Golden set* tab | Built at run time, frozen in `eval.run_cases` | Built at run time, frozen in `eval.run_cases` |
+| **Command** | `nomokrisis-eval run` | `run-benchmark FR --year 2025` | `run-benchmark panel --year 2025` |
+
+- **The golden set is a regression test**, not a measure of the job: for an
+  unchanged parameter the prompt already shows the answer.
+- **The country benchmark is the realistic task** but costly (France takes 6 to
+  7 hours per model).
+- **The panel is the dataset for comparing models** and for communication; it is
+  the one behind [docs/jrc_models_benchmark.md](../docs/jrc_models_benchmark.md)
+  from §10.6 on.
+
+The two sets of numbers:
+
+- **Seven KPI rates** (routing, value, date, citation, supportedness,
+  hallucination, retrieval recall), for every run, in `eval.run_summary`. They
+  say which step failed.
+- **Ready to accept** and **wrong proposals**, for blind runs only, in
+  `eval.run_headline` and at the top of `benchmark-report`. They say what share
+  of the yearly update the agent can handle.
+
+The UI's *Evaluation* tab lists every run with its dataset, the two headline
+numbers when the run is blind, and the seven rates. The *Golden set* tab holds
+the cases, not results.
+
+The embedding evaluation ([below](#embedding-retrieval-evaluation-dataset)) is
+separate: it scores retrieval only and compares embedding models, not LLMs.
+
 **Nothing runtime lives on disk** (ADR 0004). The golden set, its selections, the
 retrieval cases, every run and every result are rows in the `eval` schema:
 
@@ -48,7 +89,7 @@ src/nomokrisis_eval/
                                | rescore | report
     commands/embeddings.py     list-embedding-cases | build-embedding-cases | compare-embeddings
                                | run-embeddings
-db/eval_schema.sql           tables + eval.run_summary view (the UI read surface)
+db/eval_schema.sql           tables + the eval.run_summary and eval.run_headline views (the UI read surface)
 dataset/, dataset_embedding/, golden_sources/   seed fixtures for a fresh database (after
                              `docker compose down -v`), loaded by `import-golden` — NOT the
                              system of record (see "Seeding a fresh database" below)
@@ -554,6 +595,7 @@ uv run nomokrisis-eval run-benchmark FR --year 2025 --model mock/extractor --dry
 uv run nomokrisis-eval run-benchmark FR --year 2025 --model azure_openai/gpt-5.6-luna --sample 20 --seed 1
 uv run nomokrisis-eval run-benchmark FR --year 2025 --model azure_openai/gpt-5.6-luna  # all (resume works)
 uv run nomokrisis-eval benchmark-report <run-id>
+uv run nomokrisis-eval compare <run-a> <run-b>    # what a change bought and cost: outcomes, tokens, flipped cases
 ```
 
 - **Blind.** The run's `blind_before` (1 January of Y, in `eval.runs`) hides every value
@@ -598,10 +640,15 @@ later want LLM-judge evals.
 
 ## Displaying results in the Tauri app
 
-`eval.run_summary` is the UI read surface, and the app's **Evaluation tab** reads it:
-`db.rs::eval_runs` lists runs with whole-run KPI rates, `db.rs::eval_run_detail` adds the
-per-(language, country) breakdown from `eval.run_summary` plus every case row (with the
-`details` JSONB for drill-down). The Svelte side is
+`eval.run_summary` and `eval.run_headline` are the UI read surface, and the app's
+**Evaluation tab** reads them: `db/eval.rs::eval_runs` lists runs with their dataset
+(golden set, country benchmark, panel), the two headline numbers of a blind run and
+whole-run KPI rates; `db/eval.rs::eval_run_detail` adds the per-(language, country)
+breakdown plus every case row (with the `details` JSONB for drill-down).
+`eval.run_headline` mirrors `benchmark.summarize_benchmark`, and a test in
+`tests/test_schema_in_step.py` compares the two. A one-country panel run
+(`run-benchmark NL,`) is labelled a country benchmark unless it kept its default notes:
+the run does not record which of the two it was. The Svelte side is
 `ui/src/lib/components/EvalTab.svelte`: runs table → KPI cards → per-language table →
 expandable per-case list with a failures-only filter. Exercised by the
 `eval_queries_smoke` cargo test against the live stack.

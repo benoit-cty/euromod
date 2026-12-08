@@ -17,7 +17,12 @@ from .schema import (
     start_of_year_as_of,
 )
 
-PROMPT_VERSION = "0.16.0"
+PROMPT_VERSION = "0.20.0"
+
+#: How the pipeline's lookup report starts (`pipeline._lookup_note`), in the proposer's retry
+#: feedback and in the critic's pre-check notes. Both system prompts open their «NO
+#: CONSOLIDATED TEXT HELD» exception on a line carrying it, so the wording is shared.
+LOOKUP_PREFIX = "lookup:"
 
 PROPOSAL_SYSTEM = """\
 You are a legal analyst updating tax-benefit policy parameters for the EUROMOD microsimulation model.
@@ -83,15 +88,32 @@ Rules:
   value applies from, else the version's start.
 - CONSOLIDATED TEXT OVER AMENDING ACTS. An amending provision rewrites an article of another act
   («Pakeisti 17 straipsnio 1 dalį ir ją išdėstyti taip: …», «L'article L. 241-3 est ainsi
-  modifié», «Artikel 22a wordt als volgt gewijzigd», «Se modifica el artículo 66»). Its text
+  modifié», «Artikel 22a wordt als volgt gewijzigd», «Se modifica el artículo 66», «Regulation
+  10 … is amended by substituting the following Table»). Its text
   stays "in force" as an act forever, yet only states the amended article as of that
   amendment: a later amendment may have changed the figure since. When the consolidated
   article itself is among the extracts, quote the consolidated article. Quote an amending
   provision only when it enters into force in the year before the reference date or later (it
-  is then the latest wording). For an older amending provision with no consolidated article in
+  is then the latest wording). An amending provision that substitutes one figure for another
+  states the NEW figure: in «by substituting “€13,000” for “€12,012”» or «the substitution of
+  “€13,000” for “€12,012”» the value is €13,000, the first figure — quote that substitution as the
+  supporting extract. For an older amending provision with no consolidated article in
   view, return found=false and name the consolidated article in missing_sources
   («Lietuvos Respublikos piniginės socialinės paramos nepasiturintiems gyventojams įstatymo
   17 straipsnis») — it is looked up and the search retried.
+  NO CONSOLIDATED TEXT HELD — the one exception, open only AFTER that lookup. Some texts have
+  no consolidated version to find: a statutory instrument amended only by later instruments,
+  an act held only as it was enacted. The review feedback then carries a "lookup:" line
+  listing what was searched in the corpus and what was found. When that line shows the
+  consolidated article was looked up and the extracts still hold no consolidated version of
+  it, the older amending provision is the latest wording held: quote it — unless another
+  extract amends, replaces or repeals the same provision from a later date that is on or
+  before the reference date (that later text governs: quote it if it states the value, else
+  return found=false). The article as originally enacted, which the amending provision
+  rewrote, is NOT a consolidated version: the amendment prevails over it. Say in `reasoning`
+  that the value rests on an amending provision because no consolidated text is held, and
+  since when it is in force. Without a "lookup:" line the exception does not apply: return
+  found=false and name the consolidated article.
 - Return found=false ONLY when no extract states a value for the described concept in force on the
   reference date (or, as above, later in the system year). Never guess a value that is not present in the extracts.
 - DERIVATION, used sparingly: when NO extract states the value itself but the extracts state
@@ -170,6 +192,18 @@ each producing one boolean (true = the check passes):
    states a different figure, the consolidated article wins: fail the check too. This does not
    apply to the income-year finance-act articles above, nor to an amending provision entering
    into force in the year before the reference date or later.
+   NO CONSOLIDATED TEXT HELD — the one exception to SUPERSEDED AMENDMENT: when the
+   deterministic pre-checks carry a "lookup:" note showing that the consolidated article was
+   looked up in the corpus, and the extracts hold no consolidated version of it (the article
+   as originally enacted, which the amendment rewrote, is not one), the older amending
+   provision is the latest wording held. Do NOT fail the check for its age, and add the issues
+   entry "note: the value rests on an amending provision in force since <date>; no
+   consolidated text is held". Fail the check only when another extract amends, replaces or
+   repeals the same provision from a later date that is on or before the reference date, and
+   name that extract. Without a "lookup:" note the exception does not apply.
+   A SUBSTITUTION STATES THE NEW FIGURE: an amending provision «by substituting “€13,000” for
+   “€12,012”» (or «the substitution of “€13,000” for “€12,012”») states €13,000, the first figure,
+   as the provision's wording from its date; a proposal quoting it for that figure is supported.
 3. values_sane — units plausible (rates in [0,1] for unit "/1", percentage points for "/100"), bracket thresholds strictly
    ascending, no absurd magnitude versus the current value.
 
@@ -214,7 +248,10 @@ def _hits_block(hits: list[RetrievalHit]) -> str:
             f"[chunk_id: {hit.chunk_id}]\n"
             f"citation: {hit.citation} | validity: {hit.validity} | status: {_status(hit)} "
             f"| lang: {hit.lang}"
-            f"{' | LATER IN THE SYSTEM YEAR' if hit.method == 'later_in_year' else ''}\n"
+            f"{' | LATER IN THE SYSTEM YEAR' if hit.method == 'later_in_year' else ''}"
+            f"{' | LATER AMENDMENT OF THE QUOTED SECTION' if hit.method == 'later_amendment' else ''}"
+            f"{' | MADE UNDER A RETRIEVED PROVISION' if hit.method == 'delegated' else ''}"
+            f"{' | AMENDS A RETRIEVED SECTION' if hit.method == 'amending' else ''}\n"
             f"{hit.content}"
         )
     return "\n\n---\n\n".join(parts)
@@ -223,9 +260,10 @@ def _hits_block(hits: list[RetrievalHit]) -> str:
 #: Hits in the list on purpose, not by rank: a citation the record names, an
 #: article a missing source, a cross-reference, an implementing act or a
 #: same-act reference located (all `located`), a version entering into force
-#: later in the system year, a sibling chunk completing an article. Dropped to
-#: fit a context window only once every ranked hit is gone.
-_UNRANKED = frozenset({"citation", "located", "later_in_year", "sibling"})
+#: later in the system year, a sibling chunk completing an article, an
+#: instrument made under a retrieved provision, a text amending a retrieved
+#: section. Dropped to fit a context window only once every ranked hit is gone.
+_UNRANKED = frozenset({"citation", "located", "later_in_year", "later_amendment", "sibling", "delegated", "amending"})
 _HIT_SEPARATOR = "\n\n---\n\n"
 
 
@@ -258,6 +296,48 @@ def fit_hits(
         dropped.add(id(hit))
         total -= sizes[id(hit)]
     return [h for h in hits if id(h) not in dropped]
+
+
+def first_pass_split(hits: list[RetrievalHit], k: int) -> tuple[list[RetrievalHit], list[RetrievalHit]]:
+    """(shown, withheld) for a first proposal over less evidence, both in the original order.
+
+    Shown: the k best-scored ranked hits (hybrid/fts/vector) and every
+    `_UNRANKED` hit — those are in the list on purpose, and several exist to
+    stop a confident wrong answer (the version entering into force later in
+    the year, the text amending the retrieved section). Withheld: the ranked
+    tail. On the queue of 24 Nov 2026, the chunk a first-pass proposal cited
+    was among the first 8 hits in 76 % of the runs and the first 15 in 93 %.
+    """
+    ranked = [h for h in hits if h.method not in _UNRANKED]
+    if k <= 0 or len(ranked) <= k:
+        return hits, []
+    best = sorted(ranked, key=lambda h: h.score if h.score is not None else float("-inf"), reverse=True)[:k]
+    kept = {id(h) for h in best}
+    withheld = [h for h in ranked if id(h) not in kept]
+    dropped = {id(h) for h in withheld}
+    return [h for h in hits if id(h) not in dropped], withheld
+
+
+def _withheld_block(withheld: list[RetrievalHit]) -> str:
+    """One line per extract retrieved and not shown: enough to ask for it by name.
+
+    Deterministic on purpose — a model-written summary would cost a call, could
+    be wrong, and could never be quoted: an extract is verified against the
+    chunk's own text.
+    """
+    lines = [
+        f"- {hit.citation} | validity: {hit.validity} | status: {_status(hit)}"
+        + (f" | {hit.context_header.split(' > ')[0]}" if hit.context_header else "")
+        for hit in withheld
+    ]
+    return (
+        "\n\nOther retrieved extracts, NOT SHOWN (lower-ranked by the search; their text is available):\n"
+        + "\n".join(lines)
+        + "\nYou cannot quote an extract that is not shown. If the extracts above do not state the "
+        "value and one of these may, answer found=false and name it in missing_sources: every extract "
+        "listed here is then shown to you. Do not settle for a weaker extract above when a listed "
+        "one is the text that sets the value."
+    )
 
 
 def _parameter_block(record: ParameterRecord, as_of: date) -> str:
@@ -365,9 +445,16 @@ def build_proposal_user(
     as_of: date,
     hits: list[RetrievalHit],
     feedback: str | None = None,
+    withheld: list[RetrievalHit] | None = None,
 ) -> str:
-    """User message for the proposal step; feedback carries a failed critique on retries."""
+    """User message for the proposal step; feedback carries a failed critique on retries.
+
+    `withheld` (tiered evidence, `WORKFLOW_FIRST_PASS_K`) adds the index of the
+    extracts retrieved and not shown; without it the message is what it always was.
+    """
     message = _parameter_block(record, as_of) + "\n\nRetrieved legal extracts:\n\n" + _hits_block(hits)
+    if withheld:
+        message += _withheld_block(withheld)
     if feedback:
         message += (
             "\n\nYour previous proposal was rejected by review. "

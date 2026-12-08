@@ -35,29 +35,41 @@ COPY --from=ghcr.io/astral-sh/uv:0.12 /uv /uvx /bin/
 
 WORKDIR /app
 
-# The uv workspace (root pyproject.toml + its one uv.lock, the same lock the
-# test suites run on), the three packages the worker runs, the worker itself,
-# and the MCP server (a workspace member: uv reads every member's pyproject).
-# One `uv sync` of the worker package installs all four into /app/.venv (torch
-# from the index of the chosen extra).
+# Layers from the slowest-changing to the fastest, so that a code change rebuilds in about
+# a minute instead of reinstalling 9 GB (until 26 Nov 2026 the sources came first, and any
+# edit re-ran everything below; /home ran out of space twice that way).
+#
+# 1. The third-party dependencies, from the one lock (the same lock the test suites run on):
+#    the root pyproject + uv.lock and every member's pyproject.toml, no member source.
+#    `--no-install-workspace` installs everything but the five workspace packages.
 COPY pyproject.toml uv.lock /app/
+COPY nomos-llm/pyproject.toml /app/nomos-llm/
+COPY Nomotheca-RAG/ingest/pyproject.toml /app/Nomotheca-RAG/ingest/
+COPY Nomoscope-agentic-workflow/pipeline/pyproject.toml /app/Nomoscope-agentic-workflow/pipeline/
+COPY Nomokrisis-evaluation_pipeline/pyproject.toml /app/Nomokrisis-evaluation_pipeline/
+COPY Nomergon-worker/pyproject.toml /app/Nomergon-worker/
+COPY mcp-server/pyproject.toml /app/mcp-server/
+
+WORKDIR /app/Nomergon-worker
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --package nomergon-worker --extra "${WORKER_VARIANT}" --no-install-workspace
+
+# 2. Playwright's Chromium and its system libraries (Legifrance ELI tier 3), and Firefox
+#    for contributed PDFs a portal serves to a browser only (contributed.fetch_in_browser:
+#    sante.gouv.fr's Bulletin officiel). Playwright itself came with step 1.
+RUN /app/.venv/bin/playwright install --with-deps chromium firefox \
+    && rm -rf /var/lib/apt/lists/*
+
+# 3. The workspace's own code (a few MB; .dockerignore keeps the rest of the repo out of
+#    the build context), installed editable on top: seconds.
 COPY nomos-llm /app/nomos-llm
 COPY Nomotheca-RAG/ingest /app/Nomotheca-RAG/ingest
 COPY Nomoscope-agentic-workflow/pipeline /app/Nomoscope-agentic-workflow/pipeline
 COPY Nomokrisis-evaluation_pipeline /app/Nomokrisis-evaluation_pipeline
 COPY Nomergon-worker /app/Nomergon-worker
 COPY mcp-server /app/mcp-server
-
-WORKDIR /app/Nomergon-worker
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --package nomergon-worker --extra "${WORKER_VARIANT}"
-
-# Playwright's Chromium and its system libraries (Legifrance ELI tier 3), and
-# Firefox for contributed PDFs a portal serves to a browser only
-# (contributed.fetch_in_browser: sante.gouv.fr's Bulletin officiel).
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv run --frozen --no-dev --no-sync --package nomergon-worker playwright install --with-deps chromium firefox \
-    && rm -rf /var/lib/apt/lists/*
 
 # The three CLIs on PATH for `docker exec`: nomergon, nomoscope-workflow, nomokrisis-eval.
 ENV PATH="/app/.venv/bin:${PATH}"

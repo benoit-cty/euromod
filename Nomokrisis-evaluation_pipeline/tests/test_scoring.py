@@ -478,3 +478,29 @@ def test_vector_leg_records_an_fts_only_retrieval():
     assert score_item(case, item).vector_leg is False
     item.retrieval_trace = [RetrievalHit(chunk_id="c1", citation="x", method="citation")]
     assert score_item(case, item).vector_leg is None
+
+
+def test_a_proposal_equal_to_a_recorded_law_value_is_a_confirmed_finding():
+    # Irish LPT band 16: EUROMOD keeps the 2013 schedule (1 485), the 2021 Act charges 2 065.
+    case = make_case(routing=Routing.UNCHANGED, value=1485.0)
+    item = _quoting("16 | 1,400,001-1,487,500 | 1,443,750", 2065.0)
+    findings = {(item.model_target, item.as_of.year): 2065.0}
+    result = score_item(case, item, law_findings=findings)
+    assert result.value_correct is False
+    assert result.euromod_discrepancy == "confirmed"
+    # Another figure, or no record, stays a wrong value.
+    assert score_item(case, _quoting("…", 2064.0), law_findings=findings).euromod_discrepancy is None
+    assert score_item(case, item).euromod_discrepancy is None
+
+
+def test_a_change_during_the_year_where_euromod_kept_its_value_is_a_mid_year_finding():
+    # A PRSI rate raised on 1 October of the system year (S.I. No. 534 of 2024, reg. 4; decision D-019).
+    case = make_case(routing=Routing.UNCHANGED, value=0.0201)
+    item = _quoting("“2.11 percent”", 0.0211)
+    item.proposed_value.valid_from = date(item.as_of.year, 10, 1)
+    assert score_item(case, item).euromod_discrepancy == "mid_year"
+    # From 1 January it is a plain different value, and so is a change EUROMOD made itself.
+    item.proposed_value.valid_from = date(item.as_of.year, 1, 1)
+    assert score_item(case, item).euromod_discrepancy is None
+    item.proposed_value.valid_from = date(item.as_of.year, 10, 1)
+    assert score_item(make_case(routing=Routing.CHANGED, value=0.0201), item).euromod_discrepancy is None

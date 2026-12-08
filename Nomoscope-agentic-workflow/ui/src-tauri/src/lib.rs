@@ -13,13 +13,16 @@
 //! internet is a row in `ops.jobs` (jobs.rs) that the worker picks up. The
 //! only file it ever writes is the EUROMOD export. Besides decisions and jobs,
 //! the one thing it changes in the database is a parameter's metadata,
-//! through `params.edit_parameter` (ADR 0005).
+//! through `params.edit_parameter` (ADR 0005), and the LLM settings (models
+//! and endpoint addresses, never a key) through `ops.set_llm_settings`.
 
 mod db;
 mod golden;
 mod jobs;
+mod llm_settings;
 mod pg;
 mod pool;
+mod schema_check;
 mod store;
 
 use golden::GoldenVerifyPayload;
@@ -83,6 +86,21 @@ struct EvalRunPayload {
 }
 
 #[derive(Deserialize)]
+struct CountryPayload {
+    country: String,
+}
+
+#[derive(Deserialize)]
+struct InstrumentPayload {
+    instrument_id: String,
+}
+
+#[derive(Deserialize)]
+struct UnitPayload {
+    unit_id: String,
+}
+
+#[derive(Deserialize)]
 struct InstrumentSearchPayload {
     country: String,
     query: String,
@@ -130,13 +148,21 @@ async fn get_env_config(db: State<'_, Db>) -> Result<Value, String> {
     let phoenix_project = std::env::var("PHOENIX_PROJECT_NAME")
         .unwrap_or_else(|_| "nomoscope-agentic-workflow".to_string());
     let db_url = pool::redact(&db.url());
-    let (reviewer, db_error) = match with_client(db, pg::current_user).await {
-        Ok(user) => (Some(user), None),
-        Err(e) => (None, Some(e)),
+    // The login, and what the database lacks compared to this build
+    // (schema_check.rs: `make upgrade` fixes it).
+    let (reviewer, db_error, db_behind) = match with_client(db, |client| {
+        let user = pg::current_user(client)?;
+        Ok((user, schema_check::behind(client)))
+    })
+    .await
+    {
+        Ok((user, behind)) => (Some(user), None, behind),
+        Err(e) => (None, Some(e), Vec::new()),
     };
     Ok(json!({
         "reviewer": reviewer,
         "db_error": db_error,
+        "db_behind": db_behind,
         "db_url": db_url,
         "phoenix_endpoint": phoenix_endpoint.trim_end_matches('/'),
         "phoenix_project": phoenix_project,
@@ -362,6 +388,33 @@ async fn score_sentences(
 }
 
 #[tauri::command]
+async fn country_instruments(db: State<'_, Db>, payload: CountryPayload) -> Result<Value, String> {
+    with_client(db, move |client| {
+        db::corpus::country_instruments(client, &payload.country)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn instrument_articles(
+    db: State<'_, Db>,
+    payload: InstrumentPayload,
+) -> Result<Value, String> {
+    with_client(db, move |client| {
+        db::corpus::instrument_articles(client, &payload.instrument_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn unit_versions(db: State<'_, Db>, payload: UnitPayload) -> Result<Value, String> {
+    with_client(db, move |client| {
+        db::corpus::unit_versions(client, &payload.unit_id)
+    })
+    .await
+}
+
+#[tauri::command]
 async fn search_instruments(
     db: State<'_, Db>,
     payload: InstrumentSearchPayload,
@@ -430,6 +483,22 @@ async fn worker_status(db: State<'_, Db>) -> Result<Value, String> {
     with_client(db, jobs::worker_status).await
 }
 
+/// The LLM settings dialog: the app's settings, the worker's view of them, the
+/// models with why one cannot be called, the latest changes (llm_settings.rs).
+#[tauri::command]
+async fn llm_settings(db: State<'_, Db>) -> Result<Value, String> {
+    with_client(db, llm_settings::load).await
+}
+
+/// Save the dialog's changes through `ops.set_llm_settings`: all or none.
+#[tauri::command]
+async fn set_llm_settings(
+    db: State<'_, Db>,
+    payload: llm_settings::SavePayload,
+) -> Result<Value, String> {
+    with_client(db, move |client| llm_settings::save(client, &payload)).await
+}
+
 pub fn run() {
     tauri::Builder::default()
         .manage(Db::from_env())
@@ -449,6 +518,9 @@ pub fn run() {
             search_articles,
             score_sentences,
             search_instruments,
+            country_instruments,
+            instrument_articles,
+            unit_versions,
             eval_runs,
             eval_run_detail,
             golden_cases,
@@ -462,6 +534,8 @@ pub fn run() {
             cancel_job,
             list_jobs,
             worker_status,
+            llm_settings,
+            set_llm_settings,
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

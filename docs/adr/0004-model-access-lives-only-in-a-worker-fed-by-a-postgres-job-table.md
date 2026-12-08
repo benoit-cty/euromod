@@ -72,3 +72,11 @@ file the workstation ever writes is the EUROMOD export, one file per country.
   machine. The MCP server submits `encode` jobs and so needs a login, not a read-only one.
 - Per-analyst logins make `submitted_by` and each decision's reviewer come from
   `current_user`, replacing the `REVIEWER`/`USER` env-var guess.
+- *Amended 26 Nov 2026:* the model list is no longer set in the worker's `.env` alone. The
+  apps' **LLM settings** dialog (ribbon, Connection group) writes `ops.llm_settings` through
+  `ops.set_llm_settings` — the roles' models, `WORKER_MODELS`, and an OpenAI-compatible
+  endpoint's `<NAME>_LLM_BASE_URL` / `_RESPONSES_MODELS` / `_MAX_RETRIES`, audited in
+  `ops.llm_setting_changes` — and the worker lays them over its `.env` for every new job.
+  Any analyst may change them. The workstation still holds no key: the function refuses
+  every other setting, and the worker keeps the `.env`'s address for an endpoint whose key
+  the `.env` holds, so a login cannot redirect a key to another server.

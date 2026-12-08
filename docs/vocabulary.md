@@ -134,9 +134,11 @@ The classical pyramid, in the words each country uses:
 | Level | France | Lithuania | Ireland |
 |---|---|---|---|
 | Statute (parliament) | *loi* — incl. the annual *loi de finances* (LF) and *loi de financement de la sécurité sociale* (LFSS) | *įstatymas* | Act (e.g. Finance Act) |
-| Government regulation | *décret* | *Vyriausybės nutarimas* | Statutory Instrument (SI) |
-| Ministerial order | *arrêté* | *ministro įsakymas* | Ministerial regulation |
+| Government regulation | *décret* | *Vyriausybės nutarimas* | Statutory Instrument made by the Government (an Order) |
+| Ministerial order | *arrêté* | *ministro įsakymas* | Statutory Instrument made by a Minister (most Regulations) |
 | Administrative guidance | *circulaire*, BOFiP | official commentary | Revenue guidance |
+
+In Ireland «Statutory Instrument» is a form, not a level: who made it decides the level ([ADR 0007](adr/0007-one-model-of-legal-instruments-across-countries.md)).
 
 This matters practically, not theoretically: **many EUROMOD values are not in the statute**.
 The statute defines the concept and delegates the number to an annual *arrêté* / *nutarimas* /

@@ -9,11 +9,15 @@ from __future__ import annotations
 
 import os
 import socket
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from dotenv import load_dotenv
 from nomoscope_workflow.config import DEFAULT_DATABASE_URL
+
+from .settings import SettingsFile, apply_overrides
 
 BGE_M3_MODEL = "BAAI/bge-m3"
 EMBEDDING_MODEL_NAME = "bge-m3"
@@ -85,6 +89,14 @@ class WorkerConfig:
     #: The one directory an ``ingest`` job may read a contributed file from
     #: (WORKER_DOCUMENT_DIR); unset, a document source must be an http(s) URL.
     document_dir: Path | None = None
+    #: The repo-root .env re-read for every job (`settings.SettingsFile`); None in tests.
+    settings: SettingsFile | None = None
+    #: The LLM settings changed from the apps (ops.llm_settings), laid over the .env for
+    #: every job (`settings.apply_overrides`); the serve loop re-reads them every poll.
+    overrides: dict[str, str] = field(default_factory=dict)
+    #: What was last published (models, their problems, the settings document); None
+    #: until the first publish.
+    published: tuple[Any, ...] | None = None
 
     @property
     def default_model(self) -> str | None:
@@ -126,13 +138,30 @@ def published_models(workflow_model: str, worker_models: str) -> list[str]:
     return list(dict.fromkeys(n for n in names if n))
 
 
-def load_config(repo_root: Path | None = None) -> WorkerConfig:
-    """Build the config from ``.env`` files and the process environment."""
+def models_from(env: Mapping[str, str]) -> list[str]:
+    """The models to publish, from an environment (WORKFLOW_MODEL first, then WORKER_MODELS)."""
+    return published_models(env.get("WORKFLOW_MODEL", "mock/extractor"), env.get("WORKER_MODELS", ""))
+
+
+def job_settings(cfg: WorkerConfig, environ: Mapping[str, str]) -> tuple[dict[str, str], dict[str, str]]:
+    """The settings a job starts with: `environ`, then the .env as it is now, then the
+    LLM settings changed from the apps; and the app settings ignored, with why."""
+    env = cfg.settings.apply(environ) if cfg.settings is not None else dict(environ)
+    return apply_overrides(env, cfg.overrides)
+
+
+def load_config(repo_root: Path | None = None, *, watch_settings: bool = False) -> WorkerConfig:
+    """Build the config from ``.env`` files and the process environment.
+
+    ``watch_settings``: keep the .env to re-read it for every job (`nomergon serve`).
+    """
     root = repo_root or find_repo_root()
     load_dotenv(root / ".env")
+    # After load_dotenv: a key it filled in agrees with the file and follows it.
+    settings = SettingsFile(root / ".env") if watch_settings else None
 
     database_url = _env("WORKER_DATABASE_URL", "") or _env("WORKFLOW_DATABASE_URL", DEFAULT_DATABASE_URL)
-    models = published_models(_env("WORKFLOW_MODEL", "mock/extractor"), _env("WORKER_MODELS", ""))
+    models = models_from(os.environ)
     return WorkerConfig(
         repo_root=root,
         database_url=database_url,
@@ -146,4 +175,5 @@ def load_config(repo_root: Path | None = None) -> WorkerConfig:
         event_retention_days=_int_env("WORKER_EVENT_RETENTION_DAYS", 30),
         worker_id=_env("WORKER_ID", "") or default_worker_id(),
         document_dir=Path(_env("WORKER_DOCUMENT_DIR", "")) if _env("WORKER_DOCUMENT_DIR", "") else None,
+        settings=settings,
     )

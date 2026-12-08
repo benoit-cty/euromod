@@ -98,3 +98,151 @@ CREATE TABLE IF NOT EXISTS ops.worker_models (
     published_by text NOT NULL,              -- worker_id
     published_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- ---------------------------------------------------------- LLM settings ----
+-- The LLM connection settings an analyst may change from the apps' settings
+-- dialog while everything runs: which models are the default and the roles'
+-- models, which models the pickers offer, and the address and routing of an
+-- OpenAI-compatible endpoint. The worker reads this table every poll and lays
+-- it over its .env for each new job (nomergon/settings.py apply_overrides).
+-- Never a key: API keys, the built-in providers' addresses and the worker's
+-- own settings stay in the worker's .env (ADR 0004), and an endpoint whose key
+-- is in the .env keeps the .env's address, so a key is never sent elsewhere.
+-- Written only through ops.set_llm_settings (one transaction, every change
+-- appended to ops.llm_setting_changes under session_user).
+CREATE TABLE IF NOT EXISTS ops.llm_settings (
+    key     text PRIMARY KEY,
+    value   text NOT NULL,
+    set_by  text NOT NULL DEFAULT session_user,
+    set_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS ops.llm_setting_changes (
+    id          bigserial PRIMARY KEY,
+    key         text NOT NULL,
+    old_value   text,
+    new_value   text,               -- NULL: back to the worker's .env
+    changed_by  text NOT NULL DEFAULT session_user,
+    changed_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS llm_setting_changes_at_idx ON ops.llm_setting_changes (changed_at DESC);
+
+-- What the worker publishes for the dialog: per model, why it cannot be called
+-- (a missing key, an undeclared prefix; NULL = callable), and per worker the
+-- LLM settings of its .env (the allow-listed keys only, addresses without a
+-- password), the endpoints whose key it holds and the app settings it ignores.
+-- Added by a guarded ALTER so the file stays a no-op once current.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = 'ops' AND table_name = 'worker_models' AND column_name = 'problem') THEN
+    ALTER TABLE ops.worker_models ADD COLUMN problem text;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = 'ops' AND table_name = 'workers' AND column_name = 'llm_settings') THEN
+    ALTER TABLE ops.workers ADD COLUMN llm_settings jsonb;
+  END IF;
+END $$;
+
+-- The functions are (re)created only when their version comment differs, so a
+-- worker that does not own them still starts; bump the version with the body.
+-- nomergon/settings.py override_problem mirrors ops.llm_setting_problem, and
+-- tests/test_db_smoke.py compares the two.
+DO $do$
+BEGIN
+  IF coalesce(obj_description(to_regprocedure('ops.set_llm_settings(jsonb)'), 'pg_proc'), '')
+       = 'nomergon llm settings v1' THEN
+    RETURN;
+  END IF;
+
+  -- NULL when `p_value` may be stored under `p_key` (NULL value = remove), else why not.
+  CREATE OR REPLACE FUNCTION ops.llm_setting_problem(p_key text, p_value text)
+  RETURNS text LANGUAGE plpgsql IMMUTABLE AS $fn$
+  DECLARE
+    model_re constant text := '^[a-z][a-z0-9_]*/[^[:space:],]+$';
+    endpoint text;
+    item text;
+  BEGIN
+    IF p_value IS NOT NULL AND p_value ~ '[[:cntrl:]]' THEN
+      RETURN format('%s: no line breaks or control characters', p_key);
+    END IF;
+    IF p_value IS NOT NULL AND length(p_value) > 2000 THEN
+      RETURN format('%s: at most 2000 characters', p_key);
+    END IF;
+    IF p_key IN ('WORKFLOW_MODEL', 'WORKFLOW_CRITIQUE_MODEL', 'EVAL_CRITIQUE_MODEL',
+                 'EVAL_BUILDER_MODEL', 'EUROMOD_TRANSLATE_MODEL') THEN
+      IF p_value IS NULL OR p_value ~ model_re THEN
+        RETURN NULL;
+      END IF;
+      RETURN format('%s is one model, "<provider>/<model>", not %s', p_key, p_value);
+    END IF;
+    IF p_key = 'WORKER_MODELS' THEN
+      FOREACH item IN ARRAY coalesce(string_to_array(p_value, ','), '{}') LOOP
+        IF btrim(item) <> '' AND btrim(item) !~ model_re THEN
+          RETURN format('WORKER_MODELS: %s is not "<provider>/<model>"', btrim(item));
+        END IF;
+      END LOOP;
+      RETURN NULL;
+    END IF;
+    endpoint := substring(p_key FROM '^([A-Z][A-Z0-9_]*)_LLM_(?:BASE_URL|RESPONSES_MODELS|MAX_RETRIES)$');
+    IF endpoint IS NULL THEN
+      RETURN format('%s cannot be set from the app: API keys and the worker''s own settings stay in its .env', p_key);
+    END IF;
+    IF lower(endpoint) IN ('anthropic', 'openai', 'azure_openai', 'openrouter', 'together', 'mock') THEN
+      RETURN format('%s/ is a built-in provider, not an endpoint', lower(endpoint));
+    END IF;
+    IF p_value IS NULL THEN
+      RETURN NULL;
+    END IF;
+    IF p_key LIKE '%\_LLM\_BASE\_URL' AND p_value !~ '^https?://[^[:space:]@/]+(/[^[:space:]@]*)?$' THEN
+      RETURN format('%s is an http(s) address with no user or password in it', p_key);
+    END IF;
+    IF p_key LIKE '%\_LLM\_MAX\_RETRIES' AND p_value !~ '^[0-9]{1,3}$' THEN
+      RETURN format('%s is a whole number (0-999)', p_key);
+    END IF;
+    RETURN NULL;
+  END
+  $fn$;
+
+  -- Apply {key: value | null} in one transaction; null or '' removes the key
+  -- (the worker's .env applies again). Refuses the whole set if one is invalid.
+  -- Returns the settings as they now are.
+  CREATE OR REPLACE FUNCTION ops.set_llm_settings(p_changes jsonb)
+  RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = ops, pg_temp AS $fn$
+  DECLARE
+    k text;
+    v jsonb;
+    val text;
+    old text;
+    problem text;
+  BEGIN
+    IF jsonb_typeof(p_changes) IS DISTINCT FROM 'object' THEN
+      RAISE EXCEPTION 'LLM settings: expected {"SETTING": "value" | null}';
+    END IF;
+    FOR k, v IN SELECT * FROM jsonb_each(p_changes) LOOP
+      IF jsonb_typeof(v) NOT IN ('string', 'null') THEN
+        RAISE EXCEPTION 'LLM settings: % must be text or null', k;
+      END IF;
+      val := nullif(btrim(v #>> '{}'), '');
+      problem := ops.llm_setting_problem(k, val);
+      IF problem IS NOT NULL THEN
+        RAISE EXCEPTION 'LLM settings not saved: %', problem;
+      END IF;
+      SELECT s.value INTO old FROM ops.llm_settings s WHERE s.key = k FOR UPDATE;
+      CONTINUE WHEN old IS NOT DISTINCT FROM val;
+      IF val IS NULL THEN
+        DELETE FROM ops.llm_settings WHERE key = k;
+      ELSE
+        INSERT INTO ops.llm_settings (key, value, set_by, set_at)
+        VALUES (k, val, session_user, now())
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, set_by = EXCLUDED.set_by, set_at = EXCLUDED.set_at;
+      END IF;
+      INSERT INTO ops.llm_setting_changes (key, old_value, new_value, changed_by)
+      VALUES (k, old, val, session_user);
+    END LOOP;
+    RETURN coalesce((SELECT jsonb_object_agg(key, value) FROM ops.llm_settings), '{}'::jsonb);
+  END
+  $fn$;
+
+  REVOKE ALL ON FUNCTION ops.set_llm_settings(jsonb) FROM PUBLIC;
+  COMMENT ON FUNCTION ops.set_llm_settings(jsonb) IS 'nomergon llm settings v1';
+END $do$;

@@ -33,7 +33,7 @@ def conn():
     connection.close()
 
 
-def _doc(snapshot_id, valid_to=None, status=VersionStatus.IN_FORCE) -> ParsedDoc:
+def _doc(snapshot_id, valid_to=None, status=VersionStatus.IN_FORCE, note=None) -> ParsedDoc:
     ref = SourceRef(jurisdiction="FR", source_code="FR-LEGI", source_id="ZZTEST", source_type="instrument")
     version = VersionIR(
         valid_from=date(2020, 1, 1),
@@ -41,6 +41,7 @@ def _doc(snapshot_id, valid_to=None, status=VersionStatus.IN_FORCE) -> ParsedDoc
         status=status,
         source_version_id="ZZTEST-v1",
         fetch_snapshot_id=snapshot_id,
+        amendment_note=note or {},
         texts=[TextIR(lang="fr", authenticity=Authenticity.AUTHENTIC, content="Texte.")],
     )
     unit = UnitIR(path="art_1", unit_type="article", citation="ZZTEST art. 1", versions=[version])
@@ -70,12 +71,15 @@ def test_a_later_learned_end_and_repeal_are_recorded(conn):
             for _ in range(2)
         ]
         loader = LegislationLoader(conn)
-        loader.load(_doc(snaps[0]))
-        loader.load(_doc(snaps[1], valid_to=date(2024, 1, 1), status=VersionStatus.REPEALED))
-        validity, status, snapshot = conn.execute(
-            "SELECT v.validity::text, v.version_status, v.fetch_snapshot_id FROM legal_unit_versions v "
+        loader.load(_doc(snaps[0], note={"id_norma": "ZZTEST"}))
+        repeal = {"derogacion": {"fecha": "2024-01-01", "por": "ZZREPEAL"}}
+        loader.load(_doc(snaps[1], valid_to=date(2024, 1, 1), status=VersionStatus.REPEALED, note=repeal))
+        validity, status, snapshot, note = conn.execute(
+            "SELECT v.validity::text, v.version_status, v.fetch_snapshot_id, v.amendment_note FROM legal_unit_versions v "
             "WHERE v.source_version_id = 'ZZTEST-v1'"
         ).fetchone()
         assert validity == "[2020-01-01,2024-01-01)"
         assert status == "repealed"
         assert snapshot == snaps[1]
+        # The act that ended the version is kept beside the end, over what was held.
+        assert note == {"id_norma": "ZZTEST", **repeal}

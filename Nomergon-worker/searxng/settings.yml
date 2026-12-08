@@ -1,0 +1,38 @@
+# SearXNG for the worker's web search (compose service `searxng`): the gap-fill
+# scout in WORKFLOW_SCOUT=searxng mode and the RAG chat's web_search reach it at
+# SEARXNG_URL (http://searxng:8080 inside the stack). Only what this stack changes
+# is here; everything else comes from SearXNG's own default settings.
+# The one engine that answers from the JRC network through its proxy (tested
+# 30 Nov 2026 on «… site:boe.es» queries): Google's programmable search, which
+# honours `site:`. Google proper and Qwant answer «access denied», Brave an HTTP
+# error, DuckDuckGo a CAPTCHA, and Bing ignores `site:`; Startpage and Mojeek are
+# inactive in SearXNG's defaults because they sit behind a proof-of-work CAPTCHA,
+# and solving one to get past it is an anti-bot bypass — not enabled here. Keeping
+# only the engine that answers spares every query the others' timeouts (and the
+# log the engines that need a contact URL or Tor). An engine with an official API
+# and a key (Brave's or Mojeek's search API) is the way to add a second source.
+use_default_settings:
+  engines:
+    keep_only:
+      - google cse
+
+general:
+  instance_name: "Nomos search"
+  enable_metrics: false
+
+server:
+  # The secret comes from SEARXNG_SECRET (compose environment). It signs this
+  # instance's own cookies only: no user data lives here.
+  limiter: false          # one internal client, the worker: no bot detection
+  public_instance: false
+  image_proxy: false
+
+search:
+  safe_search: 0
+  formats:
+    - html
+    - json                # what nomoscope_workflow.web reads
+
+outgoing:
+  request_timeout: 6.0
+  max_request_timeout: 15.0

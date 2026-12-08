@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import calendar
+import re
 from datetime import date, datetime
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class LegalStatus(StrEnum):
@@ -190,6 +192,12 @@ class RetrievalHit(BaseModel):
     # named when it reported a missing source (retrieval.locate_named_units).
     # "later_in_year": ranked like hybrid, but a version that enters into force
     # after the reference date and within the system year (retrieval.later_in_year).
+    # "later_amendment": a later text amending the section a quoted amending
+    # provision states, put in view by the critique (amendments.later_amendments).
+    # "delegated": a chunk of an instrument made under a retrieved provision, its
+    # `implements` link followed down (delegated.delegated_instruments, ADR 0007).
+    # "amending": a text that amended a retrieved section of a principal act held
+    # as enacted (amendments.amendments_of_retrieved_sections).
     method: Literal[
         "citation",
         "fts",
@@ -199,6 +207,9 @@ class RetrievalHit(BaseModel):
         "sibling",
         "located",
         "later_in_year",
+        "later_amendment",
+        "delegated",
+        "amending",
     ] = "hybrid"
     #: Read from the instrument the chunk belongs to. Defaults to evidence so
     #: hand-built and mock hits behave exactly as before this column existed.
@@ -272,6 +283,86 @@ class ParameterRecord(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+#: What a model writes for "no value" in a field it should have left out.
+_NULL_WORDS = frozenset({"", "null", "none", "n/a"})
+#: «2025» or «2025-04» / «2025.04» where a full date is asked for.
+_PARTIAL_DATE = re.compile(r"(\d{4})(?:[-./](\d{2}))?")
+#: Dates a model may give by year or month: the start of the period, except
+#: `valid_to`, which closes on its last day.
+_DATE_FIELDS = {"valid_from": False, "official_journal_date": False, "valid_to": True}
+_LEGAL_STATUS_ALIASES = {"in_force": "enacted_in_force"}
+
+
+def _whole_date(text: str, end: bool) -> str:
+    """«2025» / «2025-04» as a full ISO date; anything else is returned untouched."""
+    match = _PARTIAL_DATE.fullmatch(text.strip())
+    if not match:
+        return text
+    year, month = int(match.group(1)), int(match.group(2)) if match.group(2) else None
+    if month is not None and not 1 <= month <= 12:
+        return text
+    if month is None:
+        month, day = (12, 31) if end else (1, 1)
+    else:
+        day = calendar.monthrange(year, month)[1] if end else 1
+    return date(year, month, day).isoformat()
+
+
+#: Whether `LenientOutput` reads leniently: `WorkflowConfig.lenient_output`, set
+#: for the process by `pipeline.step_context` (`WORKFLOW_LENIENT_OUTPUT=false`
+#: turns it off, so a comparison run can measure what it saves).
+_lenient = {"on": True}
+
+
+def set_lenient_output(on: bool) -> None:
+    _lenient["on"] = bool(on)
+
+
+class LenientOutput(BaseModel):
+    """An LLM output read for what it says, not refused for how it spells "nothing".
+
+    A structured output that fails validation is asked for again, and the
+    retry resends the whole prompt: on the runs of 15 Oct – 25 Nov 2026,
+    MiniMax M2.7 needed a second call for 632 of its 2 712 proposals — 34 M
+    prompt tokens, about a third of what its proposals cost — and nearly all
+    for a spelling: `"valid_from": "null"` (562), `"legal_status": "null"`
+    (430), a field the schema does not have set to "null" (444),
+    `"operands": null` (148; DeepSeek V4 Flash too). None of those says
+    anything else than "no value", so they are read that way:
+
+      * a key the schema does not have is dropped (the JSON schema sent to
+        the model still forbids it; nothing unknown is ever kept);
+      * "null", "none", "n/a" or an empty string is None;
+      * None in an optional field is the field's default (`operands: null`
+        is the empty list);
+      * a date given as a year or a month is its first day, `valid_to` its last.
+
+    Nothing a check relies on is loosened: a quote is still verified against
+    its chunk, and a required field left out still fails.
+    """
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_leniently(cls, data):
+        if not _lenient["on"] or not isinstance(data, dict):
+            return data
+        cleaned = {}
+        for key, value in data.items():
+            field = cls.model_fields.get(key)
+            if field is None:
+                continue
+            if isinstance(value, str) and value.strip().lower() in _NULL_WORDS:
+                value = None
+            if value is None and not field.is_required():
+                continue
+            if isinstance(value, str) and key in _DATE_FIELDS:
+                value = _whole_date(value, _DATE_FIELDS[key])
+            if key == "legal_status" and isinstance(value, str):
+                value = _LEGAL_STATUS_ALIASES.get(value.strip().lower(), value)
+            cleaned[key] = value
+        return cleaned
+
+
 class Operand(BaseModel):
     """One figure a derivation uses, with the verbatim extract that states it.
 
@@ -287,7 +378,7 @@ class Operand(BaseModel):
     supporting_extract: str = Field(description="VERBATIM contiguous quote from that chunk containing the figure")
 
 
-class ProposalDraft(BaseModel):
+class ProposalDraft(LenientOutput):
     """Structured output of the proposal step (LLM or mock extractor)."""
 
     model_config = ConfigDict(extra="forbid")
@@ -330,7 +421,7 @@ class ProposalDraft(BaseModel):
     operands: list[Operand] = Field(default_factory=list)
 
 
-class CritiqueFindings(BaseModel):
+class CritiqueFindings(LenientOutput):
     """Structured output of the LLM critique pass."""
 
     model_config = ConfigDict(extra="forbid")
@@ -415,6 +506,12 @@ class ReviewItem(BaseModel):
     # Gap-fill provenance: queries run / instruments auto-ingested before the
     # final retrieval, so the reviewer sees the corpus was extended by this run.
     scout: dict | None = None
+    #: Tiered evidence (`WORKFLOW_FIRST_PASS_K`): {"k", "shown", "withheld",
+    #: "widened"} when the first proposal read fewer extracts than retrieved;
+    #: `widened` false means the value was accepted on the shown ones alone,
+    #: and `retrieval_trace` then lists only those. None when tiering is off
+    #: or had nothing to hold back.
+    first_pass: dict | None = None
     #: «a / b with a = 347.83 (AKW, artikel 12), b = 286.45 (AKW, artikel 12)»
     #: when the value was derived from quoted operands rather than stated.
     derivation: str | None = None

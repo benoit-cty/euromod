@@ -27,6 +27,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from nomotheca_ingest.core.snapshots import get_with_retries
+from nomotheca_ingest.countries.ie.directory import directory_url, is_directory
 from nomotheca_ingest.countries.ie.revised import is_revised, revised_url
 from nomotheca_ingest.countries.ie.si import is_si, si_url
 
@@ -72,6 +73,8 @@ def url_for_ref(ref: SourceRef) -> str:
     """Map an IE source reference onto the URL that serves it."""
     if ref.source_id.startswith(ACT_INDEX_PREFIX):
         return act_index_url(ref.source_id.removeprefix(ACT_INDEX_PREFIX))
+    if is_directory(ref.source_id):
+        return directory_url(ref.source_id)
     if is_revised(ref.source_id):
         return revised_url(ref.source_id)
     if is_si(ref.source_id):

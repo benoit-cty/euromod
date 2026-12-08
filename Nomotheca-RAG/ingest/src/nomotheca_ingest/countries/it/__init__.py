@@ -1,0 +1,1 @@
+"""Italian legislation adapter (Normattiva)."""

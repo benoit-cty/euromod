@@ -32,6 +32,7 @@ from nomotheca_ingest.core.ir import (
     VersionStatus,
 )
 from nomotheca_ingest.core.text import UniqueCitations, month_names, path_token, pipe_rows
+from nomotheca_ingest.countries.ie.directory import is_directory, parse_directory
 from nomotheca_ingest.countries.ie.fetcher import (
     ACT_INDEX_PREFIX,
     SOURCE_CODE_EISB,
@@ -125,6 +126,8 @@ def parse_ie(payload: bytes, ref: SourceRef, snapshot: Snapshot) -> ParsedDoc:
     """Parse an archived Irish payload into a parsed document IR."""
     if ref.source_id.startswith(ACT_INDEX_PREFIX):
         return _parse_act_index(payload, ref)
+    if is_directory(ref.source_id):
+        return parse_directory(payload, ref)
     if is_revised(ref.source_id):
         return parse_revised(payload, ref, snapshot)
     if is_si(ref.source_id):

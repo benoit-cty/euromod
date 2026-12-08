@@ -1,0 +1,272 @@
+region_code,parameter,policy,verdict,value_euromod_holds,status,where,description
+ES-AN,$bchrg_reg61_amt1,bchrg_es,missing,600.0,"in region, round number only (check by hand)",7/2024 preámbulo,Amount of means-tested child benefit  for children under 3
+ES-AN,$bchrg_reg61_amt2,bchrg_es,missing,1200.0,"in region, round number only (check by hand)",5/2021 Artículo 23 bis,Amount of means-tested child benefit for multiple birth
+ES-AN,$poanc_rg61_amt1,poanc_es,unnamed,186.45,not in corpus,,Region: Andalusia
+ES-AN,$poanc_rg61_amt2,poanc_es,unnamed,0.0,no checkable value,,Region: Andalusia
+ES-AN,$tin_rg61_rate10,tin_cons_es,not_law,0.0,no checkable value,,Region Andalusia: rate 10
+ES-AN,$tin_rg61_rate7,tin_cons_es,held,0.0,no checkable value,,Region Andalusia: rate 7
+ES-AN,$tin_rg61_rate8,tin_cons_es,held,0.0,no checkable value,,Region Andalusia: rate 8
+ES-AN,$tin_rg61_rate9,tin_cons_es,not_law,0.0,no checkable value,,Region Andalusia: rate 9
+ES-AN,$tin_rg61_upthres6,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Andalusia: limit 6
+ES-AN,$tin_rg61_upthres7,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Andalusia: limit 7
+ES-AN,$tin_rg61_upthres8,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Andalusia: limit 8
+ES-AR,$bchrg_reg24_basic_amt,bchrg_es,unnamed,1200.0,"in region, round number only (check by hand)",10/2015 Artículo 32,Basic amount of means-tested child benefit for multiple birth (Aragón)
+ES-AR,$bchrg_reg24_lim1,bchrg_es,unnamed,4570.0,only in State law,2/2025 Disposición final única,Limit1 of means-tested child benefit  for multiple birth (Aragón)
+ES-AR,$bchrg_reg24_lim2,bchrg_es,unnamed,6280.0,only in State law,LIRPF Disposición adicional trigésima séptima,Limit2 of means-tested child benefit  for multiple birth (Aragón)
+ES-AR,$bchrg_reg24_lim3,bchrg_es,missing,7425.0,only in State law,BOE-A-2025-5836 ANEXO,Limit3 of means-tested child benefit  for multiple birth (Aragón)
+ES-AR,$bchrg_reg24_lim4,bchrg_es,unnamed,9140.0,only in State law,BOE-A-2025-5836 ANEXO,Limit4 of means-tested child benefit  for multiple birth (Aragón)
+ES-AR,$bchrg_reg24_lim5,bchrg_es,unnamed,10280.0,only in State law,30/2005 Artículo 65,Limit5 of means-tested child benefit  for multiple birth (Aragón)
+ES-AR,$bchrg_reg24_lim6,bchrg_es,unnamed,11400.0,only in State law,35/2015 ANEXO,Limit6 of means-tested child benefit  for multiple birth (Aragón)
+ES-AR,$poanc_rg24_amt2,poanc_es,held,0.0,no checkable value,,Region: Aragon
+ES-AR,$tin_rg24_rate6,tin_cons_es,held,0.23,"in region, round number only (check by hand)",Ley 3/2021 Aragón Disposición derogatoria única,Region Aragon: rate 6
+ES-AR,$tin_rg24_upthres1,tin_cons_es,held,13072.0,not in corpus,,Region Aragon: limit 1
+ES-AR,$tin_rg24_upthres3,tin_cons_es,held,36960.0,in region,17/2023 Artículo 64,Region Aragon: limit 3
+ES-AR,$tin_rg24_upthres6,tin_cons_es,held,80000.0,"in region, round number only (check by hand)",8/2022 Artículo 64,Region Aragon: limit 6
+ES-AS,$poanc_rg12_amt2,poanc_es,held,0.0,no checkable value,,Region: Asturias
+ES-AS,$tin_rg12_rate9,tin_cons_es,not_law,0.0,no checkable value,,Region Asturias: rate 9
+ES-AS,$tin_rg12_upthres8,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Asturias: limit 8
+ES-AS,$tin_rg12_upthres9,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Asturias: limit 9
+ES-CB,$bchrg_reg13_amt1,bchrg_es,missing,400.0,"in region, round number only (check by hand)",9/2017 preámbulo,amount1
+ES-CB,$bchrg_reg13_amt2,bchrg_es,missing,600.0,"in region, round number only (check by hand)",2/2025 Artículo 62,
+ES-CB,$bchrg_reg13_amt3,bchrg_es,missing,900.0,"in region, round number only (check by hand)",11/2022 Disposición adicional cuarta,
+ES-CB,$bchrg_reg13_amt4,bchrg_es,missing,1000.0,"in region, round number only (check by hand)",2/2025 [preambulo],
+ES-CB,$bchrg_reg13_amt5,bchrg_es,missing,1500.0,"in region, round number only (check by hand)",3/2024 preámbulo,
+ES-CB,$bchrg_reg13_amt6,bchrg_es,missing,2000.0,"in region, round number only (check by hand)",Ley 2/2007 Cantabria Artículo 3,
+ES-CB,$bchrg_reg13_amt7,bchrg_es,missing,3000.0,"in region, round number only (check by hand)",Ley 2/2007 Cantabria Artículo 95,
+ES-CB,$bchrg_reg13_lim1,bchrg_es,missing,18001.0,only in State law,1/2013 Artículo 96,limit1
+ES-CB,$bchrg_reg13_lim2,bchrg_es,missing,34000.0,"in region, round number only (check by hand)",7/2014 Artículo 11,
+ES-CB,$bchrg_reg13_lim3,bchrg_es,missing,50000.0,"in region, round number only (check by hand)",9/2017 Artículo 3,
+ES-CB,$poanc_rg13_amt1,poanc_es,held,0.0,no checkable value,,Region: Cantabria
+ES-CB,$poanc_rg13_amt2,poanc_es,unnamed,0.0,no checkable value,,Region: Cantabria
+ES-CB,$tin_depallrg13_amt2,tin_cons_es,held,1400.0,"in region, round number only (check by hand)",2/2023 Artículo 9,Cantabria Family Tax Allowance (Minimo Familiar): amount per dependent parent
+ES-CB,$tin_rg13_rate1,tin_cons_es,held,0.085,in region,9/2017 Artículo 3,Region Cantabria: rate 1
+ES-CB,$tin_rg13_rate10,tin_cons_es,held,0.0,no checkable value,,Region Cantabria: rate 10
+ES-CB,$tin_rg13_rate3,tin_cons_es,held,0.145,in region,3/2023 Artículo 3,Region Cantabria: rate 3
+ES-CB,$tin_rg13_rate4,tin_cons_es,held,0.18,"in region, round number only (check by hand)",Ley 2/2007 Cantabria Artículo 18,Region Cantabria: rate 4
+ES-CB,$tin_rg13_rate5,tin_cons_es,held,0.225,in region,3/2023 Artículo 3,Region Cantabria: rate 5
+ES-CB,$tin_rg13_rate6,tin_cons_es,held,0.245,in region,3/2024 Artículo 46,Region Cantabria: rate 6
+ES-CB,$tin_rg13_rate7,tin_cons_es,held,0.0,no checkable value,,Region Cantabria: rate 7
+ES-CB,$tin_rg13_rate8,tin_cons_es,held,0.0,no checkable value,,Region Cantabria: rate 8
+ES-CB,$tin_rg13_rate9,tin_cons_es,held,0.0,no checkable value,,Region Cantabria: rate 9
+ES-CB,$tin_rg13_upthres1,tin_cons_es,held,13000.0,"in region, round number only (check by hand)",3/2023 Artículo 3,Region Cantabria: limit 1
+ES-CB,$tin_rg13_upthres3,tin_cons_es,held,35200.0,"in region, round number only (check by hand)",3/2023 Artículo 3,Region Cantabria: limit 3
+ES-CB,$tin_rg13_upthres4,tin_cons_es,held,60000.0,"in region, round number only (check by hand)",3/2024 Artículo 46,Region Cantabria: limit 4
+ES-CB,$tin_rg13_upthres5,tin_cons_es,held,90000.0,"in region, round number only (check by hand)",3/2023 Artículo 3,Region Cantabria: limit 5
+ES-CB,$tin_rg13_upthres6,tin_cons_es,held,99999999999.0,no checkable value,,Region Cantabria: limit 6
+ES-CB,$tin_rg13_upthres7,tin_cons_es,held,99999999999.0,no checkable value,,Region Cantabria: limit 7
+ES-CB,$tin_rg13_upthres8,tin_cons_es,held,99999999999.0,no checkable value,,Region Cantabria: limit 8
+ES-CB,$tin_rg13_upthres9,tin_cons_es,held,99999999999.0,no checkable value,,Region Cantabria: limit 9
+ES-CB,$tintc_rg13_rent_amt_it,tin_cons_es,held,300.0,"in region, round number only (check by hand)",Ley 2/2007 Cantabria Artículo 95,Cantabria rent tax credit amount it
+ES-CB,$tintc_rg13_rent_amt_jt,tin_cons_es,held,600.0,"in region, round number only (check by hand)",2/2025 Artículo 62,Cantabria rent tax credit amount jt
+ES-CB,$tintc_rg13_rent_lim_it,tin_cons_es,held,22000.0,"in region, round number only (check by hand)",11/2010 Artículo 11,Cantabria rent tax credit limit jt
+ES-CE,$bsarg_rg63_basic_amt,bsarg_es,unnamed,600.0,only in State law,LGSS Artículo 269,Ceuta: GMI basic amount
+ES-CE,$bsarg_rg63_up_lim,bsarg_es,unnamed,760.0,only in State law,LIRPF Disposición adicional quincuagésima tercera,Ceuta: GMI upper limit
+ES-CE,$tin_rg63_rate10,tin_cons_es,not_law,0.0,no checkable value,,Region Ceuta: rate 10
+ES-CE,$tin_rg63_rate6,tin_cons_es,held,0.0,no checkable value,,Region Ceuta: rate 6
+ES-CE,$tin_rg63_rate7,tin_cons_es,held,0.0,no checkable value,,Region Ceuta: rate 7
+ES-CE,$tin_rg63_rate8,tin_cons_es,not_law,0.0,no checkable value,,Region Ceuta: rate 8
+ES-CE,$tin_rg63_rate9,tin_cons_es,held,0.0,no checkable value,,Region Ceuta: rate 9
+ES-CE,$tin_rg63_upthres5,tin_cons_es,held,99999999999.0,no checkable value,,Region Ceuta: limit 5
+ES-CE,$tin_rg63_upthres6,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Ceuta: limit 6
+ES-CE,$tin_rg63_upthres7,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Ceuta: limit 7
+ES-CE,$tin_rg63_upthres8,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Ceuta: limit 8
+ES-CE,$tin_rg63_upthres9,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Ceuta: limit 9
+ES-CL,$poanc_rg41_amt1,poanc_es,missing,0.0,no checkable value,,Region: Castilla y León
+ES-CL,$poanc_rg41_amt2,poanc_es,unnamed,0.0,no checkable value,,Region: Castilla y León
+ES-CL,$tin_rg41_rate10,tin_cons_es,held,0.0,no checkable value,,Region Castilla y León: rate 10
+ES-CL,$tin_rg41_rate2,tin_cons_es,held,0.12,"in region, round number only (check by hand)",5/2024 preámbulo,Region Castilla y León: rate 2
+ES-CL,$tin_rg41_rate3,tin_cons_es,held,0.14,"in region, round number only (check by hand)",5/2024 Disposición final tercera,Region Castilla y León: rate 3
+ES-CL,$tin_rg41_rate6,tin_cons_es,held,0.0,no checkable value,,Region Castilla y León: rate 6
+ES-CL,$tin_rg41_rate7,tin_cons_es,not_law,0.0,no checkable value,,Region Castilla y León: rate 7
+ES-CL,$tin_rg41_rate8,tin_cons_es,not_law,0.0,no checkable value,,Region Castilla y León: rate 8
+ES-CL,$tin_rg41_rate9,tin_cons_es,held,0.0,no checkable value,,Region Castilla y León: rate 9
+ES-CL,$tin_rg41_upthres5,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Castilla y León: limit 5
+ES-CL,$tin_rg41_upthres6,tin_cons_es,held,99999999999.0,no checkable value,,Region Castilla y León: limit 6
+ES-CL,$tin_rg41_upthres7,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Castilla y León: limit 7
+ES-CL,$tin_rg41_upthres8,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Castilla y León: limit 8
+ES-CL,$tin_rg41_upthres9,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Castilla y León: limit 9
+ES-CM,$bchrg_reg42_amt1,bchrg_es,missing,41.22,not in corpus,,amount1
+ES-CM,$bchrg_reg42_amt2,bchrg_es,missing,54.96,not in corpus,,
+ES-CM,$bchrg_reg42_amt3,bchrg_es,held,68.7,only in State law,4/2023 [preambulo],
+ES-CM,$bchrg_reg42_amt4,bchrg_es,missing,82.44,not in corpus,,
+ES-CM,$bchrg_reg42_amt5,bchrg_es,held,96.18,not in corpus,,
+ES-CM,$bchrg_reg42_amt6,bchrg_es,missing,109.92,not in corpus,,
+ES-CM,$bchrg_reg42_amt7,bchrg_es,held,123.66,not in corpus,,
+ES-CM,$bchrg_reg42_amt8,bchrg_es,held,137.4,not in corpus,,
+ES-CM,$poanc_rg42_amt1,poanc_es,unnamed,0.0,no checkable value,,Region: Castilla-La Mancha
+ES-CM,$poanc_rg42_amt2,poanc_es,unnamed,0.0,no checkable value,,Region: Castilla-La Mancha
+ES-CM,$tin_rg42_rate10,tin_cons_es,not_law,0.0,no checkable value,,Region Castilla-La Mancha: rate 10
+ES-CM,$tin_rg42_rate6,tin_cons_es,held,0.0,no checkable value,,Region Castilla-La Mancha: rate 6
+ES-CM,$tin_rg42_rate7,tin_cons_es,not_law,0.0,no checkable value,,Region Castilla-La Mancha: rate 7
+ES-CM,$tin_rg42_rate8,tin_cons_es,not_law,0.0,no checkable value,,Region Castilla-La Mancha: rate 8
+ES-CM,$tin_rg42_rate9,tin_cons_es,held,0.0,no checkable value,,Region Castilla-La Mancha: rate 9
+ES-CM,$tin_rg42_upthres6,tin_cons_es,held,99999999999.0,no checkable value,,Region Castilla-La Mancha: limit 6
+ES-CM,$tin_rg42_upthres7,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Castilla-La Mancha: limit 7
+ES-CM,$tin_rg42_upthres8,tin_cons_es,held,99999999999.0,no checkable value,,Region Castilla-La Mancha: limit 8
+ES-CM,$tin_rg42_upthres9,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Castilla-La Mancha: limit 9
+ES-CN,$bsarg_rg70_amt1,bsarg_es,held,658.81,not in corpus,,"Canarias GMI amount, 1 member family"
+ES-CN,$bsarg_rg70_amt2,bsarg_es,held,856.46,not in corpus,,"Canarias GMI amount, 2 member family"
+ES-CN,$bsarg_rg70_amt4,bsarg_es,held,1251.75,not in corpus,,"Canarias GMI amount, 4 member family"
+ES-CN,$bsarg_rg70_amt6,bsarg_es,held,1449.39,not in corpus,,"Canarias GMI amount, 6+ member family"
+ES-CN,$poanc_rg70_amt1,poanc_es,held,0.0,no checkable value,,Region: Canarias
+ES-CN,$poanc_rg70_amt2,poanc_es,held,0.0,no checkable value,,Region: Canarias
+ES-CN,$tin_rg70_rate1,tin_cons_es,held,0.09,"in region, round number only (check by hand)",Ley 5/2022 Canarias [preambulo],Region Canarias: rate 1
+ES-CN,$tin_rg70_rate10,tin_cons_es,held,0.0,no checkable value,,Region Canarias: rate 10
+ES-CN,$tin_rg70_rate2,tin_cons_es,held,0.115,in region,5/2024 Disposición final décima,Region Canarias: rate 2
+ES-CN,$tin_rg70_rate5,tin_cons_es,held,0.235,in region,5/2024 Disposición final décima,Region Canarias: rate 5
+ES-CN,$tin_rg70_rate8,tin_cons_es,held,0.0,no checkable value,,Region Canarias: rate 8
+ES-CN,$tin_rg70_rate9,tin_cons_es,held,0.0,no checkable value,,Region Canarias: rate 9
+ES-CN,$tin_rg70_upthres1,tin_cons_es,held,13465.0,in region,5/2024 Disposición final décima,Region Canarias: limit 1
+ES-CN,$tin_rg70_upthres7,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Canarias: limit 7
+ES-CN,$tin_rg70_upthres8,tin_cons_es,held,99999999999.0,no checkable value,,Region Canarias: limit 8
+ES-CN,$tin_rg70_upthres9,tin_cons_es,held,99999999999.0,no checkable value,,Region Canarias: limit 9
+ES-CN,$tintc_rg70_disab_ret_amt2,tin_cons_es,held,160.0,in region,5/2024 Disposición final décima,Canarias taxpayer's disability tax credit max amount2
+ES-CN,$tintc_rg70_disab_ret_upperlim_jt,tin_cons_es,held,61770.0,not in corpus,,Canarias taxpayer's disability tax credit  limit jt
+ES-CN,$tintc_rg70_rent_amt,tin_cons_es,held,740.0,in region,5/2024 Disposición final décima,Canarias rent tax credit min amount
+ES-CN,$tintc_rg70_rent_lim_it,tin_cons_es,held,46455.0,not in corpus,,Canarias rent tax credit limit it
+ES-CT,$bchrg_reg51_amt1,bchrg_es,unnamed,650.0,in region,2/2014 Artículo 33,
+ES-CT,$bchrg_reg51_amt2,bchrg_es,missing,750.0,in region,5/2020 Artículo 35,
+ES-CT,$bchrg_reg51_amt3,bchrg_es,ingested,2448.0,only in State law,3/2017 Artículo 27,
+ES-CT,$bchrg_reg51_amt4,bchrg_es,held,3264.0,only in State law,BOE-A-2025-5836 ANEXO,
+ES-CT,$bchrg_reg51_lim1,bchrg_es,missing,16000.0,"in region, round number only (check by hand)",31/2002 Artículo 7,
+ES-CT,$bchrg_reg51_lim2,bchrg_es,missing,39838.5,not in corpus,,
+ES-CT,$bchrg_reg51_lim3,bchrg_es,missing,55773.9,not in corpus,,
+ES-CT,$poanc_rg51_amt1,poanc_es,held,0.0,no checkable value,,"Region: Catalunya. Since 2017 this complement is discontinued.Nevertheless, pensioners might be complemented up to the regional GMI threshold in place in Catalunya if they meet the elig. conditions."
+ES-CT,$poanc_rg51_amt2,poanc_es,held,0.0,no checkable value,,Region: Catalunya
+ES-CT,$tin_perallrg51_amt,tin_cons_es,held,6105.0,in region,5/2020 Artículo 88,"Catalunya - Personal Tax Allowance for specific tax bases (< 12,450 EUR)"
+ES-CT,$tin_perallrg51_lim,tin_cons_es,unnamed,12450.0,in region,24/2010 Artículo único,Catalunya - Personal Tax Allowance income limit
+ES-CT,$tin_rg51_rate10,tin_cons_es,held,0.0,no checkable value,,Region Catalunya: rate 10
+ES-CT,$tin_rg51_rate9,tin_cons_es,held,0.0,no checkable value,,Region Catalunya: rate 9
+ES-CT,$tin_rg51_upthres8,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Catalunya: limit 8
+ES-CT,$tin_rg51_upthres9,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Catalunya: limit 9
+ES-CT,$tintc_rg51_mortg_lim_it,tin_cons_es,held,30000.0,"in region, round number only (check by hand)",24/2010 Artículo único,Cataluña mortgage tax credit limit it
+ES-CT,$tintc_rg51_mortg_rate1,tin_cons_es,held,,no checkable value,,Cataluña mortgage tax credit (State rate + regional rate)
+ES-CT,$tintc_rg51_mortg_rate2,tin_cons_es,ingested,,no checkable value,,Cataluña mortgage tax credit (State rate + increased regional rate for special cases)
+ES-EX,$poanc_rg43_amt1,poanc_es,held,265.0,only in State law,LGSS Artículo 265,Region: Extremadura
+ES-EX,$poanc_rg43_amt2,poanc_es,unnamed,0.0,no checkable value,,Region: Extremadura
+ES-EX,$tin_rg43_rate10,tin_cons_es,not_law,0.0,no checkable value,,Region Extremadura: rate 10
+ES-EX,$tin_rg43_upthres9,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Extremadura: limit 9
+ES-EX,$tintc_rg43_wid_lim_it,tin_cons_es,held,19000.0,"in region, round number only (check by hand)",1/2024 Disposición final primera,Extremadura widowers tax credit lim1
+ES-EX,$tintc_rg43_wid_lim_jt,tin_cons_es,held,24000.0,"in region, round number only (check by hand)",1/2024 Disposición final primera,Extremadura widowers tax credit lim2
+ES-GA,$bchrg_reg11_lim2,bchrg_es,unnamed,45000.0,"in region, round number only (check by hand)",Ley 3/2011 Galicia Artículo 111,
+ES-GA,$poanc_rg11_amt1,poanc_es,held,218.0,in region,12/2011 Artículo 8,Region: Galicia
+ES-GA,$poanc_rg11_amt2,poanc_es,held,0.0,no checkable value,,Region: Galicia
+ES-GA,$tin_rg11_rate10,tin_cons_es,held,0.0,no checkable value,,Region Galicia: rate 10
+ES-GA,$tin_rg11_rate6,tin_cons_es,held,0.0,no checkable value,,Region Galicia: rate 6
+ES-GA,$tin_rg11_rate7,tin_cons_es,held,0.0,no checkable value,,Region Galicia: rate 7
+ES-GA,$tin_rg11_rate8,tin_cons_es,held,0.0,no checkable value,,Region Galicia: rate 8
+ES-GA,$tin_rg11_rate9,tin_cons_es,not_law,0.0,no checkable value,,Region Galicia: rate 9
+ES-IB,$bsarg_rg53_amt1,bsarg_es,held,658.81,not in corpus,,"Illes Balears GMI amount, 1 member family"
+ES-IB,$bsarg_rg53_amt2,bsarg_es,unnamed,856.46,not in corpus,,"Illes Balears GMI amount, 2 member family"
+ES-IB,$bsarg_rg53_amt3,bsarg_es,held,966.75,not in corpus,,"Illes Balears GMI amount, 3 member family"
+ES-IB,$bsarg_rg53_amt4,bsarg_es,held,1251.75,not in corpus,,"Illes Balears GMI amount, 4+ member family"
+ES-IB,$bsarg_rg53_uplim,bsarg_es,held,1449.39,not in corpus,,Illes Balears GMI upper limit
+ES-IB,$poanc_rg53_amt1,poanc_es,held,0.0,no checkable value,,Region: Illes Balears
+ES-IB,$poanc_rg53_amt2,poanc_es,held,0.0,no checkable value,,Region: Illes Balears
+ES-IB,$tin_perallrg53_amt1,tin_cons_es,held,6105.0,only in State law,BOE-A-2025-5836 ANEXO,Illes Balears - Personal Tax Allowance (Minimo Personal)
+ES-IB,$tin_perallrg53_amt3,tin_cons_es,held,1540.0,only in State law,3/2017 Artículo 12,Illes Balears - Personal Tax Allowance (Minimo Personal): complement for aged > 75
+ES-IB,$tin_rg53_rate10,tin_cons_es,held,0.0,no checkable value,,Region Illes Balears: rate 10
+ES-MC,$poanc_rg62_amt1,poanc_es,unnamed,0.0,no checkable value,,Region: Murcia
+ES-MC,$poanc_rg62_amt2,poanc_es,held,0.0,no checkable value,,Region: Murcia
+ES-MC,$tin_rg62_rate10,tin_cons_es,not_law,0.0,no checkable value,,Region Murcia: rate 10
+ES-MC,$tin_rg62_rate7,tin_cons_es,held,0.0,no checkable value,,Region Murcia: rate 7
+ES-MC,$tin_rg62_rate8,tin_cons_es,held,0.0,no checkable value,,Region Murcia: rate 8
+ES-MC,$tin_rg62_upthres4,tin_cons_es,held,60000.0,"in region, round number only (check by hand)",1/2010 Artículo 1,Region Murcia: limit 4
+ES-MC,$tin_rg62_upthres5,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Murcia: limit 5
+ES-MC,$tin_rg62_upthres6,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Murcia: limit 6
+ES-MC,$tin_rg62_upthres7,tin_cons_es,held,99999999999.0,no checkable value,,Region Murcia: limit 7
+ES-MC,$tin_rg62_upthres8,tin_cons_es,held,99999999999.0,no checkable value,,Region Murcia: limit 8
+ES-MC,$tin_rg62_upthres9,tin_cons_es,held,99999999999.0,no checkable value,,Region Murcia: limit 9
+ES-MD,$bchrg_reg30_amt1,bchrg_es,missing,6000.0,"in region, round number only (check by hand)",9/2024 ANEXO II,
+ES-MD,$bchrg_reg30_lim1,bchrg_es,missing,30000.0,"in region, round number only (check by hand)",9/2024 Artículo 72,
+ES-MD,$bchrg_reg30_lim2,bchrg_es,missing,36200.0,"in region, round number only (check by hand)",3/2008 Artículo 1,
+ES-MD,$poanc_rg30_amt1,poanc_es,unnamed,0.0,no checkable value,,Region: Madrid
+ES-MD,$poanc_rg30_amt2,poanc_es,held,0.0,no checkable value,,Region: Madrid
+ES-MD,$tin_rg30_rate10,tin_cons_es,held,0.0,no checkable value,,Region Madrid: rate 10
+ES-MD,$tin_rg30_rate7,tin_cons_es,held,0.0,no checkable value,,Region Madrid: rate 7
+ES-MD,$tin_rg30_rate8,tin_cons_es,held,0.0,no checkable value,,Region Madrid: rate 8
+ES-MD,$tin_rg30_rate9,tin_cons_es,not_law,0.0,no checkable value,,Region Madrid: rate 9
+ES-MD,$tin_rg30_upthres6,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Madrid: limit 6
+ES-MD,$tin_rg30_upthres7,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Madrid: limit 7
+ES-MD,$tin_rg30_upthres8,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Madrid: limit 8
+ES-MD,$tin_rg30_upthres9,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Madrid: limit 9
+ES-MD,$tintc_rg30_birth_lim_it,tin_cons_es,held,30930.0,in region,13/2023 Artículo único,C. Madrid birth tax credit limit it
+ES-MD,$tintc_rg30_rent_lim_it,tin_cons_es,held,26414.22,in region,13/2023 Artículo único,C. Madrid rent tax credit limit it
+ES-MD,$tintc_rg30_rent_lim_jt,tin_cons_es,held,37322.2,in region,13/2023 Artículo único,C. Madrid rent tax credit limit jt
+ES-ML,$tin_rg64_rate6,tin_cons_es,held,0.0,no checkable value,,Region Melilla: rate 6
+ES-ML,$tin_rg64_rate7,tin_cons_es,not_law,0.0,no checkable value,,Region Melilla: rate 7
+ES-ML,$tin_rg64_rate9,tin_cons_es,held,0.0,no checkable value,,Region Melilla: rate 9
+ES-ML,$tin_rg64_upthres5,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Melilla: limit 5
+ES-ML,$tin_rg64_upthres6,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Melilla: limit 6
+ES-ML,$tin_rg64_upthres7,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Melilla: limit 7
+ES-ML,$tin_rg64_upthres8,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Melilla: limit 8
+ES-ML,$tin_rg64_upthres9,tin_cons_es,not_law,99999999999.0,no checkable value,,Region Melilla: limit 9
+ES-NC,$bsarg_rg22_basic_amt,bsarg_es,held,790.28,not in corpus,,Navarra GMI basic amount 
+ES-NC,$poanc_rg22_amt1,poanc_es,missing,0.0,no checkable value,,Region: Navarra
+ES-NC,$poanc_rg22_amt2,poanc_es,held,0.0,no checkable value,,Region: Navarra
+ES-NC,$tin_rg22_rate1,tin_cons_es,ingested,0.095,in region,20/2024 Disposición final primera,Region Navarra: rate 1
+ES-NC,$tin_rg22_rate10,tin_cons_es,ingested,0.0,no checkable value,,Region Navarra: rate 10
+ES-NC,$tin_rg22_rate2,tin_cons_es,ingested,0.12,"in region, round number only (check by hand)",Ley Foral 15/2016 Navarra Artículo 12,Region Navarra: rate 2
+ES-NC,$tin_rg22_rate3,tin_cons_es,ingested,0.15,"in region, round number only (check by hand)",Ley Foral 15/2016 Navarra [preambulo],Region Navarra: rate 3
+ES-NC,$tin_rg22_rate4,tin_cons_es,ingested,0.185,in region,38/2013 Artículo noveno,Region Navarra: rate 4
+ES-NC,$tin_rg22_rate5,tin_cons_es,ingested,0.225,in region,38/2013 Artículo noveno,Region Navarra: rate 5
+ES-NC,$tin_rg22_rate6,tin_cons_es,ingested,0.0,no checkable value,,Region Navarra: rate 6
+ES-NC,$tin_rg22_rate7,tin_cons_es,ingested,0.0,no checkable value,,Region Navarra: rate 7
+ES-NC,$tin_rg22_rate9,tin_cons_es,ingested,0.0,no checkable value,,Region Navarra: rate 9
+ES-NC,$tin_rg22_upthres1,tin_cons_es,ingested,12450.0,only in State law,LIRPF Disposición adicional trigésima primera,Region Navarra: limit 1
+ES-NC,$tin_rg22_upthres2,tin_cons_es,ingested,20200.0,only in State law,LIRPF Disposición adicional trigésima primera,Region Navarra: limit 2
+ES-NC,$tin_rg22_upthres4,tin_cons_es,ingested,60000.0,"in region, round number only (check by hand)",19/2021 preámbulo,Region Navarra: limit 4
+ES-NC,$tin_rg22_upthres5,tin_cons_es,ingested,99999999999.0,no checkable value,,Region Navarra: limit 5
+ES-NC,$tin_rg22_upthres6,tin_cons_es,ingested,99999999999.0,no checkable value,,Region Navarra: limit 6
+ES-NC,$tin_rg22_upthres7,tin_cons_es,missing,99999999999.0,no checkable value,,Region Navarra: limit 7
+ES-NC,$tin_rg22_upthres8,tin_cons_es,ingested,99999999999.0,no checkable value,,Region Navarra: limit 8
+ES-NC,$tin_rg22_upthres9,tin_cons_es,ingested,99999999999.0,no checkable value,,Region Navarra: limit 9
+ES-PV,$bchrg_reg21_amt1,bchrg_es,missing,1200.0,only in State law,LIRPF Artículo 81,
+ES-PV,$bchrg_reg21_amt2,bchrg_es,missing,2400.0,only in State law,LIRPF Artículo 58,
+ES-PV,$bchrg_reg21_amt4,bchrg_es,missing,2000.0,"in region, round number only (check by hand)",Ley 14/2022 País Vasco Disposición derogatoria,
+ES-PV,$bchrg_reg21_lim1,bchrg_es,missing,20000.0,only in State law,LIRPF Disposición adicional quincuagésima octava,
+ES-PV,$bchrg_reg21_lim2,bchrg_es,missing,30000.0,"in region, round number only (check by hand)",8/2024 Disposición adicional decimoséptima,
+ES-PV,$poanc_rg21_amt1,poanc_es,held,0.0,no checkable value,,Region: Basque Country
+ES-PV,$poanc_rg21_amt2,poanc_es,unnamed,0.0,no checkable value,,Region: Basque Country (as in Guipúzcoa and Vizcaya)
+ES-PV,$tin_rg21_rate1,tin_cons_es,missing,0.095,only in State law,"Ley 35/2006, artículo 63",Region Basque Country: rate 1
+ES-PV,$tin_rg21_rate10,tin_cons_es,missing,0.0,no checkable value,,Region Basque Country: rate 10
+ES-PV,$tin_rg21_rate2,tin_cons_es,missing,0.12,"in region, round number only (check by hand)",Ley 14/2022 País Vasco [preambulo],Region Basque Country: rate 2
+ES-PV,$tin_rg21_rate3,tin_cons_es,missing,0.15,"in region, round number only (check by hand)",Ley 14/2022 País Vasco [preambulo],Region Basque Country: rate 3
+ES-PV,$tin_rg21_rate4,tin_cons_es,missing,0.185,only in State law,"Ley 35/2006, artículo 63",Region Basque Country: rate 4
+ES-PV,$tin_rg21_rate5,tin_cons_es,missing,0.225,only in State law,"Ley 35/2006, artículo 63",Region Basque Country: rate 5
+ES-PV,$tin_rg21_rate6,tin_cons_es,missing,0.0,no checkable value,,Region Basque Country: rate 6
+ES-PV,$tin_rg21_rate7,tin_cons_es,missing,0.0,no checkable value,,Region Basque Country: rate 7
+ES-PV,$tin_rg21_rate8,tin_cons_es,missing,0.0,no checkable value,,Region Basque Country: rate 8
+ES-PV,$tin_rg21_rate9,tin_cons_es,missing,0.0,no checkable value,,Region Basque Country: rate 9
+ES-PV,$tin_rg21_upthres1,tin_cons_es,missing,12450.0,only in State law,LIRPF Disposición adicional trigésima primera,Region Basque Country: limit 1
+ES-PV,$tin_rg21_upthres2,tin_cons_es,missing,20200.0,only in State law,LIRPF Disposición adicional trigésima primera,Region Basque Country: limit 2
+ES-PV,$tin_rg21_upthres3,tin_cons_es,missing,35200.0,only in State law,LIRPF Artículo 63,Region Basque Country: limit 3
+ES-PV,$tin_rg21_upthres4,tin_cons_es,unnamed,60000.0,only in State law,LIRPF Disposición adicional decimosexta,Region Basque Country: limit 4
+ES-PV,$tin_rg21_upthres5,tin_cons_es,missing,99999999999.0,no checkable value,,Region Basque Country: limit 5
+ES-PV,$tin_rg21_upthres6,tin_cons_es,missing,99999999999.0,no checkable value,,Region Basque Country: limit 6
+ES-PV,$tin_rg21_upthres7,tin_cons_es,missing,99999999999.0,no checkable value,,Region Basque Country: limit 7
+ES-PV,$tin_rg21_upthres8,tin_cons_es,missing,99999999999.0,no checkable value,,Region Basque Country: limit 8
+ES-PV,$tin_rg21_upthres9,tin_cons_es,missing,99999999999.0,no checkable value,,Region Basque Country: limit 9
+ES-RI,$poanc_rg23_amt1,poanc_es,missing,0.0,no checkable value,,"Region: La Rioja, IMI"
+ES-RI,$poanc_rg23_amt2,poanc_es,unnamed,0.0,no checkable value,,"Region: La Rioja, IMI"
+ES-RI,$tin_rg23_rate10,tin_cons_es,not_law,0.0,no checkable value,,Region La Rioja: rate 10
+ES-RI,$tin_rg23_upthres8,tin_cons_es,not_law,99999999999.0,no checkable value,,Region La Rioja: limit 8
+ES-RI,$tin_rg23_upthres9,tin_cons_es,held,99999999999.0,no checkable value,,Region La Rioja: limit 9
+ES-VC,$poanc_rg52_amt1,poanc_es,missing,0.0,no checkable value,,Region: Valencia
+ES-VC,$poanc_rg52_amt2,poanc_es,unnamed,0.0,no checkable value,,Region: Valencia
+ES-VC,$tin_rg52_lim11,tin_cons_es,held,99999999999.0,no checkable value,,Region Valencia: limit 11
+ES-VC,$tin_rg52_rate10,tin_cons_es,held,0.285,in region,5/2025 Artículo 1,Region Valencia: rate 10
+ES-VC,$tin_rg52_rate11,tin_cons_es,held,0.295,in region,13/1997 Artículo 2,Region Valencia: rate 11
+ES-VC,$tin_rg52_rate12,tin_cons_es,held,0.0,no checkable value,,Region Valencia: rate 12
+ES-VC,$tin_rg52_rate2,tin_cons_es,held,0.12,"in region, round number only (check by hand)",6/2025 preámbulo,Region Valencia: rate 2
+ES-VC,$tin_rg52_upthres2,tin_cons_es,held,22000.0,"in region, round number only (check by hand)",13/1997 Artículo 2,Region Valencia: limit 2
+ES-VC,$tintc_rg52_birth_lim2_it,tin_cons_es,held,30000.0,"in region, round number only (check by hand)",5/2025 Artículo 36,C. Valenciana birth tax credit lim2 it
+ES-VC,$tintc_rg52_birth_lim2_jt,tin_cons_es,held,47000.0,"in region, round number only (check by hand)",13/1997 Artículo 4,C. Valenciana birth tax credit lim2 jt
+ES-VC,$tintc_rg52_largefam_lim1_it,tin_cons_es,held,27000.0,"in region, round number only (check by hand)",13/1997 Artículo 4,C. Valenciana large family tax credit lim1 it
+ES-VC,$tintc_rg52_largefam_lim2_it,tin_cons_es,held,30000.0,"in region, round number only (check by hand)",5/2025 Artículo 36,C. Valenciana large family tax credit lim2 it
+ES-VC,$tintc_rg52_rent_lim1_jt,tin_cons_es,held,44000.0,"in region, round number only (check by hand)",13/1997 Artículo 4,C. Valenciana rent tax credit lim1 jt
+ES-VC,$tintc_rg52_rent_lim2_it,tin_cons_es,held,30000.0,"in region, round number only (check by hand)",5/2025 Artículo 36,C. Valenciana rent tax credit lim2 it
+ES-VC,$tintc_rg52_wlbalance_lim1_it,tin_cons_es,held,27000.0,"in region, round number only (check by hand)",13/1997 Artículo 4,C. Valenciana work-life balance  tax credit lim1 it
+ES-VC,$tintc_rg52_wlbalance_lim1_jt,tin_cons_es,held,44000.0,"in region, round number only (check by hand)",13/1997 Artículo 4,C. Valenciana work-life balance  tax credit lim1 jt
+ES-VC,$tintc_rg52_wlbalance_lim2_it,tin_cons_es,held,30000.0,"in region, round number only (check by hand)",5/2025 Artículo 36,C. Valenciana work-life balance  tax credit lim2 it
+ES-VC,$tintc_rg52_wlbalance_lim2_jt,tin_cons_es,held,47000.0,"in region, round number only (check by hand)",13/1997 Artículo 4,C. Valenciana work-life balance  tax credit lim2 jt

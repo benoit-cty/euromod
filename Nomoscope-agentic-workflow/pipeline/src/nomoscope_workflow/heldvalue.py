@@ -1,12 +1,15 @@
 """Recent texts that state the figure EUROMOD holds for the year before.
 
 An act that amends by substitution names the old figure next to the new one
-and shares no word with the parameter's description: Finance Act 2024 s. 3,
-«by the substitution of “€44,000” for “€42,000”», is the 2025 standard-rate
-band, was in the corpus, embedded and in force, and reached none of the
-three models on the 18 Nov 2026 Irish panel. The held figure is an input of
-the run, so searching for it reveals nothing about the answer; a text that
-still states it unchanged confirms it just as well.
+and shares no word with the parameter's description: Social Welfare Act 2024
+s. 8, «by the substitution of “€191.10” for “€181.70”», is the 2025
+jobseeker's benefit rate for the third earnings band. The held figure is an
+input of the run, so searching for it reveals nothing about the answer; a text
+that still states it unchanged confirms it just as well. A text that replaces
+a whole table states only the new figures (Finance Act 2024 s. 3, the 2025
+standard-rate band: «the substitution of the following Table … The first
+€44,000»), so this leg cannot find it; `amendments.amendments_of_retrieved_sections`
+reaches it from the section it amends.
 """
 
 from __future__ import annotations
@@ -32,7 +35,7 @@ MIN_DIGITS = 3
 _GROUP = "[ ,.  ]?"
 
 
-def _figure_pattern(number: float) -> str | None:
+def figure_pattern(number: float) -> str | None:
     """A regex for `number` as a legal text may write it, None when too short.
 
     42000 → 42 000, 42,000, 42.000, 42000 (and 42,000.00); 181.7 → 181.70,
@@ -84,7 +87,7 @@ def held_figures(value: ParameterValue | None, unit: str | None) -> list[str]:
             rate = getattr(bracket, "rate", None)
             if isinstance(rate, (int, float)):
                 numbers.append(float(rate) * 100)
-    patterns = dict.fromkeys(p for p in map(_figure_pattern, numbers) if p)
+    patterns = dict.fromkeys(p for p in map(figure_pattern, numbers) if p)
     # Longest first: the longer the figure, the fewer texts state it by chance.
     return sorted(patterns, key=len, reverse=True)[:HELD_FIGURES_MAX]
 

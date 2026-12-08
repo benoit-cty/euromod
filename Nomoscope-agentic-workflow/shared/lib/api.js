@@ -15,6 +15,11 @@ export function createApi(invoke, open) {
     getEnvConfig: () => call('get_env_config'),
     // { workers: [{ alive, device, … }], models: [{ model, kind, is_default }] }
     workerStatus: () => call('worker_status'),
+    // The LLM settings dialog (models, endpoint addresses; never a key):
+    // { overrides, changes, worker: { llm_settings, alive }, models: [{ model, problem }] }
+    llmSettings: () => call('llm_settings'),
+    // {SETTING: value | null} in one transaction, all or none; null = the worker's .env
+    setLlmSettings: (changes) => call('set_llm_settings', { changes }),
     submitJob: (jobType, payload, priority = 0) => call('submit_job', { job_type: jobType, payload, priority }),
     jobStatus: (id) => call('job_status', { id }),
     jobEvents: (id, after = 0) => call('job_events', { id, after }),
