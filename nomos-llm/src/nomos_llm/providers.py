@@ -232,10 +232,13 @@ CONTEXT_WINDOWS: dict[str, int] = {
 #: 17 Nov 2026 FR sample DeepSeek V4 Flash crashed 5 cases of 40 and
 #: GLM-5.3-Flash 11 with "Model token limit (16384) exceeded before any
 #: response". Both have 1M-token windows, so a larger reservation costs the
-#: prompt nothing.
+#: prompt nothing. Qwen3.8-27B lost one case of 40 the same way; its 262k window
+#: still leaves the prompt about 192k tokens.
 ROUTED_MAX_OUTPUT: dict[str, int] = {
     "deepseek/deepseek-v4-flash-0731": 65_536,
     "z-ai/glm-5.3-flash": 65_536,
+    "z-ai/glm-5.3-flashx-legal": 65_536,
+    "qwen/qwen3.8-27b": 65_536,
 }
 
 #: Characters per prompt token, on the safe side: MiniMax M2.7 measured
