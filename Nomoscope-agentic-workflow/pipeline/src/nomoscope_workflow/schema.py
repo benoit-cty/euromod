@@ -198,6 +198,8 @@ class RetrievalHit(BaseModel):
     # `implements` link followed down (delegated.delegated_instruments, ADR 0007).
     # "amending": a text that amended a retrieved section of a principal act held
     # as enacted (amendments.amendments_of_retrieved_sections).
+    # "external": not retrieved by a run at all — the chunk an external assistant
+    # cited in a finding submitted through the MCP server (external.build_item).
     method: Literal[
         "citation",
         "fts",
@@ -210,6 +212,7 @@ class RetrievalHit(BaseModel):
         "later_amendment",
         "delegated",
         "amending",
+        "external",
     ] = "hybrid"
     #: Read from the instrument the chunk belongs to. Defaults to evidence so
     #: hand-built and mock hits behave exactly as before this column existed.
@@ -224,7 +227,10 @@ class RetrievalHit(BaseModel):
 class Lineage(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    proposed_by: Literal["pipeline", "human", "national_team", "openfisca"] = "pipeline"
+    #: "external_assistant": a finding an analyst's own assistant submitted through
+    #: the MCP server (external.py); `model` is then the name the assistant gave
+    #: itself, which nothing verifies.
+    proposed_by: Literal["pipeline", "human", "national_team", "openfisca", "external_assistant"] = "pipeline"
     run_id: str | None = None
     prompt_version: str | None = None
     agent_version: str | None = None
@@ -515,3 +521,10 @@ class ReviewItem(BaseModel):
     #: «a / b with a = 347.83 (AKW, artikel 12), b = 286.45 (AKW, artikel 12)»
     #: when the value was derived from quoted operands rather than stated.
     derivation: str | None = None
+    #: Set when the proposal is not a run's: an analyst's own assistant found the
+    #: value and submitted it through the MCP server (external.build_item).
+    #: {"submitted_by", "submitted_at", "assistant", "source_url", "note",
+    #: "replaces": {"run_id", "routing"}} — submitted_by/at are stamped by
+    #: params.submit_external_finding() from session_user, never by the caller.
+    #: A pending item carrying one is not replaced by a re-run (queue_store).
+    external_finding: dict | None = None

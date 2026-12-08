@@ -481,6 +481,135 @@ END;
 $$;
 
 -- ----------------------------------------------------------------------------
+-- external_findings — proposals that did not come from a pipeline run: an
+-- analyst's own assistant (an MCP client) found a value and the MCP server
+-- submitted it on the analyst's behalf (nomoscope_workflow/external.py).
+-- Append-only, one row per submission, holding the item as queued: the queue
+-- keeps only the latest proposal of a parameter-year, this table keeps every
+-- finding and who submitted it.
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS params.external_findings (
+    id              bigserial PRIMARY KEY,
+    item_id         text NOT NULL,
+    model_target    text NOT NULL,
+    system_year     integer NOT NULL,
+    run_id          text NOT NULL,            -- the id the finding carries in the queue
+    replaced_run_id text,                     -- the pending run it replaced, if any
+    submitted_by    text NOT NULL,            -- session_user
+    submitted_at    timestamptz NOT NULL DEFAULT now(),
+    item            jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS external_findings_item_idx ON params.external_findings (item_id, submitted_at DESC);
+
+-- Queue an external finding as the PENDING proposal of its parameter-year.
+--   p_item          the ReviewItem external.build_item computed
+--   p_replaces_run  run_id of the queue row the caller read (NULL: none existed)
+-- A finding is a proposal, never a decision: the item is stored as pending and
+-- a human still accepts or rejects it in the review UI. Refused when
+--   - the item is not an external assistant's (lineage.proposed_by), has no
+--     value, or cites nothing with a quote;
+--   - its id is not the one its country, target and system year give;
+--   - a cited chunk is unknown or belongs to a 'context' instrument (a Country
+--     Report is never evidence);
+--   - the queue row was decided (a finding never replaces a human decision), or
+--     was re-run or replaced since the caller read it.
+-- The quote itself is verified by the caller (quotes.quote_span, the pipeline's
+-- own check), as decide_review_item stores the item the UI computed.
+-- submitted_by / submitted_at are stamped here from session_user — not
+-- current_user, the function's owner — whatever the caller wrote.
+-- SECURITY DEFINER: nomos_reviewer holds EXECUTE on this and no INSERT or
+-- UPDATE on the queue. Returns the item id.
+CREATE OR REPLACE FUNCTION params.submit_external_finding(p_item jsonb, p_replaces_run text)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = params, public
+AS $$
+DECLARE
+    v_item_id  text := p_item ->> 'id';
+    v_target   text := p_item ->> 'model_target';
+    v_country  text := p_item ->> 'country';
+    v_year     integer := (p_item ->> 'system_year')::integer;
+    v_run_id   text := p_item ->> 'run_id';
+    v_expected text;
+    v_status   text;
+    v_queued   text;
+    v_found    boolean;
+    v_ref      jsonb;
+    v_class    text;
+    v_item     jsonb;
+BEGIN
+    IF v_item_id IS NULL OR v_target IS NULL OR v_country IS NULL OR v_year IS NULL OR v_run_id IS NULL THEN
+        RAISE EXCEPTION 'external finding lacks id, country, model_target, system_year or run_id';
+    END IF;
+    -- queue_store.item_id: <country>_<slug of the target>_<system year>
+    v_expected := lower(v_country) || '_'
+        || lower(trim(both '_' from regexp_replace(v_target, '[^A-Za-z0-9]+', '_', 'g')))
+        || '_' || v_year;
+    IF v_item_id <> v_expected THEN
+        RAISE EXCEPTION 'external finding id % is not the id of its parameter and year (%)', v_item_id, v_expected;
+    END IF;
+    IF p_item #>> '{proposed_value,lineage,proposed_by}' IS DISTINCT FROM 'external_assistant' THEN
+        RAISE EXCEPTION 'only a proposal marked as an external assistant''s can be submitted here';
+    END IF;
+    IF coalesce(p_item #> '{proposed_value,value}', 'null'::jsonb) = 'null'::jsonb THEN
+        RAISE EXCEPTION 'external finding has no value';
+    END IF;
+    IF jsonb_array_length(coalesce(p_item #> '{proposed_value,references}', '[]'::jsonb)) = 0 THEN
+        RAISE EXCEPTION 'external finding cites no text';
+    END IF;
+    FOR v_ref IN SELECT * FROM jsonb_array_elements(p_item #> '{proposed_value,references}') LOOP
+        IF coalesce(v_ref ->> 'supporting_extract', '') = '' OR v_ref ->> 'jrc_database_id' IS NULL THEN
+            RAISE EXCEPTION 'every reference of an external finding needs a chunk id and a quote';
+        END IF;
+        SELECT i.source_trust_class INTO v_class
+          FROM chunks c
+          JOIN unit_texts t          ON t.id = c.unit_text_id
+          JOIN legal_unit_versions v ON v.id = t.version_id
+          JOIN legal_units u         ON u.id = v.legal_unit_id
+          JOIN instruments i         ON i.id = u.instrument_id
+         WHERE c.id::text = v_ref ->> 'jrc_database_id';
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'cited chunk % is not in the legislation database', v_ref ->> 'jrc_database_id';
+        END IF;
+        IF v_class = 'context' THEN
+            RAISE EXCEPTION 'cited chunk % belongs to a Country Report: never evidence', v_ref ->> 'jrc_database_id';
+        END IF;
+    END LOOP;
+
+    SELECT status, run_id INTO v_status, v_queued FROM params.review_queue WHERE item_id = v_item_id FOR UPDATE;
+    v_found := FOUND;
+    IF v_found AND v_status <> 'pending' THEN
+        RAISE EXCEPTION 'review item % was already reviewed (%): a finding does not replace a decision',
+            v_item_id, v_status;
+    END IF;
+    IF (v_found AND v_queued IS DISTINCT FROM p_replaces_run) OR (NOT v_found AND p_replaces_run IS NOT NULL) THEN
+        RAISE EXCEPTION 'review item % changed since it was read (run % now): read it again', v_item_id, v_queued;
+    END IF;
+
+    v_item := (p_item - 'decision')
+        || jsonb_build_object(
+               'status', 'pending',
+               'external_finding',
+               coalesce(p_item -> 'external_finding', '{}'::jsonb)
+                   || jsonb_build_object('submitted_by', session_user::text, 'submitted_at', now()));
+    INSERT INTO params.review_queue
+        (item_id, country, model_target, system_year, routing, status, run_id, created_at, item)
+    VALUES
+        (v_item_id, v_country, v_target, v_year, v_item ->> 'routing', 'pending', v_run_id, now(), v_item)
+    ON CONFLICT (item_id) DO UPDATE SET
+        country = EXCLUDED.country, model_target = EXCLUDED.model_target,
+        system_year = EXCLUDED.system_year, routing = EXCLUDED.routing, status = 'pending',
+        run_id = EXCLUDED.run_id, created_at = EXCLUDED.created_at, item = EXCLUDED.item,
+        updated_at = now();
+    INSERT INTO params.external_findings
+        (item_id, model_target, system_year, run_id, replaced_run_id, submitted_by, item)
+    VALUES (v_item_id, v_target, v_year, v_run_id, p_replaces_run, session_user, v_item);
+    RETURN v_item_id;
+END;
+$$;
+
+-- ----------------------------------------------------------------------------
 -- parameter_edits — an analyst's metadata corrections, made in the UI (ADR 0005).
 -- Append-only, one row per edit of one field; the latest row per
 -- (model_target, field) is the override in force. Only metadata is editable —

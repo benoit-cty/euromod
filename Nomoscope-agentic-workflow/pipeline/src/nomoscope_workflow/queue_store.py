@@ -40,6 +40,9 @@ _COLUMNS = "item_id, country, model_target, system_year, routing, status, run_id
 def write_item(conn: psycopg.Connection, item: ReviewItem, force: bool = False) -> bool:
     """Upsert a queue item; never clobber an already-reviewed item unless forced.
 
+    Nor a pending finding an analyst's assistant submitted (`external_finding`,
+    external.py): it waits for a human decision, not for the next run.
+
     Returns whether the row was written. Commits: an item is the run's output
     and must survive whatever happens to the rest of the run.
     """
@@ -57,7 +60,9 @@ def write_item(conn: psycopg.Connection, item: ReviewItem, force: bool = False) 
             created_at = EXCLUDED.created_at,
             item = EXCLUDED.item,
             updated_at = now()
-        WHERE params.review_queue.status = 'pending' OR %s
+        WHERE (params.review_queue.status = 'pending'
+               AND coalesce(params.review_queue.item -> 'external_finding', 'null'::jsonb) = 'null'::jsonb)
+           OR %s
         RETURNING item_id
         """,
         (

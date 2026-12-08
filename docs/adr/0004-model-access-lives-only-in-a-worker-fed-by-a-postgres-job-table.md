@@ -80,3 +80,11 @@ file the workstation ever writes is the EUROMOD export, one file per country.
   Any analyst may change them. The workstation still holds no key: the function refuses
   every other setting, and the worker keeps the `.env`'s address for an endpoint whose key
   the `.env` holds, so a login cannot redirect a key to another server.
+- *Amended 8 Dec 2026:* the MCP server gains one write besides the `encode` job. An analyst's
+  own assistant can submit the value it found as a **pending proposal** in the review queue
+  (`params.submit_external_finding`, `nomoscope_workflow/external.py`): the quote is verified
+  in the cited chunk by the pipeline's own check, the item is marked as an external
+  assistant's, and a human still accepts or rejects it in the UI. Over HTTP the server holds
+  no credential: each request carries the analyst's own Postgres login and the session is
+  opened with it, so rights and `session_user` are the analyst's, as in the UI. The server
+  still loads no model and holds no key. See `mcp-server/ARCHITECTURE.md`.

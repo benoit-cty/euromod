@@ -4,17 +4,21 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nomotheca-legislation-mcp"
-version = "0.2.0"
-description = "MCP tools for hybrid retrieval over the EUROMOD legislation database; query vectors come from the Nomergon worker via ops.jobs."
+version = "2.0.0"
+description = "Nómos MCP server (stdio and Streamable HTTP): hybrid legislation search, EUROMOD parameters, the research prompt, and findings submitted for review under the analyst's own database login."
 readme = "README.md"
 license = {text = "EUPL-1.2"}
 requires-python = ">=3.12"
 dependencies = [
-  "mcp[cli]>=1.28,<2",
+  "mcp[cli]>=2.3,<3",
+  "nomoscope-agentic-workflow",
   "psycopg[binary]>=3.2",
+  "uvicorn>=0.30",
 ]
 
 [project.scripts]
+nomos-mcp = "nomotheca_mcp.server:main"
+# the name the v1 configurations start (.vscode/mcp.json)
 nomotheca-legislation-mcp = "nomotheca_mcp.server:main"
 
 [dependency-groups]
@@ -26,3 +30,6 @@ packages = ["src/nomotheca_mcp"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.uv.sources]
+nomoscope-agentic-workflow = { workspace = true }
