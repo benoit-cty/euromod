@@ -64,6 +64,8 @@
   const extract = $derived(item?.proposed_value?.references?.[0]?.supporting_extract ?? null);
   const citedChunkId = $derived(item?.proposed_value?.references?.[0]?.jrc_database_id ?? null);
   const lineage = $derived(item?.proposed_value?.lineage ?? null);
+  // set when the proposal is an external assistant's finding, not a run's
+  const external = $derived(item?.external_finding ?? null);
   const dirty = $derived(form != null && JSON.stringify(form) !== baseline);
   const gate = $derived(acceptGate(form, item?.routing));
 
@@ -116,6 +118,14 @@
         </div>
         <div class="badges">
           <span class="badge {item.routing}" title={outcome.hint}>{outcome.label}</span>
+          {#if external}
+            <span
+              class="badge guidance"
+              title="Not proposed by a Nómos run: an analyst’s own assistant found this value and submitted it through the MCP server."
+            >
+              External assistant
+            </span>
+          {/if}
           {#if item.guidance_only}
             <!-- ADR 0001: "Legislation is King" stays visible in every decision
                  record. Informational only — Accept is not blocked, because for a
@@ -155,6 +165,19 @@
           {outcome.hint}
         {/if}
       </p>
+
+      {#if external}
+        <!-- A finding submitted through the MCP server (pipeline external.py):
+             the quote was verified in the cited text, no critic read it. -->
+        <p class="callout info">
+          Found by an external assistant{external.assistant ? ` (${external.assistant})` : ''} and submitted by
+          <strong>{external.submitted_by ?? 'an analyst'}</strong>{external.submitted_at
+            ? ` on ${external.submitted_at.slice(0, 10)}`
+            : ''}. The quote was found word for word in the cited text, but no automatic critic reviewed the proposal:
+          read the quote and the dates before accepting.
+          {#if external.note}<br /><span class="muted">Its note: {external.note}</span>{/if}
+        </p>
+      {/if}
 
       {#key seedKey}<HandoffPrompt {item} />{/key}
 
@@ -216,8 +239,13 @@
           <div class="body">
             {#if lineage}
               <p class="muted mono">
-                run {lineage.run_id} · model {lineage.model} · prompt v{lineage.prompt_version} · agent v{lineage.agent_version}
-                · confidence {lineage.confidence ?? '—'}
+                {#if external}
+                  external finding {lineage.run_id} · assistant {lineage.model ?? 'not stated'} · confidence {lineage.confidence ??
+                    '—'}
+                {:else}
+                  run {lineage.run_id} · model {lineage.model} · prompt v{lineage.prompt_version} · agent v{lineage.agent_version}
+                  · confidence {lineage.confidence ?? '—'}
+                {/if}
               </p>
             {/if}
             <p class="muted mono">{item.model_target} · as of {item.as_of}</p>

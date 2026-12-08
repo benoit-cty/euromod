@@ -133,6 +133,10 @@ _Avoid_: backend (ambiguous with the UI's Rust side), runner, agent, server (the
 The analyst's machine running the validation UI. It holds one credential, its database login, and executes no job.
 _Avoid_: UI backend, client, laptop
 
+**External finding**:
+A value an analyst's own assistant found and submitted through the MCP server, under the analyst's login. It is the pending proposal of its parameter and system year, marked as an external assistant's; a human still decides.
+_Avoid_: external decision, MCP result, auto-accepted value
+
 ### Evaluation
 
 **Golden source**:

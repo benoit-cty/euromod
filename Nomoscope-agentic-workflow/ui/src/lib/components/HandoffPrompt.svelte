@@ -50,7 +50,8 @@
   <span class="muted small">
     {#if handoffStatus === 'copied'}
       Paste it into Claude (or another assistant). If it finds the law, add the text under <em>Add sources</em> and check
-      the parameter again.
+      the parameter again. An assistant connected to the Nómos MCP server gets this prompt itself and can submit what it finds
+      here for review.
     {:else if needsHandoff}
       Let a web-connected assistant search the law for this value.
     {/if}

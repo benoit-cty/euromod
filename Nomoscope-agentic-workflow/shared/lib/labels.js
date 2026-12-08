@@ -135,6 +135,10 @@ const RETRIEVAL_METHOD = {
   sibling: { label: 'Same act', hint: 'Another article of an act already retrieved.' },
   country_report: { label: 'Country Report', hint: 'Background from the EUROMOD Country Report, never evidence.' },
   manual: { label: 'Added by hand', hint: 'Added by a person.' },
+  external: {
+    label: 'Cited by an external assistant',
+    hint: 'The passage an analyst’s own assistant cited in a finding submitted through the Nómos MCP server.',
+  },
 };
 
 const JOB_TYPE = {

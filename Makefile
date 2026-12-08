@@ -32,7 +32,7 @@ TAURI_ENV = $(if $(shell grep -qi microsoft /proc/version 2>/dev/null && echo ws
 
 .DEFAULT_GOAL := help
 .PHONY: help up-gpu up-cpu up-gpu-direct up down logs status jobs init-db upgrade _db-ready worker-restart worker-update \
-        update ui rag-ui embed translate batch stop-batch _worker \
+        update ui rag-ui mcp embed translate batch stop-batch _worker \
         sync test test-python test-apps db-init migrate lint fmt rust-fmt rust-clippy
 
 help: ## List the targets
@@ -131,6 +131,12 @@ ifeq ($(TAURI_BOX),box)
 else
 	cd Nomoscope-agentic-workflow/rag-ui && { [ -d node_modules ] || npm install; } && $(TAURI_ENV) npm run tauri dev
 endif
+
+MCP_HOST ?= 127.0.0.1
+MCP_PORT ?= 8765
+mcp: ## Run the MCP server over HTTP (MCP_HOST= MCP_PORT=; each request carries the analyst's own login)
+	@$(MAKE) --no-print-directory upgrade || echo "warning: the database could not be upgraded (is the stack up?)" >&2
+	cd mcp-server && uv run nomos-mcp --http --host $(MCP_HOST) --port $(MCP_PORT)
 
 # ------------------------------------------------------------------- batches --
 

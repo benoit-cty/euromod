@@ -1,61 +1,126 @@
 # MCP architecture
 
-The MCP server is an access adapter over the existing legislation database. It
-does not create another corpus, vector store, ingestion path, or model process.
+The MCP server lets an analyst's own AI assistant work with Nómos: search the
+legislation, see the parameters, get the research brief of one parameter, and
+submit what it found for review. It is an access layer. It creates no corpus, no
+vector store, no ingestion path and no model process, and it decides nothing.
 
 ```mermaid
 flowchart LR
-    Host[LLM host] -->|MCP stdio| MCP[EUROMOD legislation MCP]
+    Host[Analyst's assistant\nClaude Code, Claude Desktop, VS Code] -->|MCP: Streamable HTTP + the analyst's login\nor stdio| MCP[Nómos MCP server]
+    MCP -->|session opened as the analyst| DB[(Postgres + pgvector)]
     MCP -->|INSERT encode job, poll| JOBS[(ops.jobs)]
     WORKER[Nomergon worker\nwarm BGE-M3] -->|claim, write halfvec| JOBS
-    MCP -->|bounded read-only SQL| DB[(Postgres + pgvector)]
-    ING[Ingest and translation jobs] --> DB
-    EMB[Embedding jobs] --> DB
-    DB -->|chunks, provenance, ranks| MCP
-    MCP -->|structured tool result| Host
-
-    WF[PydanticAI workflow] --> DB
-    WF --> REVIEW[Human review queue]
+    MCP -->|params.submit_external_finding| QUEUE[(params.review_queue)]
+    QUEUE --> UI[Review UI: a human accepts or rejects]
+    WF[Pipeline run] --> QUEUE
 ```
 
-## Responsibilities
+## What it offers
 
-The server owns query-time concerns:
+| Tool | What it does | Writes |
+| --- | --- | --- |
+| `search_legislation` | Hybrid, full-text or vector search over citable chunks, through the database's `search_chunks()`: the same function the pipeline, the evaluation and the review UI use | an `encode` job |
+| `get_legislation_chunk` | One chunk by id, to copy a quote exactly | nothing |
+| `list_parameters` | A country's parameters for one system year: value held, unit, review state | nothing |
+| `get_research_prompt` | The review UI's «Copy a prompt for an AI assistant» text for one parameter and year, plus how to work through this server | nothing |
+| `submit_finding` | Queues a value the assistant found as a **pending proposal**, under the analyst's name | one queue item, one audit row |
+| `connection_status` | Whose login is used, what it may do, whether a worker is alive | nothing |
 
-- obtaining a query vector from the worker's `encode` lane (`ops.jobs`, priority
-  100, 100 ms poll, `EUROMOD_ENCODE_TIMEOUT`), with a liveness check on
-  `ops.workers.heartbeat_at` so a missing worker is a clear error, not a hang;
-- country, point-in-time, and language candidate filters, and full-text,
-  vector, or reciprocal-rank-fused hybrid ranking — all through the database's
-  `search_chunks()`, shared with the workflow, the eval and the review UI;
-- deduplication of language renderings by legal version and chunk sequence;
-- transparent full-text rank, vector distance, and score contributions;
-- exact chunk lookup by `chunks.id`.
+The prompt `research_parameter` returns the same brief as `get_research_prompt`,
+for clients that show prompts as commands.
 
-Existing components keep their responsibilities:
+## Whose rights a call has
+
+The server holds no credential of its own over HTTP. Each request carries the
+analyst's own PostgreSQL login (`Authorization: Basic`), and every tool call
+opens its database session with it (`db.py`). So:
+
+- what a caller may read or write is decided by PostgreSQL, from the role of
+  that login (`Nomergon-worker/db/roles.sql`), not by the server;
+- what the caller submits is stamped with their name by the database
+  (`submitted_by`, `session_user`), not by anything the server or the model
+  writes;
+- a request without a login gets 401. It is never served under another name.
+
+This is the rule of the review UI, whose one credential is the analyst's own
+login (ADR 0004). Over stdio there is a single user, the person who started the
+process, and the login is the one in `NOMOS_DATABASE_URL`.
+
+A login in `nomos_reviewer` can use every tool. A search-only login
+(`nomos_search`) can search and read chunks; the parameter tools answer that the
+login lacks the right.
+
+The request carries a password, so HTTP on a network needs TLS: the server's own
+(`--tls-cert`, `--tls-key`) or a proxy in front. Without it the server prints a
+warning when it listens on anything but localhost.
+
+## A finding is a proposal, not a decision
+
+`submit_finding` does not accept a value. It writes the pending item of that
+parameter and system year in `params.review_queue`, marked as an external
+assistant's, and a human still accepts or rejects it in the review UI. Nothing
+reaches the EUROMOD export before that.
+
+The item is built by the pipeline's own code
+(`nomoscope_workflow/external.py`), so the rules of a pipeline proposal apply:
+
+- the quote must be found in the cited corpus chunk, by the same check as a
+  `supporting_extract` (`quotes.quote_span`). A quote that fails is refused,
+  with the passage it resembles. A text found only on the web cannot be cited:
+  it must be ingested first;
+- a Country Report chunk (trust class `context`) is refused;
+- a value EUROMOD holds from the national team is refused;
+- routing (`changed`, `unchanged`, `new`) and the record the export reads are
+  the diff step's.
+
+No critic model reads the finding. The item's critique says so in its first
+line, and the review UI shows «External assistant» with the name of the analyst
+who submitted it.
+
+The write is one SQL function, `params.submit_external_finding()`
+(`pipeline/db/params_schema.sql`). It refuses an item that was already reviewed,
+an item re-run since the server read it, an item filed under another
+parameter's id, and a citation of a Country Report. It stamps `session_user` and
+appends the finding to `params.external_findings`, which keeps every submission.
+The reviewer role holds EXECUTE on that function and no INSERT or UPDATE on the
+queue.
+
+A pending finding is not replaced by a later pipeline run of the same
+parameter-year (`queue_store.write_item`); `--force` replaces it.
+
+## What stays where it was
 
 - `Nomergon-worker` is the only process that loads BGE-M3 or holds a model
-  credential (ADR 0004);
-- `Nomotheca-RAG/ingest` fetches, versions, translates, chunks, and embeds legislation;
-- Postgres remains the single source of truth, vector store, and job bus;
-- `Nomoscope-agentic-workflow/pipeline` remains the controlled update workflow;
-- the validation UI remains the human approval boundary.
+  credential. A hybrid or vector search submits an `encode` job (priority 100)
+  and polls it; a liveness check on `ops.workers.heartbeat_at` turns a missing
+  worker into a clear error.
+- `Nomotheca-RAG/ingest` fetches, versions, translates, chunks and embeds.
+- The pipeline remains the controlled update workflow; the review UI remains
+  the approval boundary.
+- The server exposes no arbitrary SQL. Tool inputs are bound parameters. Reads
+  run in a session with `default_transaction_read_only=on` and a 30-second
+  statement timeout.
 
-## Trust boundary
+## Transports
 
-The MCP server exposes no arbitrary SQL. Search and chunk lookup use a session
-with `default_transaction_read_only=on` plus a statement timeout; job
-submission uses a second autocommit session under the same analyst login, whose
-role (`nomos_reviewer`) may insert `ops.jobs` rows and cancel its own, nothing
-else (row-level security in `Nomergon-worker/db/roles.sql`). Tool inputs are
-bound SQL parameters. MCP results are evidence supplied to a model, not accepted
-parameter updates. Any workflow proposal must still cite a returned chunk and
-pass the existing character-for-character supporting-extract verification.
+- **Streamable HTTP** (`nomos-mcp --http`): `/mcp`, stateless, JSON answers. One
+  request is one database session, so the server can restart or run in several
+  copies. `/healthz` answers without a login.
+- **stdio** (`nomos-mcp`): for one person on their own machine.
 
-## Architecture impact
+Both use the MCP Python SDK 2.x (`MCPServer`).
 
-This adds an access layer, not a new data or decision layer. It makes the RAG
-retriever reusable by MCP-capable hosts: the ranking is the workflow's own
-`search_chunks()`, not a copy of it. The server is a thin psycopg + mcp
-process: no model memory on the workstation, one per-analyst Postgres login as
-its only credential, and hybrid search available exactly when the worker is.
+## The research prompt exists twice
+
+The brief is built in JavaScript by the review UI (`ui/src/lib/handoff.js`) and
+in Python here (`handoff.py`). `tests/test_handoff.py` runs the JavaScript on
+the same items and compares the two texts, so a change of wording in the UI
+fails that test until it is ported.
+
+## The one-file server in `share/`
+
+`share/nomos_legislation_mcp.py` is a separate, search-only stdio server for
+people outside the project, with its own install scripts and VS Code extension.
+It still uses SDK 1.x (pinned in the file) and offers none of the parameter or
+submission tools.

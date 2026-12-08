@@ -8,6 +8,8 @@
 --                   server and a developer's read-only tooling may do
 --   <analyst>       one LOGIN role per analyst, IN ROLE nomos_reviewer
 --
+-- The MCP server adds one write to the five below: an external assistant's
+-- finding, as a pending proposal (through params.submit_external_finding).
 -- The UI writes exactly five things: a human decision (through
 -- params.decide_review_item, SECURITY DEFINER, so it needs no UPDATE on the
 -- queue), a parameter metadata edit (through params.edit_parameter, likewise:
@@ -43,6 +45,12 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public, params, eval, ops GRANT SELECT ON TAB
 -- a decision: only through the function (inserts the audit row and updates the
 -- queue item in one transaction; refuses if the item is unknown)
 GRANT EXECUTE ON FUNCTION params.decide_review_item(text, jsonb, jsonb) TO nomos_reviewer;
+
+-- a finding of the analyst's own assistant, submitted by the MCP server on the
+-- analyst's behalf: only through the function, which queues it as a PENDING
+-- proposal (never a decision), refuses a decided or re-run item and a Country
+-- Report citation, and stamps session_user in params.external_findings
+GRANT EXECUTE ON FUNCTION params.submit_external_finding(jsonb, text) TO nomos_reviewer;
 
 -- a metadata edit (unit, source_type, texts): only through the function, which
 -- refuses identity and values, validates the unit/source_type vocabulary and
