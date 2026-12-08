@@ -354,9 +354,12 @@ def mcp_addendum(target: str, year: int, country: str | None) -> str:
             f'as_of="{year}-07-01"), in the law’s language as well as in English. A result’s chunk_id and '
             "content are what a finding cites; get_legislation_chunk returns one chunk again.",
             "2. Use the web only for what the library lacks, on the official portals above. A text found on the "
-            "web is a lead: a finding can only cite a chunk of the library. If the act is not in the library, "
-            "give its official reference or URL to the person you work for; they add it in the review "
-            "application (Add sources), after which you can search again.",
+            "web is a lead: a finding can only cite a chunk of the library. If the text is not in the library, "
+            "show its official URL to the person you work for and, with their agreement, call add_source(url): "
+            "an act on an official portal needs the URL alone, a circular or other guidance document also its "
+            "title, language, kind and start date. When ingest_status says it is searchable, search again. "
+            "A statute that no official portal page gives, or a file, is added by them in the review "
+            "application (Add sources).",
             "3. Show the reply block above to the person you work for and wait for their agreement.",
             f'4. Then call submit_finding(model_target="{target}", year={year}, …) with the value, its start date, '
             "the chunk_id and the quote copied exactly from that chunk’s content. It is recorded under their "

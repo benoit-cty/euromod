@@ -31,6 +31,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 
 from . import handoff, parameters
+from . import ingest as ingest_jobs
 from .db import Login, UserError, basic_credentials, login_for
 from .encoder import EncoderUnavailable, QueryEncoder
 from .search import default_model_id, search
@@ -51,6 +52,8 @@ INSTRUCTIONS = (
     "- submit_finding records a value you found as a proposal under the user's name. Ask the user before calling it. "
     "It needs a chunk_id from search_legislation and a quote copied exactly from that chunk's content; a human "
     "reviewer still accepts or rejects the proposal in the review application.\n"
+    "- add_source(url) adds a text the library lacks: an act on an official portal, or a circular or other "
+    "guidance document. Ask the user first; then ingest_status tells when it can be searched and cited.\n"
     "Country Reports and OpenFisca are never evidence. If you cannot quote a text stating the value, say so."
 )
 
@@ -269,7 +272,7 @@ def submit_finding(
       value (from ``search_legislation``) and the quote, copied character for
       character from its ``content`` in the original language. A quote that is
       not in the chunk is refused, with the passage it resembles. A text you
-      only found on the web cannot be cited: it must be in the library first.
+      only found on the web cannot be cited: add it with ``add_source`` first.
     - ``note``: your reasoning, any unit conversion, caveats — the reviewer
       reads it. ``source_url``: the official page. ``assistant``: your model
       name. ``confidence``: 0 to 1.
@@ -312,20 +315,114 @@ def submit_finding(
     }
 
 
+JOB_SUBMIT = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True)
+
+
+def _wait_seconds(value: int) -> int:
+    return max(0, min(int(value), ingest_jobs.MAX_WAIT_SECONDS))
+
+
+@mcp.tool(annotations=JOB_SUBMIT)
+@_user_errors
+def check_source(url: str, jurisdiction: str | None = None, ctx: Context | None = None) -> dict:
+    """Say what adding a URL to the library would do, without adding it.
+
+    ``outcome`` is ``adapter`` (a page of a known official portal: the act is
+    imported by its national id, as legislation), ``contributed`` (any other
+    document: it needs a title, a language, a kind and the date it applies
+    from; ``suggestions`` holds what the page itself says) or ``refused``
+    (with a ``hint``). ``kinds`` lists the kinds you may state for
+    ``jurisdiction``. The worker fetches the page to answer.
+    """
+    source = ingest_jobs.require_url(url)
+    with _login(ctx).connect(read_only=False) as conn:
+        outcome = ingest_jobs.route(conn, source)
+    kinds = ingest_jobs.kinds_for(outcome, jurisdiction or outcome.get("jurisdiction"))
+    return {
+        **{k: v for k, v in outcome.items() if k != "kinds"},
+        "kinds": ingest_jobs.guidance_kinds(kinds) if outcome.get("outcome") == "contributed" else [],
+    }
+
+
+@mcp.tool(annotations=JOB_SUBMIT)
+@_user_errors
+def add_source(
+    url: str,
+    jurisdiction: str | None = None,
+    lang: str | None = None,
+    title: str | None = None,
+    kind: str | None = None,
+    valid_from: str | None = None,
+    implements: str | None = None,
+    wait_seconds: int = 120,
+    ctx: Context | None = None,
+) -> dict:
+    """Add a text the library lacks, from its public URL, under the user's name.
+
+    Ask the user before calling this: it adds to the library every analyst
+    searches. Search first — the text may be there under another wording.
+
+    - A page of an official portal (Légifrance, BOE, eISB, e-TAR, wetten.nl,
+      officielebekendmakingen.nl …) needs ``url`` alone: the act is imported
+      by its national id and is legislation.
+    - Any other document (a circular, an administrative instruction, a rate
+      notice; HTML or PDF) also needs ``jurisdiction`` (FR, ES-AR …), ``lang``
+      (fr, es, en, lt, nl), ``title``, ``kind`` (in the country's words — an
+      error lists them) and ``valid_from`` (YYYY-MM-DD, the day it applies
+      from). It is always recorded as guidance, shown as such to the reviewer;
+      a statute that no portal page gives is added by the user in the review
+      application. ``implements``: the national id of the act it applies.
+    - A scanned PDF has no text and fails; a page behind a login cannot be read.
+
+    Waits up to ``wait_seconds`` for the worker, then returns: ``searchable``
+    true means search_legislation finds the text; otherwise call
+    ingest_status with the ``job_id``.
+    """
+    source = ingest_jobs.require_url(url)
+    starts = _parse_date(valid_from, "valid_from")
+    with _login(ctx).connect(read_only=False) as conn:
+        outcome = ingest_jobs.route(conn, source)
+        payload = ingest_jobs.document_payload(
+            outcome,
+            url=source,
+            jurisdiction=(jurisdiction or "").strip() or None,
+            lang=(lang or "").strip().lower() or None,
+            title=title,
+            kind=(kind or "").strip() or None,
+            valid_from=starts,
+            implements=(implements or "").strip() or None,
+        )
+        job_id = ingest_jobs.submit(conn, "ingest", payload)
+        return ingest_jobs.report(conn, job_id, _wait_seconds(wait_seconds))
+
+
+@mcp.tool(annotations=JOB_SUBMIT)
+@_user_errors
+def ingest_status(job_id: int, wait_seconds: int = 60, ctx: Context | None = None) -> dict:
+    """Where an add_source run stands: loading, loaded, searchable, or why it failed.
+
+    Once the text is loaded this also starts the embeddings build that makes
+    it searchable, if none is waiting, and waits up to ``wait_seconds`` for it.
+    """
+    with _login(ctx).connect(read_only=False) as conn:
+        return ingest_jobs.report(conn, int(job_id), _wait_seconds(wait_seconds))
+
+
 @mcp.tool(annotations=READ_ONLY)
 @_user_errors
 def connection_status(ctx: Context | None = None) -> dict:
     """Check the connection: whose login is used, what it may do, whether semantic search is available."""
     login = _login(ctx)
     with login.connect(read_only=True) as conn:
-        user, can_read, can_submit = conn.execute(
+        user, can_read, can_submit, can_add = conn.execute(
             """
             SELECT session_user::text,
                    has_schema_privilege('params', 'USAGE')
                        AND has_table_privilege('params.parameters', 'SELECT'),
                    has_schema_privilege('params', 'USAGE')
                        AND to_regprocedure('params.submit_external_finding(jsonb, text)') IS NOT NULL
-                       AND has_function_privilege('params.submit_external_finding(jsonb, text)', 'EXECUTE')
+                       AND has_function_privilege('params.submit_external_finding(jsonb, text)', 'EXECUTE'),
+                   has_schema_privilege('ops', 'USAGE') AND has_table_privilege('ops.jobs', 'INSERT')
             """
         ).fetchone()
         chunks = conn.execute("SELECT reltuples::bigint FROM pg_class WHERE oid = 'chunks'::regclass").fetchone()[0]
@@ -336,6 +433,7 @@ def connection_status(ctx: Context | None = None) -> dict:
         "can_search": True,
         "can_read_parameters": can_read,
         "can_submit_findings": can_submit,
+        "can_add_sources": can_add and bool(workers),
         "semantic_search": bool(workers),
         "workers_alive": workers,
         "chunks_about": max(chunks, 0),

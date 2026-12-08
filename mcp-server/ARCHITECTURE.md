@@ -1,9 +1,10 @@
 # MCP architecture
 
 The MCP server lets an analyst's own AI assistant work with Nómos: search the
-legislation, see the parameters, get the research brief of one parameter, and
-submit what it found for review. It is an access layer. It creates no corpus, no
-vector store, no ingestion path and no model process, and it decides nothing.
+legislation, see the parameters, get the research brief of one parameter, add a
+text the library lacks, and submit what it found for review. It is an access
+layer. It creates no corpus, no vector store, no ingestion code and no model
+process, and it decides nothing: a text is added by a job the worker runs.
 
 ```mermaid
 flowchart LR
@@ -25,6 +26,9 @@ flowchart LR
 | `list_parameters` | A country's parameters for one system year: value held, unit, review state | nothing |
 | `get_research_prompt` | The review UI's «Copy a prompt for an AI assistant» text for one parameter and year, plus how to work through this server | nothing |
 | `submit_finding` | Queues a value the assistant found as a **pending proposal**, under the analyst's name | one queue item, one audit row |
+| `check_source` | Says what adding a URL would do: an official act imported by its id, a document, or a refusal | a `route` job |
+| `add_source` | Adds a text from its public URL: an act of an official portal as legislation, any other document as guidance | an `ingest` job, then an `embed` job |
+| `ingest_status` | Where that run stands, and whether the text can be searched | an `embed` job, once |
 | `connection_status` | Whose login is used, what it may do, whether a worker is alive | nothing |
 
 The prompt `research_parameter` returns the same brief as `get_research_prompt`,
@@ -68,7 +72,7 @@ The item is built by the pipeline's own code
 - the quote must be found in the cited corpus chunk, by the same check as a
   `supporting_extract` (`quotes.quote_span`). A quote that fails is refused,
   with the passage it resembles. A text found only on the web cannot be cited:
-  it must be ingested first;
+  it must be added first (`add_source`, below);
 - a Country Report chunk (trust class `context`) is refused;
 - a value EUROMOD holds from the national team is refused;
 - routing (`changed`, `unchanged`, `new`) and the record the export reads are
@@ -88,6 +92,30 @@ queue.
 
 A pending finding is not replaced by a later pipeline run of the same
 parameter-year (`queue_store.write_item`); `--force` replaces it.
+
+## Adding a text is a job, and never grants statute-level trust
+
+`add_source` does what the review UI's *Add sources* page does: it inserts jobs
+in `ops.jobs` under the analyst's login, and the worker fetches, archives,
+parses and loads (ADR 0004). The server fetches nothing itself
+(`nomotheca_mcp/ingest.py`). The reviewer role could already submit these jobs,
+so there is no new grant.
+
+1. A `route` job asks the ingester what the URL is.
+2. A page of a known official portal becomes an `instrument` job by national
+   id: the adapter imports the act, as legislation.
+3. Any other URL becomes a `document` job, and only under a kind whose trust
+   class is `guidance`. A kind that would make the document `evidence` (`loi`,
+   `collective_agreement` …) is refused with the kinds allowed. The pipeline's
+   scout follows the same rule for what it finds on the web: an assistant that
+   picked the class could add any page as a statute and then quote it.
+4. When the ingest has succeeded, an `embed` job makes the text searchable.
+   `ingest_status` submits it if none is waiting, so the chain survives a tool
+   call that returned before the ingest ended. The server keeps no state.
+
+The source is an http(s) URL only: a path would be a file of the worker. A
+statute that no adapter reads, and a file on the analyst's computer, are added
+by the analyst in the review UI.
 
 ## What stays where it was
 

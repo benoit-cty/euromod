@@ -23,6 +23,9 @@ How it fits into Nómos and what it may write: [ARCHITECTURE.md](ARCHITECTURE.md
 - `get_research_prompt`: the brief for one `euromod://…` or `group:<id>` target.
 - `submit_finding`: queues a finding as a pending proposal. The quote must be in
   the cited chunk.
+- `check_source`, `add_source`, `ingest_status`: add a text from its public
+  URL, as jobs for the worker. An act of an official portal is imported as
+  legislation; any other document is always guidance.
 - `connection_status`: the login in use and what it may do.
 
 Prompt: `research_parameter(model_target, year)`.

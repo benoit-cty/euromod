@@ -76,6 +76,9 @@ def test_the_tools_and_the_prompt_are_registered() -> None:
         "list_parameters",
         "get_research_prompt",
         "submit_finding",
+        "check_source",
+        "add_source",
+        "ingest_status",
         "connection_status",
     }
     assert prompts == {"research_parameter"}

@@ -27,17 +27,19 @@ rejects it there as usual.
 1. Encode your login. In a terminal, replace `login` and `password` with yours:
 
    ```bash
-   printf '%s' 'login:password' | base64
+claude mcp add --transport http --scope user nomos http://127.0.0.1:8765/mcp \
+    --header "Authorization: Basic $(printf '%s' 'login:password' | base64)"
    ```
 
-   This prints one line, for example `YWxpY2U6czNjcmV0`. It is your password in
-   another spelling, not an encryption: treat it like the password.
 
-2. Add the server, once, for all your projects:
+On development plateform just run:
 
-   ```bash
-   claude mcp add --transport http --scope user nomos https://<server>:8765/mcp \
-       --header "Authorization: Basic YWxpY2U6czNjcmV0"
+```bash
+claude mcp add --transport http --scope user nomos http://127.0.0.1:8765/mcp \
+    --header "Authorization: Basic $(printf '%s' 'jrc:jrc' | base64)"
+```
+
+
    ```
 
 3. Start Claude Code and type `/mcp`. `nomos` must be listed as connected. Then
@@ -130,10 +132,8 @@ your login.
 - **A quote from a text of the Nómos library.** The server looks for the quote,
   word for word, in the passage Claude cites. If it is not there, the submission
   is refused and Claude is told which passage it resembles.
-- **A text found only on the web cannot be cited.** If the law is not in the
-  library, Claude gives you its official reference or address. Add it in the
-  review application under *Add sources*, wait for the import to finish, then ask
-  Claude to search again.
+- **A text found only on the web cannot be cited.** It must be in the library
+  first: see the next section.
 - **Never a Country Report or OpenFisca.** They describe the model; they are not
   the law.
 
@@ -142,6 +142,32 @@ when EUROMOD holds the value from the national team.
 
 A pending submission stays in the queue until a reviewer decides. Running the
 Nómos pipeline again on that parameter does not replace it.
+
+## Adding a text the library lacks
+
+When Claude finds the value in a text that is not in the library, it shows you
+the address and asks whether to add it. If you agree, it calls `add_source`:
+
+> Add it to the library.
+
+- **An act on an official portal** (Légifrance, BOE, eISB, e-TAR, wetten.nl,
+  officielebekendmakingen.nl): the address is enough. The act is imported as
+  legislation.
+- **Any other document** (a circular, an instruction, a rate notice; a web page
+  or a PDF): Claude also states its title, language, kind and the date it
+  applies from. Check them. The document is always recorded as **guidance**: a
+  proposal that quotes it shows that word to the reviewer.
+
+The import takes from a few seconds to a few minutes. Claude then searches again
+and can quote the text. Everything is recorded under your login, and the text
+becomes visible to all analysts.
+
+Three cases stay with you, in the review application under *Add sources*:
+
+- a file on your computer;
+- a law or a collective agreement that no official portal page gives (Claude may
+  not declare a document to be legislation);
+- a scanned PDF, which has no text: it needs a transcription.
 
 ## What the automatic checks do not cover
 
