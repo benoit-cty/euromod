@@ -1,8 +1,22 @@
 <script>
+  import { SvelteSet } from 'svelte/reactivity';
+  import Icon from '@shared/components/Icon.svelte';
   import { routingLabel, statusLabel, countryName } from '@shared/lib/labels.js';
+  import { batchGate, isRoutine, tickKey } from '../batch.js';
   import { navDelta, plainKey, stepIndex } from '../keynav.js';
 
-  let { items, facets, selectedId, onselect, loading = false } = $props();
+  let {
+    items,
+    facets,
+    selectedId,
+    onselect,
+    loading = false,
+    // the item whose corrections are not sent yet: it is accepted on the right
+    unsavedId = null,
+    // { done, total } while "Accept all checked" runs
+    batch = null,
+    onacceptall,
+  } = $props();
 
   let sectionEl = $state(null);
   let search = $state('');
@@ -57,6 +71,28 @@
   // panel never disagree; otherwise the newest one.
   function shown(row) {
     return row.runs.find((r) => r.id === selectedId) ?? row.runs[0];
+  }
+
+  // Ticks for "Accept all checked", one per run (tickKey). Only the rows on
+  // screen count: a tick hidden by a filter or by another year is never
+  // accepted unseen.
+  const ticks = new SvelteSet();
+
+  function tickGate(item) {
+    if (item.id === unsavedId) return { ok: false, reason: 'it has corrections you have not saved yet' };
+    return batchGate(item);
+  }
+
+  const shownItems = $derived(rows.map(shown));
+  const ticked = $derived(shownItems.filter((item) => ticks.has(tickKey(item)) && tickGate(item).ok));
+  const routine = $derived(shownItems.filter((item) => item.id !== unsavedId && isRoutine(item)));
+  const allRoutine = $derived(routine.length > 0 && routine.every((item) => ticks.has(tickKey(item))));
+
+  function tick(list, on) {
+    for (const item of list) {
+      if (on) ticks.add(tickKey(item));
+      else ticks.delete(tickKey(item));
+    }
   }
 
   function year(item) {
@@ -139,40 +175,82 @@
     </select>
   </div>
 
+  {#if view !== 'decided' && counts.pending}
+    <div class="bulk">
+      <label
+        class="inline"
+        title="Checks the listed proposals where the law confirms EUROMOD’s value and the automatic checks passed. Check any other one by hand."
+      >
+        <input
+          type="checkbox"
+          checked={allRoutine}
+          disabled={!routine.length || batch != null}
+          onchange={(e) => tick(routine, e.currentTarget.checked)}
+        />
+        Check all “{routingLabel('unchanged').label}” ({routine.length})
+      </label>
+      <button
+        class="primary"
+        disabled={!ticked.length || batch != null}
+        title="Accepts each checked proposal as it is, under your name"
+        onclick={() => onacceptall(ticked)}
+      >
+        {#if batch}
+          <span class="spinner"></span> Accepting {batch.done + 1} of {batch.total}…
+        {:else}
+          <Icon name="check" size={16} /> Accept all checked{ticked.length ? ` (${ticked.length})` : ''}
+        {/if}
+      </button>
+    </div>
+  {/if}
+
   <div class="list" role="listbox" aria-label="Review queue">
     {#each rows as row (row.key)}
       {@const item = shown(row)}
       {@const outcome = routingLabel(item.routing)}
-      <button
-        class="item"
-        class:selected={item.id === selectedId}
-        role="option"
-        aria-selected={item.id === selectedId}
-        onclick={() => onselect(item.id)}
-      >
-        <div class="item-main">
-          <div class="item-title">{item.label ?? item.model_target}</div>
-          <div class="item-sub muted">
-            {countryName(item.country)} · {year(item)}
-            {#if row.runs.length > 1}
-              <span
-                class="runs"
-                title="This parameter was checked for {row.runs.length} years — switch between them on the right"
-              >
-                +{row.runs.length - 1} more year{row.runs.length > 2 ? 's' : ''}
-              </span>
+      {@const gate = tickGate(item)}
+      <div class="row" role="none">
+        {#if item.status === 'pending'}
+          <input
+            type="checkbox"
+            aria-label="Check {item.label ?? item.model_target}"
+            title={gate.ok ? 'Check it for “Accept all checked”' : `Cannot be accepted from the list: ${gate.reason}`}
+            checked={gate.ok && ticks.has(tickKey(item))}
+            disabled={!gate.ok || batch != null}
+            onchange={(e) => tick([item], e.currentTarget.checked)}
+          />
+        {/if}
+        <button
+          class="item"
+          class:selected={item.id === selectedId}
+          role="option"
+          aria-selected={item.id === selectedId}
+          onclick={() => onselect(item.id)}
+        >
+          <div class="item-main">
+            <div class="item-title">{item.label ?? item.model_target}</div>
+            <div class="item-sub muted">
+              {countryName(item.country)} · {year(item)}
+              {#if row.runs.length > 1}
+                <span
+                  class="runs"
+                  title="This parameter was checked for {row.runs.length} years — switch between them on the right"
+                >
+                  +{row.runs.length - 1} more year{row.runs.length > 2 ? 's' : ''}
+                </span>
+              {/if}
+            </div>
+          </div>
+          <div class="item-side">
+            <span class="badge {item.routing}" title={outcome.hint}>{outcome.label}</span>
+            {#if item.status !== 'pending'}
+              <span class="badge {item.status}">{statusLabel(item.status).label}</span>
+            {:else if item.critique?.verdict === 'fail'}
+              <span class="flag" title="The automatic checks found a problem with this proposal">⚠ check failed</span>
             {/if}
           </div>
-        </div>
-        <div class="item-side">
-          <span class="badge {item.routing}" title={outcome.hint}>{outcome.label}</span>
-          {#if item.status !== 'pending'}
-            <span class="badge {item.status}">{statusLabel(item.status).label}</span>
-          {:else if item.critique?.verdict === 'fail'}
-            <span class="flag" title="The automatic checks found a problem with this proposal">⚠ check failed</span>
-          {/if}
-        </div>
-      </button>
+        </button>
+      </div>
     {:else}
       <div class="empty-state">
         {#if loading}
@@ -233,12 +311,29 @@
     margin: 0 -0.3rem;
     padding: 0 0.3rem;
   }
+  .bulk {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    font-size: 0.85rem;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .row > input {
+    flex: none;
+  }
   .item {
+    flex: 1;
+    min-width: 0;
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 0.7rem;
-    width: 100%;
     text-align: left;
     border: 1px solid transparent;
     background: transparent;

@@ -1,5 +1,6 @@
 <script>
   import { api, worker } from './lib/api.js';
+  import { acceptBatch } from './lib/batch.js';
   import { library } from './lib/library.svelte.js';
   import AppShell from '@shared/components/AppShell.svelte';
   import Icon from '@shared/components/Icon.svelte';
@@ -196,24 +197,29 @@
     }
   }
 
+  // Record one decision and show the updated item. Throws if the database
+  // refused it, in which case nothing was written and the item is unchanged.
   // editedFields patches the non-value parts of the proposal (validity dates,
   // legal/source status, references); both are null on a plain accept.
+  async function recordDecision(item, action, note, editedValue, editedFields) {
+    const res = await api.saveDecision({
+      item_id: item.id,
+      // The run on screen: a decision on an item re-run since is refused.
+      run_id: item.run_id ?? null,
+      action,
+      reviewer: config.reviewer,
+      note: note || null,
+      edited_value: editedValue === undefined ? null : editedValue,
+      edited_fields: editedFields ?? null,
+    });
+    const updated = res.item;
+    items = items.map((i) => (i.id === updated.id ? updated : i));
+    return updated;
+  }
+
   async function decide(action, note, editedValue, editedFields) {
     try {
-      const res = await api.saveDecision({
-        item_id: selected.id,
-        // The run on screen: a decision on an item re-run since is refused.
-        run_id: selected.run_id ?? null,
-        action,
-        reviewer: config.reviewer,
-        note: note || null,
-        edited_value: editedValue === undefined ? null : editedValue,
-        edited_fields: editedFields ?? null,
-      });
-      // Throws if the database refused the decision, in which case nothing was
-      // written and the item is still pending — the catch below shows why.
-      const updated = res.item;
-      items = items.map((i) => (i.id === updated.id ? updated : i));
+      const updated = await recordDecision(selected, action, note, editedValue, editedFields);
       error = '';
       const verb =
         {
@@ -225,6 +231,44 @@
       statusMsg = `${verb}: ${updated.label ?? updated.model_target}`;
     } catch (e) {
       error = String(e);
+    }
+  }
+
+  // "Accept all checked": one ordinary decision per item (its own transaction
+  // and audit row). `batch` is the progress { done, total } while it runs.
+  let batch = $state(null);
+  // The detail panel holds corrections not sent yet: a batch must not accept
+  // that item as first proposed and drop them.
+  let unsaved = $state(false);
+
+  async function acceptAll(ticked) {
+    if (batch || !ticked.length) return;
+    batch = { done: 0, total: ticked.length };
+    const generation = dbGeneration;
+    try {
+      // Reload first: an item a colleague decided meanwhile must be skipped,
+      // not silently decided again.
+      const queue = await api.loadQueue();
+      if (generation !== dbGeneration) return;
+      items = queue.items;
+      facets = queue.facets;
+      const { accepted, skipped, failed } = await acceptBatch(ticked, {
+        current: (id) =>
+          generation === dbGeneration && !(unsaved && id === selectedId) ? items.find((i) => i.id === id) : undefined,
+        accept: (item) => recordDecision(item, 'accepted'),
+        onprogress: (done, total) => (batch = { done, total }),
+      });
+      statusMsg =
+        `${accepted} proposal(s) accepted.` +
+        (skipped ? ` ${skipped} skipped: decided, checked again or being corrected since you ticked them.` : '');
+      error = failed.length
+        ? `${failed.length} proposal(s) could not be accepted and are unchanged. ` +
+          `First one, ${failed[0].item.label ?? failed[0].item.model_target}: ${failed[0].error}`
+        : '';
+    } catch (e) {
+      error = String(e);
+    } finally {
+      batch = null;
     }
   }
 
@@ -401,12 +445,22 @@
     </main>
     {#if visited.review}
       <main class="split" hidden={tab !== 'review'}>
-        <QueueList {items} {facets} loading={queueLoading} {selectedId} onselect={(id) => (selectedId = id)} />
+        <QueueList
+          {items}
+          {facets}
+          loading={queueLoading}
+          {selectedId}
+          onselect={(id) => (selectedId = id)}
+          unsavedId={unsaved ? selectedId : null}
+          {batch}
+          onacceptall={acceptAll}
+        />
         <DetailPanel
           item={selected}
           {siblings}
           onselectrun={(id) => (selectedId = id)}
           ondecide={decide}
+          bind:unsaved
           phoenixEndpoint={config.phoenix_endpoint || 'http://localhost:6006'}
           {phoenixGid}
         />

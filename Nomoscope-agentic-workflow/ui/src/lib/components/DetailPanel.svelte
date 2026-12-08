@@ -23,6 +23,8 @@
     siblings = [],
     onselectrun = () => {},
     ondecide,
+    // the correction form holds changes not yet sent with a decision
+    unsaved = $bindable(false),
     phoenixEndpoint = 'http://localhost:6006',
     phoenixGid = '',
   } = $props();
@@ -67,6 +69,9 @@
   // set when the proposal is an external assistant's finding, not a run's
   const external = $derived(item?.external_finding ?? null);
   const dirty = $derived(form != null && JSON.stringify(form) !== baseline);
+  $effect(() => {
+    unsaved = dirty;
+  });
   const gate = $derived(acceptGate(form, item?.routing));
 
   // Phoenix deep-link for this run's trace (same shape as the Parameters tab);
