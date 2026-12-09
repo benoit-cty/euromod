@@ -1,4 +1,4 @@
-"""Build the two client charts of docs/jrc_models_benchmark.md (§10.9–10.11).
+"""Build the two client charts of docs/jrc_models_benchmark.md (§10.7–10.11, §12).
 
     python docs/jrc_summary_charts.py      # writes jrc_summary_simple.svg, jrc_summary_by_country.svg
 
@@ -14,21 +14,48 @@ BLUE, RED, GREY = "#2a78d6", "#d03b3b", "#c3c2b7"
 INK, MUTED, FAINT, RULE, BG = "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#fcfcfb"
 FONT = "system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 
+DEC, NOV = "8 Dec 2026", "17–25 Nov 2026"
+
+# (name, note, when). The December runs share one code version; the November
+# runs used older code and an older corpus, so the charts keep the two apart.
 MODELS = [
-    ("GPT (baseline)", "Reference. Not usable at JRC."),
-    ("MiniMax M2.7", "Being removed from GPT@JRC."),
-    ("DeepSeek V4 Flash", "Candidate. MIT licence, smaller."),
+    ("GPT (baseline)", "Reference. Not usable at JRC.", DEC),
+    ("Qwen3.8-27B", "Offered by GPT@JRC. Open weights.", DEC),
+    ("GLM-5.3-FlashX-Legal", "Not the GLM that GPT@JRC offers.", DEC),
+    ("DeepSeek V4 Flash", "Open weights, MIT licence.", NOV),
+    ("MiniMax M2.7", "Being removed from GPT@JRC.", NOV),
 ]
 
-# (ready, wrong, total) per model; None = not run. Runs 238–246 for the four
-# countries (17–19 Nov); runs 260 (GPT, 24 Nov) and 264 (DeepSeek, 25 Nov) for
-# the Netherlands. MiniMax (run 263) is unfinished: 13 cases rate-limited.
+# (ready, wrong, total) per model, in the order of MODELS; None = not finished.
+# December: runs 304 (GPT), 301 (Qwen), 302 (GLM Legal).
+# November: DeepSeek 237 (LT, FR), 243 (ES), 246 (IE), 264 (NL); MiniMax 236
+# (LT, FR), 242 (ES), 245 (IE). MiniMax's Dutch run 263 is unfinished.
 COUNTRIES = [
-    ("Lithuania", "Consolidated law in the corpus", [(42, 0, 47), (36, 0, 47), (37, 0, 47)]),
-    ("France", "Consolidated codes in the corpus", [(41, 4, 49), (35, 4, 49), (38, 5, 49)]),
-    ("Netherlands", "Indexed amounts as editors' notes", [(33, 3, 50), None, (32, 4, 50)]),
-    ("Spain", "Regional texts only in part", [(28, 4, 49), (29, 2, 49), (27, 2, 49)]),
-    ("Ireland", "Regulations added, held as made", [(15, 3, 47), (27, 6, 47), (23, 4, 47)]),
+    (
+        "Lithuania",
+        "Consolidated law in the corpus",
+        [(40, 1, 47), (41, 0, 47), (40, 1, 47), (37, 0, 47), (36, 0, 47)],
+    ),
+    (
+        "France",
+        "Consolidated codes in the corpus",
+        [(43, 3, 49), (37, 3, 49), (43, 4, 49), (38, 5, 49), (35, 4, 49)],
+    ),
+    (
+        "Spain",
+        "Regional texts only in part",
+        [(37, 2, 49), (30, 1, 49), (34, 6, 49), (27, 2, 49), (29, 2, 49)],
+    ),
+    (
+        "Netherlands",
+        "Indexed amounts as editors' notes",
+        [(34, 5, 50), (33, 3, 50), (33, 10, 50), (32, 4, 50), None],
+    ),
+    (
+        "Ireland",
+        "Regulations added, held as made",
+        [(18, 6, 47), (24, 4, 47), (24, 9, 47), (23, 4, 47), (27, 6, 47)],
+    ),
 ]
 FOUR = ("Lithuania", "France", "Spain", "Ireland")
 
@@ -65,7 +92,7 @@ def bar(x0, width, y, h, counts, label, *, big, rx):
             f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="{rx}" fill="{colour}">'
             f"<title>{escape(label)}: {n} of {total} {what}</title></rect>"
         )
-        if w > 22:
+        if w > (22 if pct(n, total) > 9 else 14):
             first = i == 0
             size = (26 if first else 15) if big else 11.5
             weight = (700 if first else 400) if big else (600 if first else 400)
@@ -105,75 +132,76 @@ def legend(y, size, sq, xs, third):
 
 
 def simple():
+    title = "Qwen, which JRC can use, comes close to GPT"
     body = [
-        f'<text x="24" y="40" font-size="22" font-weight="600" fill="{INK}">Models JRC can host do as well as GPT</text>',
+        f'<text x="24" y="40" font-size="22" font-weight="600" fill="{INK}">{title}</text>',
         f'<text x="24" y="66" font-size="14" fill="{MUTED}">Out of 100 EUROMOD parameters set by legislation, '
         "how many can the agent update on its own?</text>",
-        f'<text x="24" y="86" font-size="14" fill="{MUTED}">Panel of 200 parameters from France, Spain, Ireland and '
-        "Lithuania · update from 2024 to 2025 · 17–19 Nov 2026</text>",
+        f'<text x="24" y="86" font-size="14" fill="{MUTED}">192 parameters from France, Spain, Ireland and '
+        "Lithuania, the same for every model · update from 2024 to 2025</text>",
         *legend(110, 13, 13, (24, 408, 550), "Left to the analyst"),
     ]
-    y = 150
-    for (name, note), counts in zip(MODELS, totals(FOUR)):
+    headings = {
+        DEC: "Latest runs · 8 Dec 2026 · same code for the three models",
+        NOV: "Earlier runs · 17–19 Nov 2026 · older code and legislation database, not directly comparable",
+    }
+    y, when = 148, None
+    for (name, note, date), counts in zip(MODELS, totals(FOUR)):
+        if date != when:
+            if when:
+                body.append(f'<line x1="24" y1="{y - 8}" x2="916" y2="{y - 8}" stroke="{RULE}"/>')
+                y += 8
+            body.append(
+                f'<text x="24" y="{y + 12}" font-size="14" font-weight="600" fill="{MUTED}">{headings[date]}</text>'
+            )
+            y, when = y + 28, date
         body += [
             f'<text x="24" y="{y + 20}" font-size="16" font-weight="600" fill="{INK}">{escape(name)}</text>',
             f'<text x="24" y="{y + 39}" font-size="12.5" fill="{MUTED}">{escape(note)}</text>',
             *bar(300, 600, y, 46, counts, name, big=True, rx=4),
         ]
-        y += 78
-    # The Netherlands joined after the three-model runs, on a newer prompt: kept apart.
-    nl = next(c for c in COUNTRIES if c[0] == "Netherlands")[2]
-    done = [(m, c) for m, c in zip(MODELS, nl) if c]
-    body += [
-        f'<line x1="24" y1="{y + 6}" x2="916" y2="{y + 6}" stroke="{RULE}"/>',
-        f'<text x="24" y="{y + 32}" font-size="14" font-weight="600" fill="{INK}">Netherlands, added 24 Nov · 50 parameters'
-        " · newer prompt, so not added to the total above</text>",
+        y += 66
+    five = [
+        f"{name.split(' (')[0]} {pct(c[0], c[2])}"
+        for (name, _, date), c in zip(MODELS, totals([c[0] for c in COUNTRIES]))
+        if date == DEC
     ]
-    y += 44
-    for (name, _), c in done:
-        body += [
-            f'<text x="24" y="{y + 20}" font-size="16" font-weight="600" fill="{INK}">{escape(name)}</text>',
-            *bar(300, 600, y, 46, c, f"Netherlands, {name}", big=True, rx=4),
+    body.append(f'<line x1="24" y1="{y}" x2="916" y2="{y}" stroke="{RULE}"/>')
+    for i, (line, ink) in enumerate(
+        [
+            ("One run per model: gaps of a few points are inside the run-to-run variation.", MUTED),
+            (f"With the Netherlands added (242 parameters), ready to accept on 8 Dec: {', '.join(five)}.", MUTED),
+            ("In November, GPT had 66 ready to accept and 6 wrong on the same 192 parameters.", MUTED),
+            (
+                "Ready to accept = the proposal has the right value and a quote checked word for word in the law. "
+                "Wrong = a different value passed the checks.",
+                FAINT,
+            ),
+            ("GPT is checked by a second GPT model; every other model checks its own proposals.", FAINT),
         ]
-        y += 58
-    missing = [name for (name, _), c in zip(MODELS, nl) if not c]
-    if missing:
-        body.append(
-            f'<text x="24" y="{y + 8}" font-size="12.5" fill="{MUTED}">{escape(", ".join(missing))}: '
-            "not finished on the Netherlands yet.</text>"
-        )
-        y += 18
-    y += 20
-    body += [
-        f'<line x1="24" y1="{y}" x2="916" y2="{y}" stroke="{RULE}"/>',
-        f'<text x="24" y="{y + 24}" font-size="12.5" fill="{MUTED}">The three models are within 2 points of each other: '
-        "with 192 parameters, that is inside the run-to-run variation.</text>",
-        f'<text x="24" y="{y + 42}" font-size="12.5" fill="{FAINT}">Ready to accept = the proposal has the right value and '
-        "a quote checked word for word in the law. Wrong = a different value passed the checks.</text>",
-        f'<text x="24" y="{y + 60}" font-size="12.5" fill="{FAINT}">The result differs a lot between countries: '
-        "see the per-country chart.</text>",
-    ]
+    ):
+        body.append(f'<text x="24" y="{y + 24 + 18 * i}" font-size="12.5" fill="{ink}">{escape(line)}</text>')
     return svg(
         940,
-        y + 82,
-        "Models JRC can host do as well as GPT",
+        y + 114,
+        title,
         "Per 100 legislation-based parameters of the four-country panel: proposals ready to accept, wrong "
-        "proposals and parameters left to the analyst, for GPT, MiniMax M2.7 and DeepSeek V4 Flash; and GPT "
-        "and DeepSeek on the 50 Dutch parameters added on 24 Nov 2026.",
+        "proposals and parameters left to the analyst, for GPT, Qwen3.8-27B and GLM-5.3-FlashX-Legal on 8 Dec "
+        "2026, and for DeepSeek V4 Flash and MiniMax M2.7 on 17–19 Nov 2026 with older code.",
         body,
     )
 
 
 def by_country():
-    x0, width, row, top = 330, 540, 22, 118
-    groups = [("All four countries", "192 parameters", None, totals(FOUR))] + [
+    x0, width, row, era_gap, step, top = 366, 534, 22, 8, 142, 118
+    groups = [("All four countries", "192 parameters, without the Netherlands", None, totals(FOUR))] + [
         (name, f"{next(c for c in counts if c)[2]} parameters", note, counts) for name, note, counts in COUNTRIES
     ]
-    bottom = top + len(groups) * 86 - 20
+    bottom = top + len(groups) * step - 20
     body = [
         f'<text x="24" y="34" font-size="18" font-weight="600" fill="{INK}">The result depends on the country more than on the model</text>',
-        f'<text x="24" y="56" font-size="13" fill="{MUTED}">Per 100 legislation-based parameters · panel of 250 '
-        "parameters, system year 2024 → 2025 · 17–24 Nov 2026</text>",
+        f'<text x="24" y="56" font-size="13" fill="{MUTED}">Per 100 legislation-based parameters · system year 2024 → 2025 '
+        "· runs of 8 Dec 2026, and of 17–25 Nov 2026 where marked «Nov»</text>",
         *legend(76, 12.5, 12, (24, 387, 519), "Left to the analyst: not found, rejected or error"),
     ]
     for i in range(5):
@@ -192,36 +220,36 @@ def by_country():
             body.append(
                 f'<text x="24" y="{y + 46}" font-size="11.5" font-style="italic" fill="{MUTED}">{escape(note)}</text>'
             )
-        for r, ((model, _), c) in enumerate(zip(MODELS, counts)):
-            ry = y + r * row
+        for r, ((model, _, date), c) in enumerate(zip(MODELS, counts)):
+            ry = y + r * row + (era_gap if date == NOV else 0)
+            label = f"{model} · Nov" if date == NOV else model
             body.append(
-                f'<text x="318" y="{ry + 13}" font-size="12" fill="{MUTED}" text-anchor="end">{escape(model)}</text>'
+                f'<text x="{x0 - 12}" y="{ry + 13}" font-size="12" fill="{MUTED}" text-anchor="end">{escape(label)}</text>'
             )
             if c is None:
                 body.append(
                     f'<text x="{x0 + 6}" y="{ry + 13}" font-size="11.5" font-style="italic" fill="{FAINT}">not finished: OpenRouter rate limits</text>'
                 )
             else:
-                body += bar(x0, width, ry, 18, c, f"{name}, {model}", big=False, rx=3)
-        y += 86
+                body += bar(x0, width, ry, 18, c, f"{name}, {label}", big=False, rx=3)
+        y += step
     foot = bottom + 40
-    body += [
-        f'<text x="24" y="{foot}" font-size="11.5" fill="{FAINT}">Ground truth is EUROMOD&#x27;s own 2025 value. One run per '
-        "model; about 50 cases per country, so one case is 2 points.</text>",
-        f'<text x="24" y="{foot + 16}" font-size="11.5" fill="{FAINT}">GPT: gpt-6-luna proposes, gpt-6.1-sol checks. MiniMax '
-        "and DeepSeek each check their own proposals, as on a one-model server.</text>",
-        f'<text x="24" y="{foot + 32}" font-size="11.5" fill="{FAINT}">Spain was run again on 18 Nov (regional codes); Ireland '
-        "on 19 Nov, after adding 43 statutory instruments and the search for the held figure.</text>",
-        f'<text x="24" y="{foot + 48}" font-size="11.5" fill="{FAINT}">The Netherlands joined on 24 Nov (GPT run 260, DeepSeek run 264, newer '
-        "prompt 0.16.0); its total is kept out of «All four countries».</text>",
-    ]
+    for i, line in enumerate(
+        [
+            "Ground truth is EUROMOD's own 2025 value. One run per model; about 50 cases per country, so one case is 2 points.",
+            "The November runs used older code and an older legislation database: compare them with the December runs with care.",
+            "GPT: gpt-6.1-terra proposes, gpt-6.1-sol checks. Every other model checks its own proposals, as on a one-model server.",
+            "GLM-5.3-FlashX-Legal is not the GLM-5.3-Flash that GPT@JRC offers.",
+        ]
+    ):
+        body.append(f'<text x="24" y="{foot + 16 * i}" font-size="11.5" fill="{FAINT}">{escape(line)}</text>')
     return svg(
         940,
         foot + 64,
         "Share of parameters ready to accept on the five-country panel",
         "Per 100 legislation-based parameters: ready to accept, wrong proposals, and left to the analyst, for "
-        "GPT, MiniMax M2.7 and DeepSeek V4 Flash on France, Spain, Ireland and Lithuania, and for GPT on the "
-        "Netherlands, 2024 to 2025, in total and per country.",
+        "GPT, Qwen3.8-27B and GLM-5.3-FlashX-Legal (8 Dec 2026) and DeepSeek V4 Flash and MiniMax M2.7 (Nov 2026) "
+        "on Lithuania, France, Spain, the Netherlands and Ireland, 2024 to 2025. MiniMax has no finished Dutch run.",
         body,
     )
 

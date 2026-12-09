@@ -2,16 +2,17 @@
 
 JRC cannot use OpenAI models in production. This document measures whether
 open-weight models that JRC can host itself can replace the Azure GPT models
-(gpt-6-luna proposing, gpt-6.1-sol critiquing) used as the reference.
+used as the reference: gpt-6-luna proposing and gpt-6.1-sol critiquing until
+November, gpt-6.1-terra proposing and gpt-6.1-sol critiquing on 8 December.
 
 Every open-weight model was called through OpenRouter, because the contractor
 has no access to the JRC network. No run reported here was made on GPT@JRC.
 
 Superseded runs and the incidents met on the way are in
 [jrc_models_benchmark_history.md](jrc_models_benchmark_history.md). Section numbers are the same in both files. Each result states
-the prompt and agent version it was measured on; the code is now at prompt
-0.20.0 and agent 0.10.4, and no model comparison on those versions is
-reported here yet.
+the prompt and agent version it was measured on. The code is now at prompt
+0.20.0 and agent 0.10.4; the one model comparison on those versions is GPT,
+Qwen3.8-27B and GLM-5.3-FlashX-Legal (§12).
 
 ## Summary
 
@@ -19,9 +20,14 @@ reported here yet.
   with no LLM judge (§2). Two headline numbers: *ready to accept* and *wrong
   proposals* (§10.1). Models are compared on a fixed panel of 50 parameters
   per country (§10.2).
+- **Latest panel, five countries (242 legislative parameters), 8 Dec 2026,
+  prompt 0.20.0 (§12).** Ready to accept: GPT 71.1 %, Qwen3.8-27B 68.2 %,
+  GLM-5.3-FlashX-Legal 71.9 %. Wrong proposals: 17, 11 and 30. The three are
+  close on ready to accept; GLM Legal makes clearly more wrong proposals. Of
+  the two models that are not GPT, Qwen is the better choice.
 - **Four-country panel (France, Spain, Ireland, Lithuania; 192 legislative
   parameters), 19 Nov 2026, prompt 0.15.0.** Ready to accept: GPT 65.6 %,
-  MiniMax M2.7 66.1 %, DeepSeek V4 Flash 0731 64.6 %. Wrong proposals: 11, 12
+  MiniMax M2.7 66.1 %, DeepSeek V4 Flash 0731 65.1 %. Wrong proposals: 11, 12
   and 11 (§10.10). The three models are inside the noise of one run.
 - **The country matters more than the model** (§10.6). GPT alone on later
   code (24 Nov, prompt 0.16.0): Lithuania 87 %, France 76 %, the Netherlands
@@ -38,13 +44,39 @@ reported here yet.
   saves 2 % of the prompt tokens (§11.6).
 - **Models at JRC (information from the user, 8 Dec 2026).** GPT@JRC now
   offers GLM-5.3-Flash and Qwen3.8-27B-FP8, and MiniMax will be removed from
-  JRC. This document holds one result for each of the two new models: 40
-  French parameters, under a GPT critique (§10.5). Neither has a panel result
-  here (see §11.6 and the open items).
+  JRC. Qwen3.8-27B now has a panel result, through OpenRouter (§12).
+  GLM-5.3-Flash has none: the GLM model on the panel is
+  GLM-5.3-FlashX-Legal, a different model. Its only result is on 40 French
+  parameters, under a GPT critique (§10.5).
 - **Findings for the national teams** are in §9.3 (France), §10.10 (Ireland)
   and §10.11 (the Netherlands). None has been checked by a person.
 
 ## Current results
+
+**Latest run: 8 Dec 2026, prompt 0.20.0, agent 0.10.4 (§12).** GPT is
+gpt-6.1-terra checked by gpt-6.1-sol. The two other models check their own proposals.
+
+| Ready to accept (legislative parameters) | GPT | Qwen3.8-27B | GLM-5.3-FlashX-Legal |
+|---|---|---|---|
+| Lithuania (47) | 85.1 % (40) | 87.2 % (41) | 85.1 % (40) |
+| France (49) | 87.8 % (43) | 75.5 % (37) | 87.8 % (43) |
+| Spain (49) | 75.5 % (37) | 61.2 % (30) | 69.4 % (34) |
+| Ireland (47) | 38.3 % (18) | 51.1 % (24) | 51.1 % (24) |
+| The Netherlands (50) | 68.0 % (34) | 66.0 % (33) | 66.0 % (33) |
+| **Five-country panel (242)** | **71.1 % (172)** | **68.2 % (165)** | **71.9 % (174)** |
+
+| Wrong proposals | GPT | Qwen3.8-27B | GLM-5.3-FlashX-Legal |
+|---|---|---|---|
+| Lithuania | 1 of 41 | 0 of 41 | 1 of 41 |
+| France | 3 of 46 | 3 of 40 | 4 of 47 |
+| Spain | 2 of 39 | 1 of 31 | 6 of 40 |
+| Ireland | 6 of 24 | 4 of 28 | 9 of 33 |
+| The Netherlands | 5 of 39 | 3 of 36 | 10 of 43 |
+| **Five-country panel** | **9.0 % (17 of 189)** | **6.2 % (11 of 176)** | **14.7 % (30 of 204)** |
+
+**November runs: GPT, MiniMax and DeepSeek.** They used older code and an
+older corpus, so a difference from the table above is not a difference
+between models alone.
 
 Ready to accept, the three models on the same code and cases. Each open model
 checks its own proposals; GPT keeps gpt-6.1-sol as critique. Cells give the
@@ -56,7 +88,7 @@ latest figure this document holds; an empty cell means no figure.
 | France (49) | 83.7 % (41) | 71.4 % (35) | 77.6 % (38) | 17–18 Nov, prompt 0.15.0 | §10.7 |
 | Spain (49) | 28 | 29 | 27 | 18 Nov, prompt 0.15.0 | §10.9 |
 | Ireland (47) | 15 | 27 | 23 | 19 Nov, prompt 0.15.0 | §10.10 |
-| **Four-country panel (192)** | **126, 65.6 %** | **127, 66.1 %** | **124, 64.6 %** | 19 Nov | §10.10 |
+| **Four-country panel (192)** | **126, 65.6 %** | **127, 66.1 %** | **125, 65.1 %** | 19 Nov | §10.10 |
 | The Netherlands (50) | 66 % (33/50) | not finished | 64 % (32/50) | 24–25 Nov, prompt 0.16.0 | §10.11 |
 
 Wrong proposals, same runs:
@@ -72,7 +104,12 @@ Wrong proposals, same runs:
 
 ![Ready to accept, wrong proposals and left to the analyst, per country and model](jrc_summary_by_country.svg)
 
-The chart is built by `jrc_summary_charts.py` from the same runs.
+The chart is built by `jrc_summary_charts.py`: the 8 Dec runs for GPT,
+Qwen3.8-27B and GLM-5.3-FlashX-Legal, the November runs of the tables above
+for DeepSeek and MiniMax. Its percentages are over all legislative parameters,
+so its "wrong" share is lower than the wrong-proposal rate, which is over the
+proposals made. One bar per model: `jrc_summary_simple.svg`, on the four
+countries every model has finished.
 
 GPT alone on later code (the open models were not run on it for these four
 countries):
@@ -541,7 +578,8 @@ What the sample shows (the full reading and its limits:
 - **Gemma 4 31B does not fill the answer structure**: 35 of 40 proposals were
   rejected.
 - **GLM-5.3-Flash and Qwen3.8-27B are the two models GPT@JRC now offers**
-  (§10.4). These two rows are the only results this document holds for them.
+  (§10.4). Qwen3.8-27B has since been run on the panel (§12); this row is
+  still the only result for GLM-5.3-Flash.
 
 ### 10.6 The panel with GPT (17 Nov)
 
@@ -729,7 +767,7 @@ Ready to accept, before → after (wrong proposals after):
 | | GPT | MiniMax M2.7 | DeepSeek V4 Flash |
 |---|---|---|---|
 | Ireland (47) | 11 → 15 (3 of 18) | 21 → 27 (6 of 33) | 19 → 23 (4 of 27) |
-| Panel (192) | 122 → 126, 65.6 % | 121 → 127, 66.1 % | 120 → 124, 64.6 % |
+| Panel (192) | 122 → 126, 65.6 % | 121 → 127, 66.1 % | 121 → 125, 65.1 % |
 
 Panel wrong proposals: GPT 11, MiniMax 12, DeepSeek 11 (they were 9 each).
 
@@ -1023,16 +1061,13 @@ JRC. For this document:
   retiring.
 - **The two savings were measured on MiniMax's answers.** Whether GLM-5.3-Flash
   or Qwen3.8-27B write `"null"` strings the same way is not measured.
-- **Results held for the two new models:** only the 40 French parameters of
-  §10.5 (GLM-5.3-Flash 60.0 %, Qwen3.8-27B 56.8 % ready to accept), through
-  OpenRouter, under a GPT critique, on prompt 0.15.0.
+- **Results held for the two new models:** the 40 French parameters of §10.5
+  (GLM-5.3-Flash 60.0 %, Qwen3.8-27B 56.8 % ready to accept), through
+  OpenRouter, under a GPT critique, on prompt 0.15.0; and, for Qwen3.8-27B
+  only, the panel run of §12.
 - **Names.** On OpenRouter: `z-ai/glm-5.3-flash`, `z-ai/glm-5.3-flashx-legal`
   and `qwen/qwen3.8-27b`. At GPT@JRC: `glm-5.3-flash` and `qwen3.8-27b-fp8`.
   All are listed in `nomos-llm/src/nomos_llm/providers.py`.
-- **Panel runs exist and are not reported here.** `eval.runs` holds two
-  completed 8 Dec runs on prompt 0.20.0 and agent 0.10.4, each model checking
-  its own proposals: `eval-20261208T101924Z-qwen-qwen3-8-27b-17e109` and
-  `eval-20261208T102950Z-z-ai-glm-5-3-flashx-legal-08b85f`.
 - **The host question above** (MiniMax's own API, or GPT@JRC serving MiniMax)
   only matters now if the same mistake is found in the models JRC keeps.
 
@@ -1057,14 +1092,128 @@ JRC. For this document:
    request per article would divide the evidence cost by the group size. It
    is the largest possible saving and a larger change.
 
+## 12. GPT, Qwen3.8-27B and GLM-5.3-FlashX-Legal on the panel (8 Dec 2026)
+
+### 12.1 Runs
+
+The three runs use the same 250-case panel (50 parameters per country, 242 of
+them legislative), prompt 0.20.0 and agent 0.10.4, with 4 cases at once.
+`eval.runs` and the Phoenix traces agree on the models called.
+
+| Run | Proposes | Checks | Run id |
+|---|---|---|---|
+| 301 | Qwen3.8-27B | itself | `eval-20261208T104113Z-qwen-qwen3-8-27b-fc9e0a` |
+| 302 | GLM-5.3-FlashX-Legal | itself | `eval-20261208T131421Z-z-ai-glm-5-3-flashx-legal-83d878` |
+| 304 | gpt-6.1-terra | gpt-6.1-sol | `eval-20261208T193514Z-gpt-6-1-terra-b9c76e` |
+
+Runs 299, 300 and 303 of the same day are 5-case trials, not panel results.
+
+GPT ran on Azure. The two other models ran through OpenRouter, with a 65,536-token
+output limit. The proposing GPT model is not the one of the November runs
+(gpt-6-luna).
+
+**What these two models are to JRC.** GPT@JRC offers Qwen3.8-27B in its FP8
+version. On OpenRouter the host was not fixed, so the numerical precision may
+have varied between calls. GLM-5.3-FlashX-Legal is not the GLM-5.3-Flash that
+GPT@JRC offers, and its result says nothing certain about that model.
+OpenRouter links no published weights for it (checked 8 Dec), so whether JRC
+could host it is not established.
+
+### 12.2 Results
+
+| Model | Ready to accept | Wrong proposals | Not found | Rejected | Error |
+|---|---|---|---|---|---|
+| GPT (gpt-6.1-terra + gpt-6.1-sol) | 71.1 % (172/242) | 9.0 % (17/189) | 47 | 6 | 0 |
+| Qwen3.8-27B | 68.2 % (165/242) | **6.2 %** (11/176) | 47 | 17 | 2 |
+| GLM-5.3-FlashX-Legal | **71.9 %** (174/242) | 14.7 % (30/204) | 32 | 4 | 2 |
+
+Not found / rejected / error, per country (ready and wrong are in
+[Current results](#current-results)):
+
+| Country | GPT | Qwen3.8-27B | GLM-5.3-FlashX-Legal |
+|---|---|---|---|
+| Lithuania | 4 / 2 / 0 | 4 / 2 / 0 | 6 / 0 / 0 |
+| France | 3 / 0 / 0 | 6 / 3 / 0 | 0 / 1 / 1 |
+| Spain | 9 / 1 / 0 | 14 / 4 / 0 | 7 / 2 / 0 |
+| Ireland | 20 / 3 / 0 | 11 / 6 / 2 | 12 / 1 / 1 |
+| The Netherlands | 11 / 0 / 0 | 12 / 2 / 0 | 7 / 0 / 0 |
+
+Tokens, time and cost:
+
+| | GPT | Qwen3.8-27B | GLM-5.3-FlashX-Legal |
+|---|---|---|---|
+| Prompt / completion tokens | 16.0 M / 0.26 M | 18.3 M / 7.2 M | 16.3 M / 8.5 M |
+| Average time per case | 55 s | 142 s | 292 s |
+| Whole run | 59 min | 2 h 32 | 5 h 13 |
+| Cost | not measured (Azure) | about $15 | about $17 |
+
+### 12.3 Reading the results
+
+- **The three are close on ready to accept.** Nine cases of 242 separate the
+  highest from the lowest. Against Qwen, GPT gains 23 cases and loses 16;
+  against GLM Legal, it gains 14 and loses 16.
+- **The country still decides.** GPT is ahead of Qwen in France (+6) and Spain
+  (+7) and behind it in Ireland (−6). Lithuania and the Netherlands are level
+  to within one case for all three.
+- **Ireland pulls GPT down.** It finds no value for 20 of the 47 Irish
+  parameters. Without Ireland (195 parameters), ready to accept is GPT 79.0 %,
+  GLM Legal 76.9 %, Qwen 72.3 %.
+- **GLM Legal makes the most wrong proposals**: 30, against 17 and 11. All 11
+  of Qwen's are also wrong with GLM Legal, and so are 15 of GPT's 17. Its own
+  check rejects little (4 cases end rejected, 17 for Qwen). A critique that is
+  too lenient would explain part of the difference; a run with another model
+  as critique would show it.
+- **Nine cases are wrong with all three models.** On eight of the nine, the
+  three propose exactly the same answer, for example 0.0019 for the
+  Spanish `$tscft_ee_rate5` where EUROMOD holds 0.0015. Three models agreeing
+  points to the text they were given, the definition of the parameter or
+  EUROMOD's value, rather than to the model. These cases should be checked by
+  a person first.
+- **Parameters that changed or are new in 2025** are the harder part. The
+  proposed value matches EUROMOD's on 66 of 94 for GPT, 64 for GLM Legal and
+  56 for Qwen.
+- **Errors.** GPT: none. Qwen: two Irish cases stopped after repeated invalid
+  answers. GLM Legal: one French and one Irish case used the whole output
+  limit without answering. None was re-run.
+- **Qwen and GLM Legal write about 30 times more output than GPT**, and are
+  slower through OpenRouter.
+
+**Recommendation.** For JRC, Qwen3.8-27B rather than GLM Legal. A wrong
+proposal costs the reviewer more than a missing one, because it arrives with a
+quote that passed the checks. Qwen makes the fewest, stays within 3 points of
+GPT on ready to accept, and is the one GPT@JRC offers. Its cost against GPT is
+in finding values that changed (56 against 66 of 94).
+
+### 12.4 Against the November runs
+
+GPT on 24 Nov (runs 260 and 261 added together, gpt-6-luna proposing, prompt
+0.16.0, §10.11) had 66.9 % ready to accept (162/242) and 8.0 % wrong proposals
+(14/176) on the same five countries. On 8 Dec it has 71.1 % and 9.0 %. The
+proposing model, the prompt, the code and the corpus all changed in between,
+so the gain cannot be credited to one of them.
+
+### 12.5 Limits
+
+- **One run per model.** Two runs of the same model differ by about 2 points
+  per country (§10.6). The differences in ready to accept are too small to
+  rank the three models. The gap in wrong proposals between GLM Legal and the
+  other two is larger.
+- **The critique differs.** GPT is checked by a second, stronger model; each
+  other model checks itself, as on a server that hosts one model.
+- **The runs followed one another**: Qwen, then GLM Legal, then GPT. Acts that
+  the web search added to the corpus during one run were available to the
+  next.
+- **Wrong means different from EUROMOD's 2025 value.** The wrong proposals
+  have not been checked by a person against the law.
+- **Speed is that of Azure and OpenRouter**, not of JRC's servers.
+
 ## Open items
 
-1. **Benchmark GLM-5.3-Flash and Qwen3.8-27B on the panel**, each checking its
-   own proposals, and report the result here: the two 8 Dec runs named in
-   §11.6, and a run on GPT@JRC itself when it can be reached.
-2. **A GPT panel run on the current code** (prompt 0.20.0, agent 0.10.4), as
-   the reference for item 1. No model comparison reported here is newer than
-   prompt 0.16.0.
+1. **Benchmark GLM-5.3-Flash on the panel**, checking its own proposals: it is
+   the one model GPT@JRC offers with no panel result. Then run it and
+   Qwen3.8-27B-FP8 on GPT@JRC itself when it can be reached.
+2. **Check the nine cases that all three models get wrong** (§12.3) against
+   the law and EUROMOD's value.
 3. **Repeat the panel once per model** to measure the run-to-run noise
    (§10.8).
 4. **MiniMax M2.7 on the Dutch 50** (run 263) is unfinished (§10.11). With

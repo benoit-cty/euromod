@@ -1,154 +1,237 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 718" width="940" height="718" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 1054" width="940" height="1054" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
 <title id="t">Share of parameters ready to accept on the five-country panel</title>
-<desc id="d">Per 100 legislation-based parameters: ready to accept, wrong proposals, and left to the analyst, for GPT, MiniMax M2.7 and DeepSeek V4 Flash on France, Spain, Ireland and Lithuania, and for GPT on the Netherlands, 2024 to 2025, in total and per country.</desc>
-<rect width="940" height="718" fill="#fcfcfb"/>
+<desc id="d">Per 100 legislation-based parameters: ready to accept, wrong proposals, and left to the analyst, for GPT, Qwen3.8-27B and GLM-5.3-FlashX-Legal (8 Dec 2026) and DeepSeek V4 Flash and MiniMax M2.7 (Nov 2026) on Lithuania, France, Spain, the Netherlands and Ireland, 2024 to 2025. MiniMax has no finished Dutch run.</desc>
+<rect width="940" height="1054" fill="#fcfcfb"/>
 <text x="24" y="34" font-size="18" font-weight="600" fill="#0b0b0b">The result depends on the country more than on the model</text>
-<text x="24" y="56" font-size="13" fill="#52514e">Per 100 legislation-based parameters · panel of 250 parameters, system year 2024 → 2025 · 17–24 Nov 2026</text>
+<text x="24" y="56" font-size="13" fill="#52514e">Per 100 legislation-based parameters · system year 2024 → 2025 · runs of 8 Dec 2026, and of 17–25 Nov 2026 where marked «Nov»</text>
 <rect x="24" y="76" width="12" height="12" rx="2" fill="#2a78d6"/><text x="43" y="86.5" font-size="12.5" fill="#52514e">Ready to accept: right value with its legal quote</text>
 <rect x="387" y="76" width="12" height="12" rx="2" fill="#d03b3b"/><text x="406" y="86.5" font-size="12.5" fill="#52514e">Wrong proposal</text>
 <rect x="519" y="76" width="12" height="12" rx="2" fill="#c3c2b7"/><text x="538" y="86.5" font-size="12.5" fill="#52514e">Left to the analyst: not found, rejected or error</text>
-<line x1="330.0" y1="110" x2="330.0" y2="614" stroke="#e1e0d9" stroke-width="1"/>
-<text x="330.0" y="630" font-size="11.5" fill="#898781" text-anchor="middle">0</text>
-<line x1="465.0" y1="110" x2="465.0" y2="614" stroke="#e1e0d9" stroke-width="1"/>
-<text x="465.0" y="630" font-size="11.5" fill="#898781" text-anchor="middle">25</text>
-<line x1="600.0" y1="110" x2="600.0" y2="614" stroke="#e1e0d9" stroke-width="1"/>
-<text x="600.0" y="630" font-size="11.5" fill="#898781" text-anchor="middle">50</text>
-<line x1="735.0" y1="110" x2="735.0" y2="614" stroke="#e1e0d9" stroke-width="1"/>
-<text x="735.0" y="630" font-size="11.5" fill="#898781" text-anchor="middle">75</text>
-<line x1="870.0" y1="110" x2="870.0" y2="614" stroke="#e1e0d9" stroke-width="1"/>
-<text x="870.0" y="630" font-size="11.5" fill="#898781" text-anchor="middle">100</text>
+<line x1="366.0" y1="110" x2="366.0" y2="950" stroke="#e1e0d9" stroke-width="1"/>
+<text x="366.0" y="966" font-size="11.5" fill="#898781" text-anchor="middle">0</text>
+<line x1="499.5" y1="110" x2="499.5" y2="950" stroke="#e1e0d9" stroke-width="1"/>
+<text x="499.5" y="966" font-size="11.5" fill="#898781" text-anchor="middle">25</text>
+<line x1="633.0" y1="110" x2="633.0" y2="950" stroke="#e1e0d9" stroke-width="1"/>
+<text x="633.0" y="966" font-size="11.5" fill="#898781" text-anchor="middle">50</text>
+<line x1="766.5" y1="110" x2="766.5" y2="950" stroke="#e1e0d9" stroke-width="1"/>
+<text x="766.5" y="966" font-size="11.5" fill="#898781" text-anchor="middle">75</text>
+<line x1="900.0" y1="110" x2="900.0" y2="950" stroke="#e1e0d9" stroke-width="1"/>
+<text x="900.0" y="966" font-size="11.5" fill="#898781" text-anchor="middle">100</text>
 <text x="24" y="131" font-size="13.5" font-weight="600" fill="#0b0b0b">All four countries</text>
-<text x="24" y="148" font-size="11.5" fill="#52514e">192 parameters</text>
-<text x="318" y="131" font-size="12" fill="#52514e" text-anchor="end">GPT (baseline)</text>
-<rect x="330.0" y="118" width="354.4" height="18" rx="3" fill="#2a78d6"><title>All four countries, GPT (baseline): 126 of 192 ready to accept</title></rect>
-<text x="507.2" y="131.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">66</text>
-<rect x="686.4" y="118" width="28.9" height="18" rx="3" fill="#d03b3b"><title>All four countries, GPT (baseline): 11 of 192 wrong</title></rect>
-<text x="700.8" y="131.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">6</text>
-<rect x="717.3" y="118" width="152.7" height="18" rx="3" fill="#c3c2b7"><title>All four countries, GPT (baseline): 55 of 192 left to the analyst</title></rect>
-<text x="793.7" y="131.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">29</text>
-<text x="318" y="153" font-size="12" fill="#52514e" text-anchor="end">MiniMax M2.7</text>
-<rect x="330.0" y="140" width="357.2" height="18" rx="3" fill="#2a78d6"><title>All four countries, MiniMax M2.7: 127 of 192 ready to accept</title></rect>
-<text x="508.6" y="153.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">66</text>
-<rect x="689.2" y="140" width="31.8" height="18" rx="3" fill="#d03b3b"><title>All four countries, MiniMax M2.7: 12 of 192 wrong</title></rect>
-<text x="705.1" y="153.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">6</text>
-<rect x="722.9" y="140" width="147.1" height="18" rx="3" fill="#c3c2b7"><title>All four countries, MiniMax M2.7: 53 of 192 left to the analyst</title></rect>
-<text x="796.5" y="153.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">28</text>
-<text x="318" y="175" font-size="12" fill="#52514e" text-anchor="end">DeepSeek V4 Flash</text>
-<rect x="330.0" y="162" width="351.6" height="18" rx="3" fill="#2a78d6"><title>All four countries, DeepSeek V4 Flash: 125 of 192 ready to accept</title></rect>
-<text x="505.8" y="175.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">65</text>
-<rect x="683.6" y="162" width="28.9" height="18" rx="3" fill="#d03b3b"><title>All four countries, DeepSeek V4 Flash: 11 of 192 wrong</title></rect>
-<text x="698.0" y="175.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">6</text>
-<rect x="714.5" y="162" width="155.5" height="18" rx="3" fill="#c3c2b7"><title>All four countries, DeepSeek V4 Flash: 56 of 192 left to the analyst</title></rect>
-<text x="792.2" y="175.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">29</text>
-<text x="24" y="217" font-size="13.5" font-weight="600" fill="#0b0b0b">Lithuania</text>
-<text x="24" y="234" font-size="11.5" fill="#52514e">47 parameters</text>
-<text x="24" y="250" font-size="11.5" font-style="italic" fill="#52514e">Consolidated law in the corpus</text>
-<text x="318" y="217" font-size="12" fill="#52514e" text-anchor="end">GPT (baseline)</text>
-<rect x="330.0" y="204" width="482.6" height="18" rx="3" fill="#2a78d6"><title>Lithuania, GPT (baseline): 42 of 47 ready to accept</title></rect>
-<text x="571.3" y="217.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">89</text>
-<rect x="814.6" y="204" width="55.4" height="18" rx="3" fill="#c3c2b7"><title>Lithuania, GPT (baseline): 5 of 47 left to the analyst</title></rect>
-<text x="842.3" y="217.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">11</text>
-<text x="318" y="239" font-size="12" fill="#52514e" text-anchor="end">MiniMax M2.7</text>
-<rect x="330.0" y="226" width="413.6" height="18" rx="3" fill="#2a78d6"><title>Lithuania, MiniMax M2.7: 36 of 47 ready to accept</title></rect>
-<text x="536.8" y="239.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">77</text>
-<rect x="745.6" y="226" width="124.4" height="18" rx="3" fill="#c3c2b7"><title>Lithuania, MiniMax M2.7: 11 of 47 left to the analyst</title></rect>
-<text x="807.8" y="239.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">23</text>
-<text x="318" y="261" font-size="12" fill="#52514e" text-anchor="end">DeepSeek V4 Flash</text>
-<rect x="330.0" y="248" width="425.1" height="18" rx="3" fill="#2a78d6"><title>Lithuania, DeepSeek V4 Flash: 37 of 47 ready to accept</title></rect>
-<text x="542.6" y="261.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">79</text>
-<rect x="757.1" y="248" width="112.9" height="18" rx="3" fill="#c3c2b7"><title>Lithuania, DeepSeek V4 Flash: 10 of 47 left to the analyst</title></rect>
-<text x="813.6" y="261.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">21</text>
-<text x="24" y="303" font-size="13.5" font-weight="600" fill="#0b0b0b">France</text>
-<text x="24" y="320" font-size="11.5" fill="#52514e">49 parameters</text>
-<text x="24" y="336" font-size="11.5" font-style="italic" fill="#52514e">Consolidated codes in the corpus</text>
-<text x="318" y="303" font-size="12" fill="#52514e" text-anchor="end">GPT (baseline)</text>
-<rect x="330.0" y="290" width="451.8" height="18" rx="3" fill="#2a78d6"><title>France, GPT (baseline): 41 of 49 ready to accept</title></rect>
-<text x="555.9" y="303.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">84</text>
-<rect x="783.8" y="290" width="42.1" height="18" rx="3" fill="#d03b3b"><title>France, GPT (baseline): 4 of 49 wrong</title></rect>
-<text x="804.9" y="303.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">8</text>
-<rect x="827.9" y="290" width="42.1" height="18" rx="3" fill="#c3c2b7"><title>France, GPT (baseline): 4 of 49 left to the analyst</title></rect>
-<text x="849.0" y="303.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">8</text>
-<text x="318" y="325" font-size="12" fill="#52514e" text-anchor="end">MiniMax M2.7</text>
-<rect x="330.0" y="312" width="385.7" height="18" rx="3" fill="#2a78d6"><title>France, MiniMax M2.7: 35 of 49 ready to accept</title></rect>
-<text x="522.9" y="325.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">71</text>
-<rect x="717.7" y="312" width="42.1" height="18" rx="3" fill="#d03b3b"><title>France, MiniMax M2.7: 4 of 49 wrong</title></rect>
-<text x="738.8" y="325.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">8</text>
-<rect x="761.8" y="312" width="108.2" height="18" rx="3" fill="#c3c2b7"><title>France, MiniMax M2.7: 10 of 49 left to the analyst</title></rect>
-<text x="815.9" y="325.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">20</text>
-<text x="318" y="347" font-size="12" fill="#52514e" text-anchor="end">DeepSeek V4 Flash</text>
-<rect x="330.0" y="334" width="418.8" height="18" rx="3" fill="#2a78d6"><title>France, DeepSeek V4 Flash: 38 of 49 ready to accept</title></rect>
-<text x="539.4" y="347.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">78</text>
-<rect x="750.8" y="334" width="53.1" height="18" rx="3" fill="#d03b3b"><title>France, DeepSeek V4 Flash: 5 of 49 wrong</title></rect>
-<text x="777.3" y="347.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">10</text>
-<rect x="805.9" y="334" width="64.1" height="18" rx="3" fill="#c3c2b7"><title>France, DeepSeek V4 Flash: 6 of 49 left to the analyst</title></rect>
-<text x="837.9" y="347.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">12</text>
-<text x="24" y="389" font-size="13.5" font-weight="600" fill="#0b0b0b">Netherlands</text>
-<text x="24" y="406" font-size="11.5" fill="#52514e">50 parameters</text>
-<text x="24" y="422" font-size="11.5" font-style="italic" fill="#52514e">Indexed amounts as editors&#x27; notes</text>
-<text x="318" y="389" font-size="12" fill="#52514e" text-anchor="end">GPT (baseline)</text>
-<rect x="330.0" y="376" width="356.4" height="18" rx="3" fill="#2a78d6"><title>Netherlands, GPT (baseline): 33 of 50 ready to accept</title></rect>
-<text x="508.2" y="389.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">66</text>
-<rect x="688.4" y="376" width="30.4" height="18" rx="3" fill="#d03b3b"><title>Netherlands, GPT (baseline): 3 of 50 wrong</title></rect>
-<text x="703.6" y="389.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">6</text>
-<rect x="720.8" y="376" width="149.2" height="18" rx="3" fill="#c3c2b7"><title>Netherlands, GPT (baseline): 14 of 50 left to the analyst</title></rect>
-<text x="795.4" y="389.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">28</text>
-<text x="318" y="411" font-size="12" fill="#52514e" text-anchor="end">MiniMax M2.7</text>
-<text x="336" y="411" font-size="11.5" font-style="italic" fill="#898781">not finished: OpenRouter rate limits</text>
-<text x="318" y="433" font-size="12" fill="#52514e" text-anchor="end">DeepSeek V4 Flash</text>
-<rect x="330.0" y="420" width="345.6" height="18" rx="3" fill="#2a78d6"><title>Netherlands, DeepSeek V4 Flash: 32 of 50 ready to accept</title></rect>
-<text x="502.8" y="433.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">64</text>
-<rect x="677.6" y="420" width="41.2" height="18" rx="3" fill="#d03b3b"><title>Netherlands, DeepSeek V4 Flash: 4 of 50 wrong</title></rect>
-<text x="698.2" y="433.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">8</text>
-<rect x="720.8" y="420" width="149.2" height="18" rx="3" fill="#c3c2b7"><title>Netherlands, DeepSeek V4 Flash: 14 of 50 left to the analyst</title></rect>
-<text x="795.4" y="433.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">28</text>
-<text x="24" y="475" font-size="13.5" font-weight="600" fill="#0b0b0b">Spain</text>
-<text x="24" y="492" font-size="11.5" fill="#52514e">49 parameters</text>
-<text x="24" y="508" font-size="11.5" font-style="italic" fill="#52514e">Regional texts only in part</text>
-<text x="318" y="475" font-size="12" fill="#52514e" text-anchor="end">GPT (baseline)</text>
-<rect x="330.0" y="462" width="308.6" height="18" rx="3" fill="#2a78d6"><title>Spain, GPT (baseline): 28 of 49 ready to accept</title></rect>
-<text x="484.3" y="475.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">57</text>
-<rect x="640.6" y="462" width="42.1" height="18" rx="3" fill="#d03b3b"><title>Spain, GPT (baseline): 4 of 49 wrong</title></rect>
-<text x="661.6" y="475.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">8</text>
-<rect x="684.7" y="462" width="185.3" height="18" rx="3" fill="#c3c2b7"><title>Spain, GPT (baseline): 17 of 49 left to the analyst</title></rect>
-<text x="777.3" y="475.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">35</text>
-<text x="318" y="497" font-size="12" fill="#52514e" text-anchor="end">MiniMax M2.7</text>
-<rect x="330.0" y="484" width="319.6" height="18" rx="3" fill="#2a78d6"><title>Spain, MiniMax M2.7: 29 of 49 ready to accept</title></rect>
-<text x="489.8" y="497.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">59</text>
-<rect x="651.6" y="484" width="20.0" height="18" rx="3" fill="#d03b3b"><title>Spain, MiniMax M2.7: 2 of 49 wrong</title></rect>
-<rect x="673.6" y="484" width="196.4" height="18" rx="3" fill="#c3c2b7"><title>Spain, MiniMax M2.7: 18 of 49 left to the analyst</title></rect>
-<text x="771.8" y="497.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">37</text>
-<text x="318" y="519" font-size="12" fill="#52514e" text-anchor="end">DeepSeek V4 Flash</text>
-<rect x="330.0" y="506" width="297.6" height="18" rx="3" fill="#2a78d6"><title>Spain, DeepSeek V4 Flash: 27 of 49 ready to accept</title></rect>
-<text x="478.8" y="519.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">55</text>
-<rect x="629.6" y="506" width="20.0" height="18" rx="3" fill="#d03b3b"><title>Spain, DeepSeek V4 Flash: 2 of 49 wrong</title></rect>
-<rect x="651.6" y="506" width="218.4" height="18" rx="3" fill="#c3c2b7"><title>Spain, DeepSeek V4 Flash: 20 of 49 left to the analyst</title></rect>
-<text x="760.8" y="519.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">41</text>
-<text x="24" y="561" font-size="13.5" font-weight="600" fill="#0b0b0b">Ireland</text>
-<text x="24" y="578" font-size="11.5" fill="#52514e">47 parameters</text>
-<text x="24" y="594" font-size="11.5" font-style="italic" fill="#52514e">Regulations added, held as made</text>
-<text x="318" y="561" font-size="12" fill="#52514e" text-anchor="end">GPT (baseline)</text>
-<rect x="330.0" y="548" width="172.3" height="18" rx="3" fill="#2a78d6"><title>Ireland, GPT (baseline): 15 of 47 ready to accept</title></rect>
-<text x="416.2" y="561.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">32</text>
-<rect x="504.3" y="548" width="32.5" height="18" rx="3" fill="#d03b3b"><title>Ireland, GPT (baseline): 3 of 47 wrong</title></rect>
-<text x="520.6" y="561.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">6</text>
-<rect x="538.8" y="548" width="331.2" height="18" rx="3" fill="#c3c2b7"><title>Ireland, GPT (baseline): 29 of 47 left to the analyst</title></rect>
-<text x="704.4" y="561.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">62</text>
-<text x="318" y="583" font-size="12" fill="#52514e" text-anchor="end">MiniMax M2.7</text>
-<rect x="330.0" y="570" width="310.2" height="18" rx="3" fill="#2a78d6"><title>Ireland, MiniMax M2.7: 27 of 47 ready to accept</title></rect>
-<text x="485.1" y="583.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">57</text>
-<rect x="642.2" y="570" width="66.9" height="18" rx="3" fill="#d03b3b"><title>Ireland, MiniMax M2.7: 6 of 47 wrong</title></rect>
-<text x="675.7" y="583.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">13</text>
-<rect x="711.1" y="570" width="158.9" height="18" rx="3" fill="#c3c2b7"><title>Ireland, MiniMax M2.7: 14 of 47 left to the analyst</title></rect>
-<text x="790.6" y="583.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">30</text>
-<text x="318" y="605" font-size="12" fill="#52514e" text-anchor="end">DeepSeek V4 Flash</text>
-<rect x="330.0" y="592" width="264.3" height="18" rx="3" fill="#2a78d6"><title>Ireland, DeepSeek V4 Flash: 23 of 47 ready to accept</title></rect>
-<text x="462.1" y="605.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">49</text>
-<rect x="596.3" y="592" width="44.0" height="18" rx="3" fill="#d03b3b"><title>Ireland, DeepSeek V4 Flash: 4 of 47 wrong</title></rect>
-<text x="618.2" y="605.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">9</text>
-<rect x="642.2" y="592" width="227.8" height="18" rx="3" fill="#c3c2b7"><title>Ireland, DeepSeek V4 Flash: 20 of 47 left to the analyst</title></rect>
-<text x="756.1" y="605.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">43</text>
-<text x="24" y="654" font-size="11.5" fill="#898781">Ground truth is EUROMOD&#x27;s own 2025 value. One run per model; about 50 cases per country, so one case is 2 points.</text>
-<text x="24" y="670" font-size="11.5" fill="#898781">GPT: gpt-6-luna proposes, gpt-6.1-sol checks. MiniMax and DeepSeek each check their own proposals, as on a one-model server.</text>
-<text x="24" y="686" font-size="11.5" fill="#898781">Spain was run again on 18 Nov (regional codes); Ireland on 19 Nov, after adding 43 statutory instruments and the search for the held figure.</text>
-<text x="24" y="702" font-size="11.5" fill="#898781">The Netherlands joined on 24 Nov (GPT run 260, DeepSeek run 264, newer prompt 0.16.0); its total is kept out of «All four countries».</text>
+<text x="24" y="148" font-size="11.5" fill="#52514e">192 parameters, without the Netherlands</text>
+<text x="354" y="131" font-size="12" fill="#52514e" text-anchor="end">GPT (baseline)</text>
+<rect x="366.0" y="118" width="383.8" height="18" rx="3" fill="#2a78d6"><title>All four countries, GPT (baseline): 138 of 192 ready to accept</title></rect>
+<text x="557.9" y="131.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">72</text>
+<rect x="751.8" y="118" width="31.4" height="18" rx="3" fill="#d03b3b"><title>All four countries, GPT (baseline): 12 of 192 wrong</title></rect>
+<text x="767.5" y="131.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">6</text>
+<rect x="785.2" y="118" width="114.8" height="18" rx="3" fill="#c3c2b7"><title>All four countries, GPT (baseline): 42 of 192 left to the analyst</title></rect>
+<text x="842.6" y="131.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">22</text>
+<text x="354" y="153" font-size="12" fill="#52514e" text-anchor="end">Qwen3.8-27B</text>
+<rect x="366.0" y="140" width="367.1" height="18" rx="3" fill="#2a78d6"><title>All four countries, Qwen3.8-27B: 132 of 192 ready to accept</title></rect>
+<text x="549.6" y="153.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">69</text>
+<rect x="735.1" y="140" width="20.2" height="18" rx="3" fill="#d03b3b"><title>All four countries, Qwen3.8-27B: 8 of 192 wrong</title></rect>
+<text x="745.2" y="153.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">4</text>
+<rect x="757.4" y="140" width="142.6" height="18" rx="3" fill="#c3c2b7"><title>All four countries, Qwen3.8-27B: 52 of 192 left to the analyst</title></rect>
+<text x="828.7" y="153.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">27</text>
+<text x="354" y="175" font-size="12" fill="#52514e" text-anchor="end">GLM-5.3-FlashX-Legal</text>
+<rect x="366.0" y="162" width="392.2" height="18" rx="3" fill="#2a78d6"><title>All four countries, GLM-5.3-FlashX-Legal: 141 of 192 ready to accept</title></rect>
+<text x="562.1" y="175.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">73</text>
+<rect x="760.2" y="162" width="53.6" height="18" rx="3" fill="#d03b3b"><title>All four countries, GLM-5.3-FlashX-Legal: 20 of 192 wrong</title></rect>
+<text x="787.0" y="175.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">10</text>
+<rect x="815.8" y="162" width="84.2" height="18" rx="3" fill="#c3c2b7"><title>All four countries, GLM-5.3-FlashX-Legal: 31 of 192 left to the analyst</title></rect>
+<text x="857.9" y="175.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">16</text>
+<text x="354" y="205" font-size="12" fill="#52514e" text-anchor="end">DeepSeek V4 Flash · Nov</text>
+<rect x="366.0" y="192" width="347.7" height="18" rx="3" fill="#2a78d6"><title>All four countries, DeepSeek V4 Flash · Nov: 125 of 192 ready to accept</title></rect>
+<text x="539.8" y="205.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">65</text>
+<rect x="715.7" y="192" width="28.6" height="18" rx="3" fill="#d03b3b"><title>All four countries, DeepSeek V4 Flash · Nov: 11 of 192 wrong</title></rect>
+<text x="730.0" y="205.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">6</text>
+<rect x="746.2" y="192" width="153.8" height="18" rx="3" fill="#c3c2b7"><title>All four countries, DeepSeek V4 Flash · Nov: 56 of 192 left to the analyst</title></rect>
+<text x="823.1" y="205.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">29</text>
+<text x="354" y="227" font-size="12" fill="#52514e" text-anchor="end">MiniMax M2.7 · Nov</text>
+<rect x="366.0" y="214" width="353.2" height="18" rx="3" fill="#2a78d6"><title>All four countries, MiniMax M2.7 · Nov: 127 of 192 ready to accept</title></rect>
+<text x="542.6" y="227.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">66</text>
+<rect x="721.2" y="214" width="31.4" height="18" rx="3" fill="#d03b3b"><title>All four countries, MiniMax M2.7 · Nov: 12 of 192 wrong</title></rect>
+<text x="736.9" y="227.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">6</text>
+<rect x="754.6" y="214" width="145.4" height="18" rx="3" fill="#c3c2b7"><title>All four countries, MiniMax M2.7 · Nov: 53 of 192 left to the analyst</title></rect>
+<text x="827.3" y="227.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">28</text>
+<text x="24" y="273" font-size="13.5" font-weight="600" fill="#0b0b0b">Lithuania</text>
+<text x="24" y="290" font-size="11.5" fill="#52514e">47 parameters</text>
+<text x="24" y="306" font-size="11.5" font-style="italic" fill="#52514e">Consolidated law in the corpus</text>
+<text x="354" y="273" font-size="12" fill="#52514e" text-anchor="end">GPT (baseline)</text>
+<rect x="366.0" y="260" width="454.5" height="18" rx="3" fill="#2a78d6"><title>Lithuania, GPT (baseline): 40 of 47 ready to accept</title></rect>
+<text x="593.2" y="273.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">85</text>
+<rect x="822.5" y="260" width="9.4" height="18" rx="3" fill="#d03b3b"><title>Lithuania, GPT (baseline): 1 of 47 wrong</title></rect>
+<rect x="833.8" y="260" width="66.2" height="18" rx="3" fill="#c3c2b7"><title>Lithuania, GPT (baseline): 6 of 47 left to the analyst</title></rect>
+<text x="866.9" y="273.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">13</text>
+<text x="354" y="295" font-size="12" fill="#52514e" text-anchor="end">Qwen3.8-27B</text>
+<rect x="366.0" y="282" width="465.8" height="18" rx="3" fill="#2a78d6"><title>Lithuania, Qwen3.8-27B: 41 of 47 ready to accept</title></rect>
+<text x="598.9" y="295.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">87</text>
+<rect x="833.8" y="282" width="66.2" height="18" rx="3" fill="#c3c2b7"><title>Lithuania, Qwen3.8-27B: 6 of 47 left to the analyst</title></rect>
+<text x="866.9" y="295.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">13</text>
+<text x="354" y="317" font-size="12" fill="#52514e" text-anchor="end">GLM-5.3-FlashX-Legal</text>
+<rect x="366.0" y="304" width="454.5" height="18" rx="3" fill="#2a78d6"><title>Lithuania, GLM-5.3-FlashX-Legal: 40 of 47 ready to accept</title></rect>
+<text x="593.2" y="317.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">85</text>
+<rect x="822.5" y="304" width="9.4" height="18" rx="3" fill="#d03b3b"><title>Lithuania, GLM-5.3-FlashX-Legal: 1 of 47 wrong</title></rect>
+<rect x="833.8" y="304" width="66.2" height="18" rx="3" fill="#c3c2b7"><title>Lithuania, GLM-5.3-FlashX-Legal: 6 of 47 left to the analyst</title></rect>
+<text x="866.9" y="317.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">13</text>
+<text x="354" y="347" font-size="12" fill="#52514e" text-anchor="end">DeepSeek V4 Flash · Nov</text>
+<rect x="366.0" y="334" width="420.4" height="18" rx="3" fill="#2a78d6"><title>Lithuania, DeepSeek V4 Flash · Nov: 37 of 47 ready to accept</title></rect>
+<text x="576.2" y="347.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">79</text>
+<rect x="788.4" y="334" width="111.6" height="18" rx="3" fill="#c3c2b7"><title>Lithuania, DeepSeek V4 Flash · Nov: 10 of 47 left to the analyst</title></rect>
+<text x="844.2" y="347.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">21</text>
+<text x="354" y="369" font-size="12" fill="#52514e" text-anchor="end">MiniMax M2.7 · Nov</text>
+<rect x="366.0" y="356" width="409.0" height="18" rx="3" fill="#2a78d6"><title>Lithuania, MiniMax M2.7 · Nov: 36 of 47 ready to accept</title></rect>
+<text x="570.5" y="369.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">77</text>
+<rect x="777.0" y="356" width="123.0" height="18" rx="3" fill="#c3c2b7"><title>Lithuania, MiniMax M2.7 · Nov: 11 of 47 left to the analyst</title></rect>
+<text x="838.5" y="369.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">23</text>
+<text x="24" y="415" font-size="13.5" font-weight="600" fill="#0b0b0b">France</text>
+<text x="24" y="432" font-size="11.5" fill="#52514e">49 parameters</text>
+<text x="24" y="448" font-size="11.5" font-style="italic" fill="#52514e">Consolidated codes in the corpus</text>
+<text x="354" y="415" font-size="12" fill="#52514e" text-anchor="end">GPT (baseline)</text>
+<rect x="366.0" y="402" width="468.6" height="18" rx="3" fill="#2a78d6"><title>France, GPT (baseline): 43 of 49 ready to accept</title></rect>
+<text x="600.3" y="415.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">88</text>
+<rect x="836.6" y="402" width="30.7" height="18" rx="3" fill="#d03b3b"><title>France, GPT (baseline): 3 of 49 wrong</title></rect>
+<text x="852.0" y="415.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">6</text>
+<rect x="869.3" y="402" width="30.7" height="18" rx="3" fill="#c3c2b7"><title>France, GPT (baseline): 3 of 49 left to the analyst</title></rect>
+<text x="884.7" y="415.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">6</text>
+<text x="354" y="437" font-size="12" fill="#52514e" text-anchor="end">Qwen3.8-27B</text>
+<rect x="366.0" y="424" width="403.2" height="18" rx="3" fill="#2a78d6"><title>France, Qwen3.8-27B: 37 of 49 ready to accept</title></rect>
+<text x="567.6" y="437.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">76</text>
+<rect x="771.2" y="424" width="30.7" height="18" rx="3" fill="#d03b3b"><title>France, Qwen3.8-27B: 3 of 49 wrong</title></rect>
+<text x="786.6" y="437.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">6</text>
+<rect x="803.9" y="424" width="96.1" height="18" rx="3" fill="#c3c2b7"><title>France, Qwen3.8-27B: 9 of 49 left to the analyst</title></rect>
+<text x="852.0" y="437.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">18</text>
+<text x="354" y="459" font-size="12" fill="#52514e" text-anchor="end">GLM-5.3-FlashX-Legal</text>
+<rect x="366.0" y="446" width="468.6" height="18" rx="3" fill="#2a78d6"><title>France, GLM-5.3-FlashX-Legal: 43 of 49 ready to accept</title></rect>
+<text x="600.3" y="459.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">88</text>
+<rect x="836.6" y="446" width="41.6" height="18" rx="3" fill="#d03b3b"><title>France, GLM-5.3-FlashX-Legal: 4 of 49 wrong</title></rect>
+<text x="857.4" y="459.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">8</text>
+<rect x="880.2" y="446" width="19.8" height="18" rx="3" fill="#c3c2b7"><title>France, GLM-5.3-FlashX-Legal: 2 of 49 left to the analyst</title></rect>
+<text x="890.1" y="459.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">4</text>
+<text x="354" y="489" font-size="12" fill="#52514e" text-anchor="end">DeepSeek V4 Flash · Nov</text>
+<rect x="366.0" y="476" width="414.1" height="18" rx="3" fill="#2a78d6"><title>France, DeepSeek V4 Flash · Nov: 38 of 49 ready to accept</title></rect>
+<text x="573.1" y="489.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">78</text>
+<rect x="782.1" y="476" width="52.5" height="18" rx="3" fill="#d03b3b"><title>France, DeepSeek V4 Flash · Nov: 5 of 49 wrong</title></rect>
+<text x="808.4" y="489.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">10</text>
+<rect x="836.6" y="476" width="63.4" height="18" rx="3" fill="#c3c2b7"><title>France, DeepSeek V4 Flash · Nov: 6 of 49 left to the analyst</title></rect>
+<text x="868.3" y="489.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">12</text>
+<text x="354" y="511" font-size="12" fill="#52514e" text-anchor="end">MiniMax M2.7 · Nov</text>
+<rect x="366.0" y="498" width="381.4" height="18" rx="3" fill="#2a78d6"><title>France, MiniMax M2.7 · Nov: 35 of 49 ready to accept</title></rect>
+<text x="556.7" y="511.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">71</text>
+<rect x="749.4" y="498" width="41.6" height="18" rx="3" fill="#d03b3b"><title>France, MiniMax M2.7 · Nov: 4 of 49 wrong</title></rect>
+<text x="770.2" y="511.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">8</text>
+<rect x="793.0" y="498" width="107.0" height="18" rx="3" fill="#c3c2b7"><title>France, MiniMax M2.7 · Nov: 10 of 49 left to the analyst</title></rect>
+<text x="846.5" y="511.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">20</text>
+<text x="24" y="557" font-size="13.5" font-weight="600" fill="#0b0b0b">Spain</text>
+<text x="24" y="574" font-size="11.5" fill="#52514e">49 parameters</text>
+<text x="24" y="590" font-size="11.5" font-style="italic" fill="#52514e">Regional texts only in part</text>
+<text x="354" y="557" font-size="12" fill="#52514e" text-anchor="end">GPT (baseline)</text>
+<rect x="366.0" y="544" width="403.2" height="18" rx="3" fill="#2a78d6"><title>Spain, GPT (baseline): 37 of 49 ready to accept</title></rect>
+<text x="567.6" y="557.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">76</text>
+<rect x="771.2" y="544" width="19.8" height="18" rx="3" fill="#d03b3b"><title>Spain, GPT (baseline): 2 of 49 wrong</title></rect>
+<text x="781.1" y="557.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">4</text>
+<rect x="793.0" y="544" width="107.0" height="18" rx="3" fill="#c3c2b7"><title>Spain, GPT (baseline): 10 of 49 left to the analyst</title></rect>
+<text x="846.5" y="557.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">20</text>
+<text x="354" y="579" font-size="12" fill="#52514e" text-anchor="end">Qwen3.8-27B</text>
+<rect x="366.0" y="566" width="326.9" height="18" rx="3" fill="#2a78d6"><title>Spain, Qwen3.8-27B: 30 of 49 ready to accept</title></rect>
+<text x="529.5" y="579.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">61</text>
+<rect x="694.9" y="566" width="8.9" height="18" rx="3" fill="#d03b3b"><title>Spain, Qwen3.8-27B: 1 of 49 wrong</title></rect>
+<rect x="705.8" y="566" width="194.2" height="18" rx="3" fill="#c3c2b7"><title>Spain, Qwen3.8-27B: 18 of 49 left to the analyst</title></rect>
+<text x="802.9" y="579.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">37</text>
+<text x="354" y="601" font-size="12" fill="#52514e" text-anchor="end">GLM-5.3-FlashX-Legal</text>
+<rect x="366.0" y="588" width="370.5" height="18" rx="3" fill="#2a78d6"><title>Spain, GLM-5.3-FlashX-Legal: 34 of 49 ready to accept</title></rect>
+<text x="551.3" y="601.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">69</text>
+<rect x="738.5" y="588" width="63.4" height="18" rx="3" fill="#d03b3b"><title>Spain, GLM-5.3-FlashX-Legal: 6 of 49 wrong</title></rect>
+<text x="770.2" y="601.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">12</text>
+<rect x="803.9" y="588" width="96.1" height="18" rx="3" fill="#c3c2b7"><title>Spain, GLM-5.3-FlashX-Legal: 9 of 49 left to the analyst</title></rect>
+<text x="852.0" y="601.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">18</text>
+<text x="354" y="631" font-size="12" fill="#52514e" text-anchor="end">DeepSeek V4 Flash · Nov</text>
+<rect x="366.0" y="618" width="294.2" height="18" rx="3" fill="#2a78d6"><title>Spain, DeepSeek V4 Flash · Nov: 27 of 49 ready to accept</title></rect>
+<text x="513.1" y="631.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">55</text>
+<rect x="662.2" y="618" width="19.8" height="18" rx="3" fill="#d03b3b"><title>Spain, DeepSeek V4 Flash · Nov: 2 of 49 wrong</title></rect>
+<text x="672.1" y="631.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">4</text>
+<rect x="684.0" y="618" width="216.0" height="18" rx="3" fill="#c3c2b7"><title>Spain, DeepSeek V4 Flash · Nov: 20 of 49 left to the analyst</title></rect>
+<text x="792.0" y="631.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">41</text>
+<text x="354" y="653" font-size="12" fill="#52514e" text-anchor="end">MiniMax M2.7 · Nov</text>
+<rect x="366.0" y="640" width="316.0" height="18" rx="3" fill="#2a78d6"><title>Spain, MiniMax M2.7 · Nov: 29 of 49 ready to accept</title></rect>
+<text x="524.0" y="653.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">59</text>
+<rect x="684.0" y="640" width="19.8" height="18" rx="3" fill="#d03b3b"><title>Spain, MiniMax M2.7 · Nov: 2 of 49 wrong</title></rect>
+<text x="693.9" y="653.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">4</text>
+<rect x="705.8" y="640" width="194.2" height="18" rx="3" fill="#c3c2b7"><title>Spain, MiniMax M2.7 · Nov: 18 of 49 left to the analyst</title></rect>
+<text x="802.9" y="653.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">37</text>
+<text x="24" y="699" font-size="13.5" font-weight="600" fill="#0b0b0b">Netherlands</text>
+<text x="24" y="716" font-size="11.5" fill="#52514e">50 parameters</text>
+<text x="24" y="732" font-size="11.5" font-style="italic" fill="#52514e">Indexed amounts as editors&#x27; notes</text>
+<text x="354" y="699" font-size="12" fill="#52514e" text-anchor="end">GPT (baseline)</text>
+<rect x="366.0" y="686" width="363.1" height="18" rx="3" fill="#2a78d6"><title>Netherlands, GPT (baseline): 34 of 50 ready to accept</title></rect>
+<text x="547.6" y="699.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">68</text>
+<rect x="731.1" y="686" width="51.4" height="18" rx="3" fill="#d03b3b"><title>Netherlands, GPT (baseline): 5 of 50 wrong</title></rect>
+<text x="756.8" y="699.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">10</text>
+<rect x="784.5" y="686" width="115.5" height="18" rx="3" fill="#c3c2b7"><title>Netherlands, GPT (baseline): 11 of 50 left to the analyst</title></rect>
+<text x="842.3" y="699.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">22</text>
+<text x="354" y="721" font-size="12" fill="#52514e" text-anchor="end">Qwen3.8-27B</text>
+<rect x="366.0" y="708" width="352.4" height="18" rx="3" fill="#2a78d6"><title>Netherlands, Qwen3.8-27B: 33 of 50 ready to accept</title></rect>
+<text x="542.2" y="721.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">66</text>
+<rect x="720.4" y="708" width="30.0" height="18" rx="3" fill="#d03b3b"><title>Netherlands, Qwen3.8-27B: 3 of 50 wrong</title></rect>
+<text x="735.5" y="721.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">6</text>
+<rect x="752.5" y="708" width="147.5" height="18" rx="3" fill="#c3c2b7"><title>Netherlands, Qwen3.8-27B: 14 of 50 left to the analyst</title></rect>
+<text x="826.2" y="721.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">28</text>
+<text x="354" y="743" font-size="12" fill="#52514e" text-anchor="end">GLM-5.3-FlashX-Legal</text>
+<rect x="366.0" y="730" width="352.4" height="18" rx="3" fill="#2a78d6"><title>Netherlands, GLM-5.3-FlashX-Legal: 33 of 50 ready to accept</title></rect>
+<text x="542.2" y="743.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">66</text>
+<rect x="720.4" y="730" width="104.8" height="18" rx="3" fill="#d03b3b"><title>Netherlands, GLM-5.3-FlashX-Legal: 10 of 50 wrong</title></rect>
+<text x="772.8" y="743.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">20</text>
+<rect x="827.2" y="730" width="72.8" height="18" rx="3" fill="#c3c2b7"><title>Netherlands, GLM-5.3-FlashX-Legal: 7 of 50 left to the analyst</title></rect>
+<text x="863.6" y="743.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">14</text>
+<text x="354" y="773" font-size="12" fill="#52514e" text-anchor="end">DeepSeek V4 Flash · Nov</text>
+<rect x="366.0" y="760" width="341.8" height="18" rx="3" fill="#2a78d6"><title>Netherlands, DeepSeek V4 Flash · Nov: 32 of 50 ready to accept</title></rect>
+<text x="536.9" y="773.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">64</text>
+<rect x="709.8" y="760" width="40.7" height="18" rx="3" fill="#d03b3b"><title>Netherlands, DeepSeek V4 Flash · Nov: 4 of 50 wrong</title></rect>
+<text x="730.1" y="773.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">8</text>
+<rect x="752.5" y="760" width="147.5" height="18" rx="3" fill="#c3c2b7"><title>Netherlands, DeepSeek V4 Flash · Nov: 14 of 50 left to the analyst</title></rect>
+<text x="826.2" y="773.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">28</text>
+<text x="354" y="795" font-size="12" fill="#52514e" text-anchor="end">MiniMax M2.7 · Nov</text>
+<text x="372" y="795" font-size="11.5" font-style="italic" fill="#898781">not finished: OpenRouter rate limits</text>
+<text x="24" y="841" font-size="13.5" font-weight="600" fill="#0b0b0b">Ireland</text>
+<text x="24" y="858" font-size="11.5" fill="#52514e">47 parameters</text>
+<text x="24" y="874" font-size="11.5" font-style="italic" fill="#52514e">Regulations added, held as made</text>
+<text x="354" y="841" font-size="12" fill="#52514e" text-anchor="end">GPT (baseline)</text>
+<rect x="366.0" y="828" width="204.5" height="18" rx="3" fill="#2a78d6"><title>Ireland, GPT (baseline): 18 of 47 ready to accept</title></rect>
+<text x="468.3" y="841.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">38</text>
+<rect x="572.5" y="828" width="66.2" height="18" rx="3" fill="#d03b3b"><title>Ireland, GPT (baseline): 6 of 47 wrong</title></rect>
+<text x="605.6" y="841.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">13</text>
+<rect x="640.7" y="828" width="259.3" height="18" rx="3" fill="#c3c2b7"><title>Ireland, GPT (baseline): 23 of 47 left to the analyst</title></rect>
+<text x="770.3" y="841.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">49</text>
+<text x="354" y="863" font-size="12" fill="#52514e" text-anchor="end">Qwen3.8-27B</text>
+<rect x="366.0" y="850" width="272.7" height="18" rx="3" fill="#2a78d6"><title>Ireland, Qwen3.8-27B: 24 of 47 ready to accept</title></rect>
+<text x="502.3" y="863.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">51</text>
+<rect x="640.7" y="850" width="43.4" height="18" rx="3" fill="#d03b3b"><title>Ireland, Qwen3.8-27B: 4 of 47 wrong</title></rect>
+<text x="662.4" y="863.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">9</text>
+<rect x="686.1" y="850" width="213.9" height="18" rx="3" fill="#c3c2b7"><title>Ireland, Qwen3.8-27B: 19 of 47 left to the analyst</title></rect>
+<text x="793.1" y="863.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">40</text>
+<text x="354" y="885" font-size="12" fill="#52514e" text-anchor="end">GLM-5.3-FlashX-Legal</text>
+<rect x="366.0" y="872" width="272.7" height="18" rx="3" fill="#2a78d6"><title>Ireland, GLM-5.3-FlashX-Legal: 24 of 47 ready to accept</title></rect>
+<text x="502.3" y="885.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">51</text>
+<rect x="640.7" y="872" width="100.3" height="18" rx="3" fill="#d03b3b"><title>Ireland, GLM-5.3-FlashX-Legal: 9 of 47 wrong</title></rect>
+<text x="690.8" y="885.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">19</text>
+<rect x="742.9" y="872" width="157.1" height="18" rx="3" fill="#c3c2b7"><title>Ireland, GLM-5.3-FlashX-Legal: 14 of 47 left to the analyst</title></rect>
+<text x="821.5" y="885.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">30</text>
+<text x="354" y="915" font-size="12" fill="#52514e" text-anchor="end">DeepSeek V4 Flash · Nov</text>
+<rect x="366.0" y="902" width="261.3" height="18" rx="3" fill="#2a78d6"><title>Ireland, DeepSeek V4 Flash · Nov: 23 of 47 ready to accept</title></rect>
+<text x="496.7" y="915.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">49</text>
+<rect x="629.3" y="902" width="43.4" height="18" rx="3" fill="#d03b3b"><title>Ireland, DeepSeek V4 Flash · Nov: 4 of 47 wrong</title></rect>
+<text x="651.0" y="915.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">9</text>
+<rect x="674.8" y="902" width="225.2" height="18" rx="3" fill="#c3c2b7"><title>Ireland, DeepSeek V4 Flash · Nov: 20 of 47 left to the analyst</title></rect>
+<text x="787.4" y="915.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">43</text>
+<text x="354" y="937" font-size="12" fill="#52514e" text-anchor="end">MiniMax M2.7 · Nov</text>
+<rect x="366.0" y="924" width="306.8" height="18" rx="3" fill="#2a78d6"><title>Ireland, MiniMax M2.7 · Nov: 27 of 47 ready to accept</title></rect>
+<text x="519.4" y="937.5" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">57</text>
+<rect x="674.8" y="924" width="66.2" height="18" rx="3" fill="#d03b3b"><title>Ireland, MiniMax M2.7 · Nov: 6 of 47 wrong</title></rect>
+<text x="707.9" y="937.5" font-size="11.5" font-weight="400" fill="#ffffff" text-anchor="middle">13</text>
+<rect x="742.9" y="924" width="157.1" height="18" rx="3" fill="#c3c2b7"><title>Ireland, MiniMax M2.7 · Nov: 14 of 47 left to the analyst</title></rect>
+<text x="821.5" y="937.5" font-size="11.5" font-weight="400" fill="#0b0b0b" text-anchor="middle">30</text>
+<text x="24" y="990" font-size="11.5" fill="#898781">Ground truth is EUROMOD&#x27;s own 2025 value. One run per model; about 50 cases per country, so one case is 2 points.</text>
+<text x="24" y="1006" font-size="11.5" fill="#898781">The November runs used older code and an older legislation database: compare them with the December runs with care.</text>
+<text x="24" y="1022" font-size="11.5" fill="#898781">GPT: gpt-6.1-terra proposes, gpt-6.1-sol checks. Every other model checks its own proposals, as on a one-model server.</text>
+<text x="24" y="1038" font-size="11.5" fill="#898781">GLM-5.3-FlashX-Legal is not the GLM-5.3-Flash that GPT@JRC offers.</text>
 </svg>
