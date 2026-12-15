@@ -1,0 +1,40 @@
+
+## PDF from Markdown
+
+Download Quarto from https://quarto.org/docs/download/
+
+Convert it_needs_for_deployment.md:
+
+```sh
+cd docs
+sed 's/^```mermaid$/```{mermaid}/' it_needs_for_deployment.md > it_needs_for_deployment.qmd
+quarto render it_needs_for_deployment.qmd --to typst \
+  -M toc:true -M toc-depth:2 -M papersize:a4 \
+  -M shift-heading-level-by:-1 -M date:2026-12-15
+rm it_needs_for_deployment.qmd
+```
+
+Convert Param_Schema/parameter_report.md:
+
+```sh
+cd Param_Schema
+sed 's/^```mermaid$/```{mermaid}/' parameter_report.md > parameter_report.qmd
+quarto render parameter_report.qmd --to typst \
+  -M toc:true -M toc-depth:2 -M papersize:a4 \
+  -M shift-heading-level-by:-1 -M date:2026-07-29
+rm parameter_report.qmd
+```
+
+Convert Nomotheca-RAG/RAG_architecture_and_implementation.md:
+```sh
+cd Nomotheca-RAG
+quarto render RAG_architecture_and_implementation.md --to typst \
+  -M toc:true -M toc-depth:2 -M papersize:a4 \
+  -M shift-heading-level-by:-1 -M date:2026-09-29
+```
+
+## Debugging a run
+
+To understand why a pipeline run failed, copy its Phoenix trace id and ask the skill:
+
+`/debug-phoenix-trace <trace-id>`
