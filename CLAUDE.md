@@ -6,7 +6,7 @@ A JRC (EU Joint Research Centre) expert-contract prototype that partially automa
 
 **Naming:** the project codename is **Nómos**. Its four main code subprojects are prefixed with their codenames on disk — `Nomotheca-RAG/` (legislation DB + ingestion, "Nomosync"), `Nomoscope-agentic-workflow/` (agentic pipeline + validation UI), `Nomokrisis-evaluation_pipeline/` (evaluation), `Nomergon-worker/` (the worker that executes every job) — kept alongside the original descriptive names for readability; two smaller packages, `mcp-server/` and `nomos-llm/`, sit beside them. The glossary is [CONTEXT.md](CONTEXT.md); decisions are in [docs/adr/](docs/adr/).
 
-`docs/00_project-overview.md` is the contract's scope (five "Activities"); `docs/07_risks-and-decisions.md` is the decision log, `docs/roadmap.md` the plan and `docs/final_report.md` the Activity 5 chapter notes. Three code subprojects each implement one Activity and depend on each other in a line: **ingest → agentic-workflow → evaluation_pipeline**, all reading/writing one shared Postgres; the fourth, the worker, depends on all three and runs them.
+`docs/00_project-overview.md` is the contract's scope (five "Activities"); `docs/07_risks-and-decisions.md` is the decision log, `docs/roadmap.md` the plan and `README.md` the short summary of the project. Three code subprojects each implement one Activity and depend on each other in a line: **ingest → agentic-workflow → evaluation_pipeline**, all reading/writing one shared Postgres; the fourth, the worker, depends on all three and runs them.
 
 ## Architecture: one database, six Python packages, one worker, two desktop apps
 

@@ -58,7 +58,7 @@ These were the questions of July 2026. What was decided is in the decision log,
 | [../Nomotheca-RAG/RAG_architecture_and_implementation.md](../Nomotheca-RAG/RAG_architecture_and_implementation.md) | Deliverable 2: RAG architecture and implementation |
 | [03_activity3_agentic-workflow.md](03_activity3_agentic-workflow.md) | Original plan of Activity 3, kept as the outline of its document |
 | [04_activity4_validation.md](04_activity4_validation.md) | Original plan of Activity 4, kept for its KPI framework |
-| [final_report.md](final_report.md) | Activity 5: chapter notes of the technical report |
+| [../README.md](../README.md) | Summary of the project: goal, architecture, links |
 | [jrc_models_benchmark.md](jrc_models_benchmark.md) | Model comparison results |
 | [it_needs_for_deployment.md](it_needs_for_deployment.md) | What a deployment at JRC needs |
 | [vocabulary.md](vocabulary.md), [../CONTEXT.md](../CONTEXT.md) | Glossary |

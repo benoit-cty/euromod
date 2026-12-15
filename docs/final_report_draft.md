@@ -1,6 +1,5 @@
 # Nómos — final report
 
-
 ## 1. Context of the project
 
 - Client: JRC.B.2 (Fiscal Policy Analysis Unit), Seville. Expert contract, July to
@@ -18,8 +17,6 @@
   Spain with its regions, Ireland, Lithuania, the Netherlands.
 - Constraints given by JRC: no OpenAI model in production, several LLMs to compare, JRC
   GitLab, workstations without admin rights.
-- `TODO` dates of acceptance of deliverables 1 and 2, date of the Seville meeting.
-- `TODO` co-authors and JRC clearance route.
 
 ## 2. Main goal
 

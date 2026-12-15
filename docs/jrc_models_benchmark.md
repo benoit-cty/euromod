@@ -48,6 +48,9 @@ Qwen3.8-27B and GLM-5.3-FlashX-Legal (§12).
   GLM-5.3-Flash has none: the GLM model on the panel is
   GLM-5.3-FlashX-Legal, a different model. Its only result is on 40 French
   parameters, under a GPT critique (§10.5).
+- **European open-weight models (§13).** Mistral Large 4 is being measured, but
+  is probably too large for JRC. Mistral Small 4 and Mistral Medium 3.5 are
+  closer to what JRC already serves and have no result yet.
 - **Findings for the national teams** are in §9.3 (France), §10.10 (Ireland)
   and §10.11 (the Netherlands). None has been checked by a person.
 
@@ -1207,6 +1210,57 @@ so the gain cannot be credited to one of them.
   have not been checked by a person against the law.
 - **Speed is that of Azure and OpenRouter**, not of JRC's servers.
 
+## 13. European open-weight models
+
+Sizes, languages and licences are those of the publishers' model cards on
+Hugging Face, read on 15 Dec 2026. The project does not know JRC's hardware, so
+the size of the published weights is compared with that of models JRC serves or
+has served. Serving a model takes more memory than its weights alone.
+
+### 13.1 Candidates
+
+| Model | Publisher | Parameters (total / active) | Published weights | Context | Languages named on the card | Licence | Panel result |
+|---|---|---|---|---|---|---|---|
+| [Mistral Large 4](https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B) | Mistral AI, France | ~1,000B / 52B | 1,061 GB; 610 GB in [NVFP4](https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B-NVFP4) | 1M | 160+, every official EU language | Mistral's own, a modified MIT | running (run 306, 15 Dec) |
+| [Mistral Medium 3.5](https://huggingface.co/mistralai/Mistral-Medium-3.5-128B) | Mistral AI, France | 128B, dense | 134 GB | 256k | "Dozens", French, Spanish, Dutch and English among them; Lithuanian not named | modified MIT, with exceptions for companies with large revenue | none |
+| [Mistral Small 4](https://huggingface.co/mistralai/Mistral-Small-4-119B-2603) | Mistral AI, France | 119B / 6.5B | 121 GB | 256k | as Medium 3.5 | Apache 2.0 | none |
+| [Apertus 1.5 70B](https://huggingface.co/swiss-ai/Apertus-v1.5-70B) | Swiss AI Initiative, Switzerland | 72B, dense | 145 GB | 262k | "A wide range" | Apache 2.0 | none |
+| [Bienenelfe 1.1](https://huggingface.co/Aleph-Alpha/Bienenelfe-1.1) | Aleph Alpha, Germany | 75B / about 3.5B (the figure for version 1) | 78 GB | 262k | German and English only | Apache 2.0 | none |
+
+For comparison, the published weights of models at JRC:
+
+| Model | Parameters | Published weights | At JRC (8 Dec 2026) |
+|---|---|---|---|
+| GLM-5.3-Flash | 321B | 328 GB | offered |
+| MiniMax M2.7 | 229B | 230 GB | to be removed |
+| Qwen3.8-27B-FP8 | 28B | 31 GB | offered |
+| Mistral Small 3.2 | 24B | 15 GB | offered |
+
+Mistral Small 3.2 does not reliably call the output tool on long legal prompts, only 7 % correct so it has been discarded.
+
+### 13.2 Reading the table
+
+- **Mistral Large 4 is probably too large for JRC's current infrastructure.**
+  Its weights are about three times those of GLM-5.3-Flash, and nearly twice
+  in NVFP4, a format made for NVIDIA Blackwell GPUs. Its result shows what the
+  largest European open-weight model can do on this task. It is not a
+  proposal to deploy it.
+- **Mistral Small 4 is the first one to test next.** Its weights are about half
+  of MiniMax M2.7's, its licence is Apache 2.0, and it supports tool calling,
+  which the pipeline needs. It is a different model from Mistral Small 3.2,
+  which failed (§6).
+- **Mistral Medium 3.5 comes second.** It is about the same size, but dense:
+  every parameter is computed for each token, so it is slower to serve. Its
+  licence needs checking for JRC.
+- **Apertus 1.5 70B is a risk for this pipeline.** Its card says tool calling
+  is not supported in thinking mode, and the pipeline gets its structured
+  answers through tool calls, so it would have to run without thinking.
+- **Bienenelfe 1.1 does not fit the five pilot countries.** Only Ireland's law
+  is in one of its two languages. It could be tried if Germany or Austria is
+  added.
+- **Size alone does not decide the result.** Qwen3.8-27B, the smallest model in
+  these tables, is within 3 points of GPT on ready to accept (§12.2).
+
 ## Open items
 
 1. **Benchmark GLM-5.3-Flash on the panel**, checking its own proposals: it is
@@ -1221,3 +1275,4 @@ so the gain cannot be credited to one of them.
 5. **Findings to check with the national teams**: §9.3 (France), §10.10
    (Ireland), §10.11 (the Netherlands).
 6. **Tokens**: the items of §11.7.
+7. **Benchmark Mistral Small 4 on the panel**, then Mistral Medium 3.5 (§13).
