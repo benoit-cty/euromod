@@ -5,14 +5,14 @@ open-weight models that JRC can host itself can replace the Azure GPT models
 used as the reference: gpt-6-luna proposing and gpt-6.1-sol critiquing until
 November, gpt-6.1-terra proposing and gpt-6.1-sol critiquing on 8 December.
 
-Every open-weight model was called through OpenRouter, because the contractor
-has no access to the JRC network. No run reported here was made on GPT@JRC.
+The open-weight models were called through OpenRouter, because the contractor
+has no access to the JRC network; Mistral Large 4 ran on Azure. No run reported here was made on GPT@JRC.
 
 Superseded runs and the incidents met on the way are in
 [jrc_models_benchmark_history.md](jrc_models_benchmark_history.md). Section numbers are the same in both files. Each result states
 the prompt and agent version it was measured on. The code is now at prompt
 0.20.0 and agent 0.10.4; the one model comparison on those versions is GPT,
-Qwen3.8-27B and GLM-5.3-FlashX-Legal (§12).
+Qwen3.8-27B, GLM-5.3-FlashX-Legal (§12) and Mistral Large 4 (§13.3).
 
 ## Summary
 
@@ -20,7 +20,11 @@ Qwen3.8-27B and GLM-5.3-FlashX-Legal (§12).
   with no LLM judge (§2). Two headline numbers: *ready to accept* and *wrong
   proposals* (§10.1). Models are compared on a fixed panel of 50 parameters
   per country (§10.2).
-- **Latest panel, five countries (242 legislative parameters), 8 Dec 2026,
+- **Mistral Large 4 has the best result so far (15 Dec 2026, §13.3).** Same
+  panel and code as the runs of 8 December: 77.3 % ready to accept (187 of
+  242), 24 wrong proposals. It is probably too large for JRC's current
+  infrastructure, so it shows what is possible, not what to deploy.
+- **Five-country panel (242 legislative parameters), 8 Dec 2026,
   prompt 0.20.0 (§12).** Ready to accept: GPT 71.1 %, Qwen3.8-27B 68.2 %,
   GLM-5.3-FlashX-Legal 71.9 %. Wrong proposals: 17, 11 and 30. The three are
   close on ready to accept; GLM Legal makes clearly more wrong proposals. Of
@@ -48,34 +52,35 @@ Qwen3.8-27B and GLM-5.3-FlashX-Legal (§12).
   GLM-5.3-Flash has none: the GLM model on the panel is
   GLM-5.3-FlashX-Legal, a different model. Its only result is on 40 French
   parameters, under a GPT critique (§10.5).
-- **European open-weight models (§13).** Mistral Large 4 is being measured, but
-  is probably too large for JRC. Mistral Small 4 and Mistral Medium 3.5 are
-  closer to what JRC already serves and have no result yet.
+- **Other European open-weight models (§13).** Mistral Small 4 and Mistral
+  Medium 3.5 are closer in size to what JRC already serves and have no result
+  yet.
 - **Findings for the national teams** are in §9.3 (France), §10.10 (Ireland)
   and §10.11 (the Netherlands). None has been checked by a person.
 
 ## Current results
 
-**Latest run: 8 Dec 2026, prompt 0.20.0, agent 0.10.4 (§12).** GPT is
-gpt-6.1-terra checked by gpt-6.1-sol. The two other models check their own proposals.
+**Latest runs: prompt 0.20.0, agent 0.10.4; 8 Dec 2026 (§12), and 15 Dec for
+Mistral Large 4 (§13.3).** GPT is gpt-6.1-terra checked by gpt-6.1-sol. The
+other models check their own proposals.
 
-| Ready to accept (legislative parameters) | GPT | Qwen3.8-27B | GLM-5.3-FlashX-Legal |
-|---|---|---|---|
-| Lithuania (47) | 85.1 % (40) | 87.2 % (41) | 85.1 % (40) |
-| France (49) | 87.8 % (43) | 75.5 % (37) | 87.8 % (43) |
-| Spain (49) | 75.5 % (37) | 61.2 % (30) | 69.4 % (34) |
-| Ireland (47) | 38.3 % (18) | 51.1 % (24) | 51.1 % (24) |
-| The Netherlands (50) | 68.0 % (34) | 66.0 % (33) | 66.0 % (33) |
-| **Five-country panel (242)** | **71.1 % (172)** | **68.2 % (165)** | **71.9 % (174)** |
+| Ready to accept (legislative parameters) | GPT | Qwen3.8-27B | GLM-5.3-FlashX-Legal | Mistral Large 4 |
+|---|---|---|---|---|
+| Lithuania (47) | 85.1 % (40) | 87.2 % (41) | 85.1 % (40) | 91.5 % (43) |
+| France (49) | 87.8 % (43) | 75.5 % (37) | 87.8 % (43) | 87.8 % (43) |
+| Spain (49) | 75.5 % (37) | 61.2 % (30) | 69.4 % (34) | 79.6 % (39) |
+| Ireland (47) | 38.3 % (18) | 51.1 % (24) | 51.1 % (24) | 53.2 % (25) |
+| The Netherlands (50) | 68.0 % (34) | 66.0 % (33) | 66.0 % (33) | 74.0 % (37) |
+| **Five-country panel (242)** | **71.1 % (172)** | **68.2 % (165)** | **71.9 % (174)** | **77.3 % (187)** |
 
-| Wrong proposals | GPT | Qwen3.8-27B | GLM-5.3-FlashX-Legal |
-|---|---|---|---|
-| Lithuania | 1 of 41 | 0 of 41 | 1 of 41 |
-| France | 3 of 46 | 3 of 40 | 4 of 47 |
-| Spain | 2 of 39 | 1 of 31 | 6 of 40 |
-| Ireland | 6 of 24 | 4 of 28 | 9 of 33 |
-| The Netherlands | 5 of 39 | 3 of 36 | 10 of 43 |
-| **Five-country panel** | **9.0 % (17 of 189)** | **6.2 % (11 of 176)** | **14.7 % (30 of 204)** |
+| Wrong proposals | GPT | Qwen3.8-27B | GLM-5.3-FlashX-Legal | Mistral Large 4 |
+|---|---|---|---|---|
+| Lithuania | 1 of 41 | 0 of 41 | 1 of 41 | 1 of 44 |
+| France | 3 of 46 | 3 of 40 | 4 of 47 | 5 of 48 |
+| Spain | 2 of 39 | 1 of 31 | 6 of 40 | 4 of 43 |
+| Ireland | 6 of 24 | 4 of 28 | 9 of 33 | 8 of 33 |
+| The Netherlands | 5 of 39 | 3 of 36 | 10 of 43 | 6 of 43 |
+| **Five-country panel** | **9.0 % (17 of 189)** | **6.2 % (11 of 176)** | **14.7 % (30 of 204)** | **11.4 % (24 of 211)** |
 
 **November runs: GPT, MiniMax and DeepSeek.** They used older code and an
 older corpus, so a difference from the table above is not a difference
@@ -107,8 +112,8 @@ Wrong proposals, same runs:
 
 ![Ready to accept, wrong proposals and left to the analyst, per country and model](jrc_summary_by_country.svg)
 
-The chart is built by `jrc_summary_charts.py`: the 8 Dec runs for GPT,
-Qwen3.8-27B and GLM-5.3-FlashX-Legal, the November runs of the tables above
+The chart is built by `jrc_summary_charts.py`: the December runs for GPT,
+Qwen3.8-27B, GLM-5.3-FlashX-Legal and Mistral Large 4, the November runs of the tables above
 for DeepSeek and MiniMax. Its percentages are over all legislative parameters,
 so its "wrong" share is lower than the wrong-proposal rate, which is over the
 proposals made. One bar per model: `jrc_summary_simple.svg`, on the four
@@ -1221,7 +1226,7 @@ has served. Serving a model takes more memory than its weights alone.
 
 | Model | Publisher | Parameters (total / active) | Published weights | Context | Languages named on the card | Licence | Panel result |
 |---|---|---|---|---|---|---|---|
-| [Mistral Large 4](https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B) | Mistral AI, France | ~1,000B / 52B | 1,061 GB; 610 GB in [NVFP4](https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B-NVFP4) | 1M | 160+, every official EU language | Mistral's own, a modified MIT | running (run 306, 15 Dec) |
+| [Mistral Large 4](https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B) | Mistral AI, France | ~1,000B / 52B | 1,061 GB; 610 GB in [NVFP4](https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B-NVFP4) | 1M | 160+, every official EU language | Mistral's own, a modified MIT | 77.3 % ready to accept, 24 wrong (§13.3) |
 | [Mistral Medium 3.5](https://huggingface.co/mistralai/Mistral-Medium-3.5-128B) | Mistral AI, France | 128B, dense | 134 GB | 256k | "Dozens", French, Spanish, Dutch and English among them; Lithuanian not named | modified MIT, with exceptions for companies with large revenue | none |
 | [Mistral Small 4](https://huggingface.co/mistralai/Mistral-Small-4-119B-2603) | Mistral AI, France | 119B / 6.5B | 121 GB | 256k | as Medium 3.5 | Apache 2.0 | none |
 | [Apertus 1.5 70B](https://huggingface.co/swiss-ai/Apertus-v1.5-70B) | Swiss AI Initiative, Switzerland | 72B, dense | 145 GB | 262k | "A wide range" | Apache 2.0 | none |
@@ -1242,9 +1247,9 @@ Mistral Small 3.2 does not reliably call the output tool on long legal prompts, 
 
 - **Mistral Large 4 is probably too large for JRC's current infrastructure.**
   Its weights are about three times those of GLM-5.3-Flash, and nearly twice
-  in NVFP4, a format made for NVIDIA Blackwell GPUs. Its result shows what the
-  largest European open-weight model can do on this task. It is not a
-  proposal to deploy it.
+  in NVFP4, a format made for NVIDIA Blackwell GPUs. Its result (§13.3) shows
+  what a very large European open-weight model can do on this task. It is not
+  a proposal to deploy it.
 - **Mistral Small 4 is the first one to test next.** Its weights are about half
   of MiniMax M2.7's, its licence is Apache 2.0, and it supports tool calling,
   which the pipeline needs. It is a different model from Mistral Small 3.2,
@@ -1261,12 +1266,68 @@ Mistral Small 3.2 does not reliably call the output tool on long legal prompts, 
 - **Size alone does not decide the result.** Qwen3.8-27B, the smallest model in
   these tables, is within 3 points of GPT on ready to accept (§12.2).
 
+### 13.3 Mistral Large 4 on the panel (15 Dec 2026)
+
+**Run.** Run 306, `eval-20261215T100736Z-mistral-large-4-latest-abfaca`, with
+the same 250 cases, prompt 0.20.0, agent 0.10.4, scoring and settings as the
+runs of §12. Mistral Large 4 proposes and checks its own proposals. It ran on
+Azure (deployment `mistral-large-4-latest`), at its default reasoning effort,
+4 cases at once. Phoenix shows 776 model calls, all to that deployment, none
+failed. Run 305 is a 5-case trial.
+
+| Model | Ready to accept | Wrong proposals | Not found | Rejected | Error | Changed or new values found |
+|---|---|---|---|---|---|---|
+| **Mistral Large 4** | **77.3 % (187/242)** | 11.4 % (24/211) | 28 | 3 | 0 | **69 of 94** |
+| GPT (gpt-6.1-terra + gpt-6.1-sol) | 71.1 % (172/242) | 9.0 % (17/189) | 47 | 6 | 0 | 66 of 94 |
+| Qwen3.8-27B | 68.2 % (165/242) | **6.2 %** (11/176) | 47 | 17 | 2 | 56 of 94 |
+| GLM-5.3-FlashX-Legal | 71.9 % (174/242) | 14.7 % (30/204) | 32 | 4 | 2 | 64 of 94 |
+
+Not found / rejected / error for Mistral Large 4: Lithuania 3 / 0 / 0, France
+1 / 0 / 0, Spain 5 / 1 / 0, Ireland 13 / 1 / 0, the Netherlands 6 / 1 / 0.
+
+| | Mistral Large 4 | GPT | Qwen3.8-27B | GLM-5.3-FlashX-Legal |
+|---|---|---|---|---|
+| Prompt / completion tokens | 15.4 M / 5.5 M | 16.0 M / 0.26 M | 18.3 M / 7.2 M | 16.3 M / 8.5 M |
+| Average time per case | 230 s | 55 s | 142 s | 292 s |
+| Whole run | 4 h 09 | 59 min | 2 h 32 | 5 h 13 |
+
+The Azure cost was not measured. At OpenRouter's list price for the same model
+on 15 Dec ($0.70 and $2.10 per million tokens) the run would cost about $22.
+
+**Reading the result.**
+
+- **It has the most values ready to accept of the four models**, and is first
+  or level first in every country.
+- **The lead holds case by case.** Against GPT it gains 22 cases and loses 7,
+  against GLM Legal 20 and 7, against Qwen 27 and 5. These gaps are larger than
+  those between the three other models, but each model has had one run only.
+- **It leaves less to the analyst rather than being wrong less often.** It
+  finds no value for 28 parameters, against 47 for GPT and Qwen. It also makes
+  7 more wrong proposals than GPT and 13 more than Qwen.
+- **Its own check rejects little**: 3 cases end rejected, against 17 for Qwen.
+  As with GLM Legal (§12.3), a run with another model as critique would show
+  whether that check is too lenient.
+- **Most of its wrong proposals are shared.** 21 of the 24 cases are also wrong
+  with at least one other model. The nine cases wrong with all three models of
+  §12 are wrong with Mistral too, which strengthens the case for checking those
+  nine by hand first.
+- **Its three own mistakes** are the Spanish `$tin_renttc_maxamt` (0 instead of
+  9,040), the French `$tscsesi_rate1` (6.5 % instead of 0) and the Irish
+  `$poact_qai2_thres` (2 instead of 25.1).
+- **One quote was not in the cited text** (Spain, `$poanc_rg52_amt1`). The
+  mechanical check rejected it.
+
+**Did running last help it?** The corpus gained about 85 acts during the runs of
+8 December. None of Mistral's 187 ready-to-accept values cites a text added
+after the first of those runs started, so the added acts do not explain its
+lead directly. The limits of §12.5 apply here too.
+
 ## Open items
 
 1. **Benchmark GLM-5.3-Flash on the panel**, checking its own proposals: it is
    the one model GPT@JRC offers with no panel result. Then run it and
    Qwen3.8-27B-FP8 on GPT@JRC itself when it can be reached.
-2. **Check the nine cases that all three models get wrong** (§12.3) against
+2. **Check the nine cases that all four models get wrong** (§12.3, §13.3) against
    the law and EUROMOD's value.
 3. **Repeat the panel once per model** to measure the run-to-run noise
    (§10.8).

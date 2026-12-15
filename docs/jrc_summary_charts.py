@@ -1,4 +1,4 @@
-"""Build the two client charts of docs/jrc_models_benchmark.md (§10.7–10.11, §12).
+"""Build the two client charts of docs/jrc_models_benchmark.md (§10.7–10.11, §12, §13.3).
 
     python docs/jrc_summary_charts.py      # writes jrc_summary_simple.svg, jrc_summary_by_country.svg
 
@@ -14,7 +14,7 @@ BLUE, RED, GREY = "#2a78d6", "#d03b3b", "#c3c2b7"
 INK, MUTED, FAINT, RULE, BG = "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#fcfcfb"
 FONT = "system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 
-DEC, NOV = "8 Dec 2026", "17–25 Nov 2026"
+DEC, NOV = "8–15 Dec 2026", "17–25 Nov 2026"
 
 # (name, note, when). The December runs share one code version; the November
 # runs used older code and an older corpus, so the charts keep the two apart.
@@ -22,39 +22,40 @@ MODELS = [
     ("GPT (baseline)", "Reference. Not usable at JRC.", DEC),
     ("Qwen3.8-27B", "Offered by GPT@JRC. Open weights.", DEC),
     ("GLM-5.3-FlashX-Legal", "Not the GLM that GPT@JRC offers.", DEC),
+    ("Mistral Large 4", "Probably too large for JRC.", DEC),
     ("DeepSeek V4 Flash", "Open weights, MIT licence.", NOV),
     ("MiniMax M2.7", "Being removed from GPT@JRC.", NOV),
 ]
 
 # (ready, wrong, total) per model, in the order of MODELS; None = not finished.
-# December: runs 304 (GPT), 301 (Qwen), 302 (GLM Legal).
+# December: runs 304 (GPT), 301 (Qwen), 302 (GLM Legal), 306 (Mistral).
 # November: DeepSeek 237 (LT, FR), 243 (ES), 246 (IE), 264 (NL); MiniMax 236
 # (LT, FR), 242 (ES), 245 (IE). MiniMax's Dutch run 263 is unfinished.
 COUNTRIES = [
     (
         "Lithuania",
         "Consolidated law in the corpus",
-        [(40, 1, 47), (41, 0, 47), (40, 1, 47), (37, 0, 47), (36, 0, 47)],
+        [(40, 1, 47), (41, 0, 47), (40, 1, 47), (43, 1, 47), (37, 0, 47), (36, 0, 47)],
     ),
     (
         "France",
         "Consolidated codes in the corpus",
-        [(43, 3, 49), (37, 3, 49), (43, 4, 49), (38, 5, 49), (35, 4, 49)],
+        [(43, 3, 49), (37, 3, 49), (43, 4, 49), (43, 5, 49), (38, 5, 49), (35, 4, 49)],
     ),
     (
         "Spain",
         "Regional texts only in part",
-        [(37, 2, 49), (30, 1, 49), (34, 6, 49), (27, 2, 49), (29, 2, 49)],
+        [(37, 2, 49), (30, 1, 49), (34, 6, 49), (39, 4, 49), (27, 2, 49), (29, 2, 49)],
     ),
     (
         "Netherlands",
         "Indexed amounts as editors' notes",
-        [(34, 5, 50), (33, 3, 50), (33, 10, 50), (32, 4, 50), None],
+        [(34, 5, 50), (33, 3, 50), (33, 10, 50), (37, 6, 50), (32, 4, 50), None],
     ),
     (
         "Ireland",
         "Regulations added, held as made",
-        [(18, 6, 47), (24, 4, 47), (24, 9, 47), (23, 4, 47), (27, 6, 47)],
+        [(18, 6, 47), (24, 4, 47), (24, 9, 47), (25, 8, 47), (23, 4, 47), (27, 6, 47)],
     ),
 ]
 FOUR = ("Lithuania", "France", "Spain", "Ireland")
@@ -142,7 +143,7 @@ def simple():
         *legend(110, 13, 13, (24, 408, 550), "Left to the analyst"),
     ]
     headings = {
-        DEC: "Latest runs · 8 Dec 2026 · same code for the three models",
+        DEC: "Latest runs · 8 and 15 Dec 2026 · same code for the four models",
         NOV: "Earlier runs · 17–19 Nov 2026 · older code and legislation database, not directly comparable",
     }
     y, when = 148, None
@@ -170,7 +171,7 @@ def simple():
     for i, (line, ink) in enumerate(
         [
             ("One run per model: gaps of a few points are inside the run-to-run variation.", MUTED),
-            (f"With the Netherlands added (242 parameters), ready to accept on 8 Dec: {', '.join(five)}.", MUTED),
+            (f"With the Netherlands added (242 parameters), ready to accept in December: {', '.join(five)}.", MUTED),
             ("In November, GPT had 66 ready to accept and 6 wrong on the same 192 parameters.", MUTED),
             (
                 "Ready to accept = the proposal has the right value and a quote checked word for word in the law. "
@@ -186,14 +187,14 @@ def simple():
         y + 114,
         title,
         "Per 100 legislation-based parameters of the four-country panel: proposals ready to accept, wrong "
-        "proposals and parameters left to the analyst, for GPT, Qwen3.8-27B and GLM-5.3-FlashX-Legal on 8 Dec "
-        "2026, and for DeepSeek V4 Flash and MiniMax M2.7 on 17–19 Nov 2026 with older code.",
+        "proposals and parameters left to the analyst, for GPT, Qwen3.8-27B, GLM-5.3-FlashX-Legal and Mistral Large 4 "
+        "in Dec 2026, and for DeepSeek V4 Flash and MiniMax M2.7 on 17–19 Nov 2026 with older code.",
         body,
     )
 
 
 def by_country():
-    x0, width, row, era_gap, step, top = 366, 534, 22, 8, 142, 118
+    x0, width, row, era_gap, step, top = 366, 534, 22, 8, 164, 118
     groups = [("All four countries", "192 parameters, without the Netherlands", None, totals(FOUR))] + [
         (name, f"{next(c for c in counts if c)[2]} parameters", note, counts) for name, note, counts in COUNTRIES
     ]
@@ -201,7 +202,7 @@ def by_country():
     body = [
         f'<text x="24" y="34" font-size="18" font-weight="600" fill="{INK}">The result depends on the country more than on the model</text>',
         f'<text x="24" y="56" font-size="13" fill="{MUTED}">Per 100 legislation-based parameters · system year 2024 → 2025 '
-        "· runs of 8 Dec 2026, and of 17–25 Nov 2026 where marked «Nov»</text>",
+        "· runs of 8 and 15 Dec 2026, and of 17–25 Nov 2026 where marked «Nov»</text>",
         *legend(76, 12.5, 12, (24, 387, 519), "Left to the analyst: not found, rejected or error"),
     ]
     for i in range(5):
@@ -248,7 +249,7 @@ def by_country():
         foot + 64,
         "Share of parameters ready to accept on the five-country panel",
         "Per 100 legislation-based parameters: ready to accept, wrong proposals, and left to the analyst, for "
-        "GPT, Qwen3.8-27B and GLM-5.3-FlashX-Legal (8 Dec 2026) and DeepSeek V4 Flash and MiniMax M2.7 (Nov 2026) "
+        "GPT, Qwen3.8-27B, GLM-5.3-FlashX-Legal and Mistral Large 4 (Dec 2026) and DeepSeek V4 Flash and MiniMax M2.7 (Nov 2026) "
         "on Lithuania, France, Spain, the Netherlands and Ireland, 2024 to 2025. MiniMax has no finished Dutch run.",
         body,
     )
