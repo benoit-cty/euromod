@@ -48,6 +48,20 @@ Title, author, date and layout are in the header of the Markdown file. The cover
 Ubuntu, the font the application shows on Linux: without it installed, the PDF
 falls back to another font.
 
+### Full technical report
+
+The report for technical readers, `2026-12-16-nomos_full_report.pdf`, with the
+same cover and layout:
+
+```sh
+python3 docs/full_report_figures.py      # only if a figure changes
+cd docs
+quarto render full_report.md
+```
+
+It also uses figures of `econ_report_figures.py`. The PDF's name is
+`output-file` in the header of the Markdown file.
+
 ## Debugging a run
 
 To understand why a pipeline run failed, copy its Phoenix trace id and ask the skill:

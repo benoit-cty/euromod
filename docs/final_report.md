@@ -661,7 +661,7 @@ These documents are in the project's repository, under `docs/`.
 | Topic | Document |
 |----------------------|--------------------|
 | All runs, per model and country, with run identifiers | `jrc_models_benchmark.md` |
-| Notes for the technical report (architecture, deployment at JRC) | `full_report_draft.md` |
+| Technical report (architecture, deployment at JRC, detailed results) | `full_report.md` |
 | Vocabulary | `vocabulary.md` |
 | Sources surveyed for the other countries | `../Nomotheca-RAG/EU_sources_survey.md` |
 | Script that draws the figures | `econ_report_figures.py` |
