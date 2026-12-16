@@ -33,6 +33,21 @@ quarto render RAG_architecture_and_implementation.md --to typst \
   -M shift-heading-level-by:-1 -M date:2026-09-29
 ```
 
+### Final report
+
+The report for economists, `nomos_final_report.pdf`, with its cover page:
+
+```sh
+python3 docs/econ_report_figures.py      # only if a figure changes
+cd docs
+quarto render final_report.md
+```
+
+Title, author, date and layout are in the header of the Markdown file. The cover
+(EUROMOD logo, title, author) is `report/typst-template.typ`. The text is set in
+Ubuntu, the font the application shows on Linux: without it installed, the PDF
+falls back to another font.
+
 ## Debugging a run
 
 To understand why a pipeline run failed, copy its Phoenix trace id and ask the skill:

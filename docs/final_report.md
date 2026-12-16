@@ -1,10 +1,32 @@
-# Nómos: Final report
+---
+title: "Nómos final report"
+subtitle: "Updating EUROMOD's parameters from the law"
+doc-type: "Final report"
+author: "Benoît Courty (contractor) Hannes Serruys (JRC)"
+date: 2026-12-16
+date-format: "D MMMM YYYY"
+lang: en
+format:
+  typst:
+    output-file: 2026-12-16-nomos_final_report.pdf
+    papersize: a4
+    margin: {x: 2.3cm, top: 2.3cm, bottom: 2.3cm}
+    mainfont: Ubuntu
+    fontsize: 10pt
+    toc: true
+    toc-depth: 2
+    page-numbering: "1"
+    shift-heading-level-by: -1
+    template-partials:
+      - report/typst-template.typ
+      - report/typst-show.typ
+---
 
-**Draft of 15 December 2026.**
+<!-- Build: see "Final report" in docs/readme.md. The cover is docs/report/typst-template.typ. -->
 
-This version is for readers who use or maintain EUROMOD and who do not need the
-engineering. It describes the system in a few pages and spends most of its
-length on one question: how well does it work, and how do we know?
+This report is for readers who use or maintain EUROMOD and who do not need the
+engineering. It describes the system and focus on one question: how well does it work, and how do we know?
+A more technical report is available, named *Nómos full report*.
 
 ## Summary
 
@@ -13,7 +35,7 @@ length on one question: how well does it work, and how do we know?
   one EUROMOD parameter and one system year, proposes the value together with
   the sentence of the law that states it. An analyst accepts or rejects each
   proposal. Nothing is written into EUROMOD without that decision.
-- **How it was tested.** The system was asked to redo the 2024 → 2025 update
+- **How it was tested.** The system was asked to redo the 2024 to 2025 update
   without seeing the 2025 values, on 250 parameters (50 per country). Its
   answers were compared with the values EUROMOD's teams entered. The comparison
   is made by code, not by a language model.
@@ -22,10 +44,14 @@ length on one question: how well does it work, and how do we know?
   quote for **71**, proposes a wrong value for **7**, and leaves **22** to the
   analyst.
 - **The country matters more than the model.** The share ready to accept goes
-  from 85–87 % in Lithuania to 38–51 % in Ireland. Between the three language
-  models compared, the gap over the five countries is 4 points.
+  from 85–91 % in Lithuania to 38–53 % in Ireland. Between the four language
+  models compared, the gap over the five countries is 9 points.
 - **A model JRC can host is close to GPT.** Qwen3.8-27B reaches 68 % against
   71 % for GPT, with fewer wrong proposals (11 against 17).
+- **The best score comes from a European model.**
+  Mistral Large 4, from the French company Mistral AI, reaches 77 %, with 24
+  wrong proposals. JRC's infrastructure cannot host it yet. A smaller version
+  may be released next year, and would be worth testing.
 - **No invented source.** A proposal whose quote is not in the stored law,
   character for character, is refused by code. The errors that remain are real
   quotes from the wrong text.
@@ -33,6 +59,7 @@ length on one question: how well does it work, and how do we know?
   to differ from the law. None has been checked by a person yet.
 - **What is not known.** How much analyst time this saves. Checking a proposal
   is faster than finding the value, but the time was not measured.
+- **What comes next.** Adding all EU countries. Then look at handling non parametric updates.
 
 ## 1. The problem
 
@@ -40,10 +67,10 @@ Every year, EUROMOD's country teams read the new finance acts, decrees and
 codes in their own language and type the changed figures into the model: tax
 bands, benefit amounts, contribution rates. EUROMOD holds about 17 000
 parameters over 27 countries. No record links a parameter to the article it
-comes from, so the search starts again each year, ar least for now.
+comes from, so the search starts again each year, at least for now.
 
-The contract asked whether part of this work can be automated, and asked for a
-measurement and not a demonstration. Two facts frame what follows:
+The project asked whether part of this work can be automated, and set out to
+measure the answer and not only to show a demonstration. Two facts frame what follows:
 
 - **Not every parameter is in the law.** Some are set by the national team,
   some are derived inside the model. No reading of legislation can produce
@@ -89,25 +116,15 @@ source text. The analyst accepts, corrects, rejects, or sends the parameter to
 the national team. Each decision is recorded with its author. Accepted changes
 are exported as a list for EUROMOD; the system never edits EUROMOD's files.
 
-![Review screen: the value EUROMOD holds, the value found in the law, the quoted sentence and the Accept / Reject buttons](screenshots/Screenshot%20From%202026-11-10%2018-57-00.png)
+![The review screen. Here the Spanish law confirms the value EUROMOD holds (a three-day waiting period). The sentence of the act that states it is shown under "What the law says", and the passages the system read are listed below.](screenshots/Screenshot%20From%202026-11-10%2018-57-00.png)
 
-*The review screen. Here the Spanish law confirms the value EUROMOD holds
-(a three-day waiting period). The sentence of the act that states it is shown
-under "What the law says", and the passages the system read are listed below.*
-
-![Overview screen: proposals waiting, and the state of each country](screenshots/2026-12-15-homepage.png)
-
-*The overview: how many proposals wait for review, and which countries are
-loaded.*
+![The overview: how many proposals wait for review, and which countries are loaded.](screenshots/2026-12-15-homepage.png)
 
 The library can also be used on its own. An analyst can search it, or ask a
 question in a chat window and get an answer where each statement points to the
 article behind it.
 
-![Search screen of the legislation library](screenshots/Screenshot%20From%202026-11-10%2019-00-36.png)
-
-*Searching the library for the French «contribution différentielle sur les
-hauts revenus», as the law stood on a chosen date.*
+![Searching the library for the French «contribution différentielle sur les hauts revenus», as the law stood on a chosen date.](screenshots/Screenshot%20From%202026-11-10%2019-00-36.png)
 
 **It is not a complete law database:** it holds the fiscal and social texts
 the EUROMOD parameters of five countries need. So "not found" can mean "not in
@@ -120,7 +137,7 @@ The library is one database. On 15 December 2026 it holds about 3 800 texts,
 cut into 328 000 passages:
 
 | Country | Texts held |
-|---|---|
+|--------|------------------------|
 | France | 1 468 |
 | Spain | 1 288, of which 539 from the autonomous communities |
 | Ireland | 422 |
@@ -130,7 +147,7 @@ cut into 328 000 passages:
 A text is stored at three levels, and each level answers one question:
 
 | Level | Example | Question it answers |
-|---|---|---|
+|------|--------------|--------------------|
 | The article | Article 197 of the French tax code | Where is the rule? An article keeps its identity for good. |
 | The version | Article 197 as in force from 16 February 2025 to 21 February 2026 | What did it say on a given date? Two versions of one article cannot cover the same day: the database refuses it. |
 | The language | The French original, and an English machine translation | In which language is it read? |
@@ -154,7 +171,7 @@ it.
 - **How far it can be trusted as a source.** There are three classes:
 
 | Class | What it holds | Texts | Use |
-|---|---|---|---|
+|--------|----------------|------|------------------------|
 | Evidence | Laws, decrees, orders, collective agreements | 3 501 | Can be quoted in support of a value |
 | Guidance | Circulars and notes of an administration | 323 | Can be quoted, and the proposal is marked "guidance" for the analyst |
 | Context | The EUROMOD Country Reports | 5 | Never quoted. They describe the model, so using them as proof would be circular. They only help to word the search. |
@@ -176,7 +193,7 @@ The quality of a RAG is the quality of its search. Here two searches run side
 by side, because each fails where the other works:
 
 | Search | How it works | Good at | Weak at |
-|---|---|---|---|
+|--------|------------------|----------------|--------------------|
 | By words | Finds the passages that contain the words of the query, as a library catalogue does | Exact terms: an article number, the name of a benefit | Wording that differs: the query says "minimum wage", the act says «minimalioji mėnesinė alga» |
 | By meaning | Compares *embeddings* (below) | The same idea in other words, or in another language | Exact figures and references |
 
@@ -184,8 +201,8 @@ An **embedding** is a list of 1 024 numbers that a small model computes for a
 passage. It works like coordinates on a map: two passages about the same
 subject get nearby coordinates, whatever their words and whatever their
 language. The query is given coordinates in the same way, and the search
-returns its nearest neighbours. The model used (BGE-M3) is open, covers the
-five languages.
+returns its nearest neighbours. The model used, BGE-M3, is open and covers
+all EU languages.
 
 Each search returns its 50 best passages. The two lists are merged by rank: a
 passage placed high in both comes first. About 15 passages go to the language
@@ -210,13 +227,7 @@ article did not reach the 15 passages, not that the language model misread it
 
 ### 2.3 The parts of the system
 
-![Nómos architecture: the law on the left, the worker that builds the library and prepares proposals, the database in the middle, the analyst's application on the right](nomos-architecture-light.png)
-
-*The whole system. One background service (the worker) downloads the law,
-computes the embeddings, calls the language model and runs the evaluation.
-Everything it produces goes into one database. The analyst's application reads
-that database and records decisions; it runs no model and holds no access key.
-Only accepted values leave, as a list of changes for EUROMOD.*
+![The whole system. One background service (the worker) downloads the law, computes the embeddings, calls the language model and runs the evaluation. Everything it produces goes into one database. The analyst's application reads that database and records decisions; it runs no model and holds no access key. Only accepted values leave, as a list of changes for EUROMOD.](econ_architecture.svg)
 
 ## 3. How it was evaluated
 
@@ -252,7 +263,7 @@ Three choices deserve a word.
 Three sets of parameters exist. Only the third is used to compare models.
 
 | Set | Size | Answer key | Used for |
-|---|---|---|---|
+|---------|----------------|-------------|--------------------|
 | Hand-checked set | 113 parameters over the five countries | A value a person verified against the law | Checking that a change in the software did not break a known hard case |
 | Whole country | Every parameter of one country (France 345, Lithuania 117) | EUROMOD's 2025 value | The full picture for one country. France only takes up to 7 hours |
 | **Panel** | **250: 50 per country** | EUROMOD's 2025 value | **Comparing models and reporting results** |
@@ -277,10 +288,7 @@ next, which matters when reading the results:
 The 8 parameters not set by legislation are kept out of the rates below. That
 leaves 242.
 
-![A screen listing the hand-checked cases, each accepted or rejected by a reviewer](screenshots/Screenshot%20From%202026-11-10%2019-03-24.png)
-
-*The hand-checked set in the review application. Each case records the
-expected answer, where it comes from, and who verified it.*
+![The hand-checked set in the review application. Each case records the expected answer, where it comes from, and who verified it.](screenshots/Screenshot%20From%202026-11-10%2019-03-24.png)
 
 ### 3.3 Two numbers
 
@@ -311,58 +319,79 @@ ready to accept and is listed as a finding for the national team.
 
 ## 4. Results
 
-### 4.1 The panel, three models
+### 4.1 The panel, four models
 
-Runs of 8 December 2026, on the current version of the software. GPT is the
-reference; JRC cannot use it in production. Qwen3.8-27B is an open model that
-JRC's own service (GPT@JRC) offers. GLM-5.3-FlashX-Legal is a third model for
-comparison. It is not the GLM model GPT@JRC offers, which has not been run on
-the panel.
+Runs in December, on the same
+version of the software and the same parameters.
 
-![Ready to accept, wrong proposals and left to the analyst, for three models and five countries](econ_results_panel.svg)
+| Model | What it is to JRC |
+|------------|------------------------------|
+| OpenAI GPT | The reference. JRC cannot use it in production. |
+| Qwen3.8-27B | An open model that JRC's own service (GPT@JRC) offers. |
+| GLM-5.3-FlashX-Legal | A model GPT@JRC could offer. |
+| Mistral Large 4 | A European open model. |
 
+![Ready to accept, wrong proposals and left to the analyst, for four models and five countries](econ_results_panel.svg)
 
-Three readings:
+| Five countries, 242 parameters | Ready to accept | Wrong proposals |
+|---|---|---|
+| Mistral Large 4 | 77 % (187) | 11 % (24 of 211) |
+| GLM-5.3-FlashX-Legal | 72 % (174) | 15 % (30 of 204) |
+| GPT | 71 % (172) | 9 % (17 of 189) |
+| Qwen3.8-27B | 68 % (165) | 6 % (11 of 176) |
 
-1. **On "ready to accept" the three models cannot be ranked.** Nine parameters
-   of 242 separate the highest from the lowest.
-2. **On wrong proposals they can.** GLM Legal proposes more often and is wrong
-   more often: 30 wrong proposals against 17 and 11. It trades abstentions for
-   errors, which is the wrong trade for this task.
-3. **Qwen is the cautious one.** It leaves more to the analyst and makes the
-   fewest errors. Of the two models that are not GPT, it seems the better choice
-   for JRC.
+Four readings:
+
+1. **Mistral Large 4 has the most values ready to accept.** It is first, or
+   level first, in every country, and prepares 15 parameters more than GPT. It
+   does so by finding more, not by being wrong less often: it makes 7 more
+   wrong proposals than GPT.
+2. **On "ready to accept" the three other models cannot be ranked.** Nine
+   parameters of 242 separate the highest from the lowest.
+3. **On wrong proposals they can.** GLM Legal is wrong most often, with 30
+   wrong proposals against 17 for GPT and 11 for Qwen. It trades abstentions
+   for errors, which is the wrong trade for this task.
+4. **Qwen is the cautious one.** It leaves more to the analyst and makes the
+   fewest errors. Of the models tested, it seems the best choice for JRC
+   today.
+
+**A European model for later.** The result of Mistral Large 4 shows what a
+European open model can do on this task. It is not a proposal to deploy it: its
+files take about 1 000 GB, three times those of the largest model GPT@JRC
+offers. A smaller version may be released next year. If it comes, it will be worth evaluating it.
 
 ### 4.2 The country matters more than the model
 
-| Ready to accept | GPT | Qwen3.8-27B | GLM-5.3-FlashX-Legal |
-|---|---|---|---|
-| Lithuania (47) | 85 % | 87 % | 85 % |
-| France (49) | 88 % | 76 % | 88 % |
-| Spain (49) | 76 % | 61 % | 69 % |
-| The Netherlands (50) | 68 % | 66 % | 66 % |
-| Ireland (47) | 38 % | 51 % | 51 % |
+Before starting the project we were worried about handling small EU countries with specific languages. It happens the most difficult countries is Ireland, despite having the best AI-supported language.
 
-The spread between countries is about 50 points. The spread between models
-within a country is 2 to 15 points. The reason is in how each country
+| Ready to accept | GPT | Qwen3.8-27B | GLM-5.3-FlashX-Legal | Mistral Large 4 |
+|---|---|---|---|---|
+| Lithuania (47) | 85 % | 87 % | 85 % | 91 % |
+| France (49) | 88 % | 76 % | 88 % | 88 % |
+| Spain (49) | 76 % | 61 % | 69 % | 80 % |
+| The Netherlands (50) | 68 % | 66 % | 66 % | 74 % |
+| Ireland (47) | 38 % | 51 % | 51 % | 53 % |
+
+For one model, the spread between countries is 36 to 50 points. Within one
+country, the spread between models is 6 to 18 points. The reason is in how each country
 publishes its law, not in the language:
 
 | Country | What explains the score |
-|---|---|
+|--------|----------------------------------------|
 | Lithuania, France | The portals publish consolidated texts: one article, kept up to date, with its dates. The current figure is in one place. |
 | Spain | The national texts are consolidated. The yearly budget acts of the autonomous communities, where the regional amounts are, are held only in part. |
 | The Netherlands | Most amounts are indexed each year and published in notes or in the official journal, and several parameters are computed from figures in three or four acts. No single text states them. |
 | Ireland | Acts are published as passed. A figure sits in the Finance Act of the year it last changed, and nothing says it is still in force. The system finds it and then, correctly cautious, declines to propose it. |
 
-Without Ireland, ready to accept is 79 % for GPT, 77 % for GLM Legal and 72 %
-for Qwen.
+Without Ireland, ready to accept is 83 % for Mistral Large 4, 79 % for GPT,
+77 % for GLM Legal and 72 % for Qwen.
 
 ### 4.3 Changes are harder than confirmations
 
 The value of the tool is in the parameters that change. Of the 94 parameters
 of the panel that changed or were new in 2025, the proposed value equals
-EUROMOD's for 66 with GPT (70 %), 64 with GLM Legal (68 %) and 56 with Qwen
-(60 %). This is where Qwen pays for its caution.
+EUROMOD's for 69 with Mistral Large 4 (73 %), 66 with GPT (70 %), 64 with GLM
+Legal (68 %) and 56 with Qwen (60 %). This is where Qwen pays for its caution.
 
 ### 4.4 A whole country, and the effect of the library
 
@@ -393,12 +422,13 @@ real act that is not the right one. The patterns seen:
 - the general rule proposed for a special group (the tax credit of the
   working-age population offered for pensioners).
 
-Nine parameters are wrong with all three models, and on eight of them the
-three models give exactly the same answer. For the Spanish `$tscft_ee_rate5`,
-all three propose 0.0019 where EUROMOD holds 0.0015. Three independent models
-agreeing against EUROMOD points to the text, to the definition of the
-parameter, or to EUROMOD's value. These nine are the first to give to a
-person.
+Nine parameters are wrong with all four models. On eight of them, the three
+models run on 8 December give exactly the same answer. For the Spanish
+`$tscft_ee_rate5`, those three propose 0.0019 where EUROMOD holds 0.0015.
+Independent models agreeing against EUROMOD points to the text, to the definition of the
+parameter, or to EUROMOD's value.
+
+**During this project we did not change the Euromod parameters, so some of the model's predictions flagged as wrong may in fact be errors in Euromod.**
 
 ### 4.6 Findings for the national teams
 
@@ -413,30 +443,29 @@ EUROMOD for a reason worth looking at. The runs produced, among others:
   note, 1 905 in EUROMOD; four social-assistance amounts typed with a space
   («1345. 45»), which cannot be read as numbers.
 
-**None of these has been checked by a person.** They are leads, not errors.
-
 ### 4.7 Time and cost
 
-| Panel of 250 parameters | GPT | Qwen3.8-27B | GLM-5.3-FlashX-Legal |
-|---|---|---|---|
-| Time per parameter | 55 s | 2 min 22 | 4 min 52 |
-| Whole run | 59 min | 2 h 32 | 5 h 13 |
-| Cost | not measured | about 15 USD | about 17 USD |
+| Panel of 250 parameters | GPT | Qwen3.8-27B | GLM-5.3-FlashX-Legal | Mistral Large 4 |
+|---|---|---|---|---|
+| Time per parameter | 55 s | 2 min 22 | 4 min 52 | 3 min 50 |
+| Whole run | 59 min | 2 h 32 | 5 h 13 | 4 h 09 |
+| Cost | not measured | about 15 USD | about 17 USD | about 22 USD (estimate from list prices) |
 
 A whole country is a few hours and between a few dollars and about twenty. The
 times are those of commercial hosting services; speed on JRC's own servers was
-not measured. Cost is not what limits the use of the tool.
+not measured.
 
-Two other models were tried and do not work on this task (Mistral Small 3.2,
-Gemma 4 31B): they do not return an answer in the required form on long legal
-texts.
+Two other models were tried and do not work on this task (Gemma 4 31B, and
+Mistral Small 3.2, an older and much smaller model than Mistral Large 4): they
+do not return an answer in the required form on long legal texts.
 
 ## 5. How far to trust these numbers
 
 - **One run per model.** Two runs of the same model differ by about 2 points
   per country. A gap of that size between two models means nothing. The gaps
   between countries, and GLM Legal's higher number of wrong proposals, are
-  well outside this noise.
+  well outside this noise. The lead of Mistral Large 4 (6 points over GPT on
+  the five countries) looks larger than it too.
 - **50 parameters per country.** One parameter is 2 points. Country figures
   are indications, not estimates with a narrow interval.
 - **"Wrong" means "different from EUROMOD".** Section 4.6 shows that EUROMOD
@@ -448,13 +477,13 @@ texts.
 - **Every parameter weighs the same.** An income-tax band and a rarely used
   ceiling each count for one. The numbers do not say how much of the simulated
   revenue or of the distributional result is covered.
-- **One year.** Only the 2024 → 2025 update was tested. A year with a large
+- **One year.** Only the 2024 to 2025 update was tested. A year with a large
   reform may behave differently.
-- **The reference model is checked by a second, stronger model; the other two
-  check themselves**, as they would on a server that hosts a single model. The
+- **The reference model is checked by a second, stronger model; the other
+  three check themselves**, as they would on a server that hosts a single model. The
   comparison is of realistic set-ups, not of models in identical conditions.
-- **The models did not run at JRC.** The contractor has no access to the JRC
-  network, so the open models were called through a commercial service.
+- **The models did not run at JRC.** The contractor had no access to the JRC
+  network for its test runs, so the open models were called through commercial services.
 - **Analyst time was not measured.** "Ready to accept" counts parameters. To
   turn it into hours saved, one needs the time to check a proposal against the
   time to find a value, and the cost of an accepted error. A small timed trial
@@ -467,30 +496,180 @@ texts.
 prepares four parameters in five, each with the sentence that justifies it,
 and the analyst's work on those moves from searching to checking. Over the
 five countries, one proposal in eleven (GPT) to one in sixteen (Qwen) is
-wrong, and nothing marks which, so review cannot be skipped. For the remaining fifth, and for much of Ireland, the work
-is as today.
+wrong, and nothing marks which, so review cannot be skipped. For the remaining
+fifth, and for much of Ireland, the work is as today. The user interface by itself may reduce the time needed to update the model.
 
 **For the choice of a model.** An open model that JRC hosts gives results
-close to the commercial reference. The choice of model is no longer the main
-question.
+close to the commercial reference, so work can start with it. A larger
+European model, Mistral Large 4, does better but is too large for JRC's
+infrastructure today. A smaller version may be released next year. Changing
+the model needs no change to the system, so the choice can be reviewed then.
 
 **For EUROMOD itself.** A record of which article states which parameter did
 not exist before. Each accepted proposal adds one line to it, and each
 disagreement between the law and the model is a value to look at again.
 
+## 7. Adding countries
+
+EUROMOD covers 27 countries and the pilot covers five. The software was built
+so that a new country is an addition and not a rewrite: search, proposal,
+checks, review and evaluation are the same for all. What changes from one
+country to the next is the law, the way it is published, and the parameters.
+
+### 7.1 What takes the most time
+
+Hours were not recorded per country. The ranking below is a judgement drawn
+from the history of the project, not a measurement.
+
+| Work for one country | Time | Why |
+|-----------|----|----------------------|
+| Complete and correct the library | **Highest** | The main acts load quickly. The yearly orders, indexation notices, regional acts and collective agreements, where many amounts are, come one by one, each with its own way of stating dates. |
+| Prepare and check the parameters with someone who knows the country | **High** | Units, the date EUROMOD refers to, and which values are not in the law at all. This needs the national team and cannot be automated. |
+| Build a hand-checked set | Medium | Parameters verified against the law by a person who reads the language: 11 to 17 in four of the pilot countries, 59 in France. |
+| Write the program that reads the portal | Medium, uneven | Short where the portal gives structured, dated texts. Long where it does not: the Irish reader is three times the size of the Lithuanian one. |
+| Run the evaluation | Low | A few hours of computing and up to about twenty dollars. |
+
+Three observations support this order.
+
+- **The first version comes fast, the corrections last.** The Irish reader
+  was first written in early August and was still being corrected at the end
+  of November. Most of the work went into what the law *means* on a date, not
+  into downloading it.
+- **Having the act is not enough.** A review of 397 parameters with no value
+  found, on 26 November, showed that for 215 of them every act the system
+  asked for was already in the library. The value had to be located or
+  computed, or the needed version was missing. For 56, an act was missing.
+- **The parameters need care too.** In the first exports, 146 French, 48
+  Irish and 54 Lithuanian parameters that hold a rate or a share were
+  labelled as amounts of money. Such labels have to be right before a
+  proposal can be checked.
+
+Part of this cost falls with each country, because a new one often resembles
+an old one: a country that publishes acts only as passed benefits from what
+was built for Ireland, and a federal one from what was built for the Spanish
+regions. The checking by a national expert does not fall.
+
+There is a skill to ingest a new country in `.claude/skills/add-country/SKILL.md` and another one to check the agentic pipeline in `.claude/skills/debug-phoenix-trace/SKILL.md`. Human review is still mandatory.
+
+### 7.2 The barriers
+
+**How the law is published** is the main technical barrier, as the results of
+section 4.2 already show. A survey in November 2026 looked at the official
+sources of the countries outside the pilot. It tested access to one act, the
+income tax law, in each:
+
+| Situation | Countries | Consequence |
+|--------------|---------------|----------------|
+| Reader already written | Estonia, Finland, Italy | Ready to ingest. |
+| Structured, dated texts, open to programs | Austria, Czechia | The natural next ones. Austria asks to be told by e-mail first. |
+| Usable, with a gap | Belgium, Croatia, Denmark, Germany, Greece, Luxembourg, Poland, Romania, Slovakia, Sweden | Past versions, some areas of law or a documented access are missing. For Germany and Sweden only the current text is served, so **the history starts the day we begin to collect it.** |
+| PDF only, or no official consolidated text | Bulgaria, Cyprus, Malta | Much more manual work, and probably lower results. |
+| The operator's agreement is needed, or no usable access was found | Hungary, Latvia, Portugal | Not a technical matter: a request has to be made first. |
+| Access requested | Slovenia | A request has to be made  |
+
+The other barriers are not about software:
+
+- **Amounts that no act states.** Where benefits are indexed, the law gives
+  the rule and an administration publishes the figure. In Slovenia, the
+  income-tax amounts EUROMOD holds are in an order issued each December, not
+  in the income tax act. Each country has its own list of such sources, and
+  only someone who knows the country can give it quickly.
+- **The time of the national teams.** They are the only ones who can say
+  whether a disagreement is an error of the system, an error in EUROMOD or a
+  convention. Without them a country can be loaded, but not trusted.
+- **Languages.** Five languages were tested. The search by meaning covers many
+  more, but its quality on, say, Greek or Hungarian legal text is unknown and
+  has to be measured.
+- **Upkeep.** A library that is not updated gives last year's answer with
+  confidence. New acts must be loaded, portals change without notice, and
+  someone has to be in charge. Updates are started by hand today.
+
+### 7.3 A reasonable order
+
+1. **Estonia, Finland and Italy**, since their readers exist. What is missing
+   is the parameters and a national expert for each.
+2. **Czechia and Austria**, which have the best sources among the others.
+3. **Then by EUROMOD's needs**, weighed against the table above. The survey
+   looked only at access to the law, not at which countries matter most.
+
+## 8. Beyond parameter updates
+
+The system updates figures inside rules that EUROMOD already knows. Many
+reforms change the rules themselves: a new benefit, a new condition, a
+different income base. None of what follows was built or tested. The ideas go
+from the closest to the furthest.
+
+- **Warn that a rule has changed.** The library holds each article in its
+  successive versions. Comparing two years, and telling the analyst "the
+  conditions of this benefit were reworded, not only its amount", needs no new
+  source. It would also cover a blind spot: today a new benefit with no
+  parameter in EUROMOD goes unseen.
+- **Draft the Country Report.** The section on policy changes could be
+  prepared from the same comparison, each sentence with its article, for the
+  national team to correct.
+- **Prepare a reform scenario.** From a bill or a budget proposal, the system
+  could list the parameters it would change and their new values, ready to
+  simulate. Such texts would need a label of their own, so that a proposal is
+  never mistaken for the law in force.
+- **Draft the policy rule.** From an article, a language model could propose
+  the matching EUROMOD function: who is eligible, on which income, with which
+  schedule. A developer would correct it. It could be tried first on past
+  reforms, by comparing the draft's results with those of the rule EUROMOD's
+  teams wrote, on the same households.
+
+The last idea needs the most caution. A figure can be checked against a quote,
+character for character. A rule cannot: a quote can be exact and its
+translation into a formula wrong. Going beyond parameters therefore means
+finding a new check as strict as the one on quotes, and comparing simulated
+results is the best candidate we see.
+
+## 9. Conclusions
+
+**Part of the yearly update can be prepared by a machine, with its
+evidence.** On a blind test over five countries, the system prepared 71 of
+100 parameters set by legislation, each with the sentence of the law that
+states it. The rest still has to be looked up, and every proposal has to be
+read.
+
+Three lessons seem to hold beyond this prototype:
+
+1. **Make the machine show its source, and check the source by code.** This
+   one rule removed invented references. It does not remove the right quote
+   for the wrong parameter, which is why a person decides.
+2. **The library matters more than the model.** With the same model, better
+   texts and better handling of them took France from 69 % to 83 %. Between the best and the weakest of the four models, the gap is 9 points.
+3. **Measure from the start.** EUROMOD's own history is an answer key that
+   few projects have. It showed which improvements worked, and it will show
+   whether the next country or the next model does.
+
+The prototype is not an automatic update, and it is not a complete law
+database. It is a way to move the analyst's time from searching to checking,
+and to leave behind a record of where each value comes from.
+
+Four steps would turn the result into a working tool:
+
+- **Have the open disagreements checked by a person**: the nine parameters all
+  four models get wrong, and the values of section 4.6.
+- **Use it on a real update**, in parallel with the usual work, starting with
+  Lithuania and France where it is strongest, and time the analysts.
+- **Add countries** with their national team, and record what it costs.
+
 ## Where to find more
 
+These documents are in the project's repository, under `docs/`.
+
 | Topic | Document |
-|---|---|
-| All runs, per model and country, with run identifiers | [jrc_models_benchmark.md](jrc_models_benchmark.md) |
-| The technical report (architecture, deployment at JRC) | [final_report_draft.md](final_report_draft.md) |
-| Vocabulary | [vocabulary.md](vocabulary.md) |
-| The figures of this report | `python docs/econ_report_figures.py` |
+|----------------------|--------------------|
+| All runs, per model and country, with run identifiers | `jrc_models_benchmark.md` |
+| Notes for the technical report (architecture, deployment at JRC) | `full_report_draft.md` |
+| Vocabulary | `vocabulary.md` |
+| Sources surveyed for the other countries | `../Nomotheca-RAG/EU_sources_survey.md` |
+| Script that draws the figures | `econ_report_figures.py` |
 
 ### Words used in this report
 
 | Word | Meaning here |
-|---|---|
+|----------|----------------------------------------|
 | System year | A EUROMOD policy year. The test updates system year 2024 to 2025. |
 | Set by legislation | A parameter whose value is stated in a legal text, as opposed to one set by the national team or derived by the model. |
 | Proposal | A value the system stands behind: found in the law, with a quote, all checks passed. |
